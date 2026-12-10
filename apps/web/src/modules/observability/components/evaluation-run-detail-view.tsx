@@ -28,6 +28,7 @@ import {
 } from "@lens/ui/components/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@lens/ui/components/tabs";
 import { useIsMobile } from "@lens/ui/hooks/use-mobile";
+import { isOneOf, useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { cn } from "@lens/ui/lib/utils";
 import {
   ArrowLeft,
@@ -49,6 +50,7 @@ import { HeaderMetric } from "./header-metric";
 import { PayloadSection } from "./payload-section";
 
 const unspecifiedCaseSearchValue = "__unspecified_case__";
+const runTabs = ["cases", "metrics"] as const;
 
 export function EvaluationRunDetailView({ state }: { state: EvaluationRunDetailState }) {
   const isMobile = useIsMobile();
@@ -279,7 +281,12 @@ function RunNavigation(props: {
   selected: EvaluationRunCaseDetail | undefined;
   onSelect: (caseId: string | null) => void;
 }) {
-  const [tab, setTab] = useState<"cases" | "metrics">("cases");
+  // Cases versus metrics is the page's primary mode and outlives one run.
+  const [tab, setTab] = useStoredState<"cases" | "metrics">(
+    "evaluation-run-tab",
+    "cases",
+    isOneOf(runTabs),
+  );
   const [search, setSearch] = useState("");
   const [outcome, setOutcome] = useState<EvaluationOutcome | "all">("all");
   const orderedCases = useMemo(() => sortEvaluationCases(props.detail.cases), [props.detail.cases]);

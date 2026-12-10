@@ -9,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@lens/ui/components/table";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Trash } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
 import { useTable } from "@tanstack/react-table";
@@ -59,13 +60,20 @@ export function TraceDataTable(props: {
             <TableRow key={headerGroup.id}>
               {selectable ? (
                 <TableHead className="w-10">
-                  <Checkbox
-                    aria-label="Select all visible traces"
-                    checked={allVisibleSelected}
-                    onCheckedChange={(checked) =>
-                      props.onVisibleSelectionChange?.(visibleIds, checked === true)
-                    }
-                  />
+                  <WithTooltip
+                    align="start"
+                    description="Compare keeps 2-4 selected traces; bulk delete accepts up to 100."
+                    label="Select all visible traces"
+                    side="bottom"
+                  >
+                    <Checkbox
+                      aria-label="Select all visible traces"
+                      checked={allVisibleSelected}
+                      onCheckedChange={(checked) =>
+                        props.onVisibleSelectionChange?.(visibleIds, checked === true)
+                      }
+                    />
+                  </WithTooltip>
                 </TableHead>
               ) : null}
               {headerGroup.headers.map((header) => {
@@ -107,11 +115,6 @@ export function TraceDataTable(props: {
                       aria-disabled={!selected && selectionLimitReached}
                       checked={selected}
                       disabled={!selected && selectionLimitReached}
-                      title={
-                        !selected && selectionLimitReached
-                          ? "You can select up to 100 traces"
-                          : undefined
-                      }
                       onCheckedChange={(checked) =>
                         props.onTraceSelectionChange?.(row.original.traceId, checked === true)
                       }

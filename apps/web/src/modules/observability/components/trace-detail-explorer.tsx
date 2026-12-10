@@ -12,7 +12,7 @@ import {
   DETAIL_PANEL_ID,
   NAVIGATION_PANEL_ID,
   readStoredLayout,
-  TRACE_LAYOUT_STORAGE_KEY,
+  writeStoredLayout,
 } from "../utils/trace-detail";
 import { DataDeletionDialog } from "./data-deletion-dialog";
 import { MobileTraceLayout } from "./mobile-trace-layout";
@@ -96,11 +96,8 @@ export function TraceDetailExplorer(props: {
             defaultLayout={layout}
             onLayoutChanged={(next, meta) => {
               if (!meta.isUserInteraction) return;
-              try {
-                window.localStorage.setItem(TRACE_LAYOUT_STORAGE_KEY, JSON.stringify(next));
-              } catch {
-                // Ignore unavailable storage.
-              }
+              // `requestedLayout` is the user's intent; `next` may be constraint-clamped.
+              writeStoredLayout(meta.requestedLayout ?? next);
             }}
           >
             <ResizablePanel

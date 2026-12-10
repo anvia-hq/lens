@@ -6,12 +6,14 @@ import {
   ResizablePanelGroup,
 } from "@lens/ui/components/resizable";
 import { useIsMobile } from "@lens/ui/hooks/use-mobile";
+import { isOneOf, useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { cn } from "@lens/ui/lib/utils";
 import { Activity, ExternalLink, GitBranch as ListTree, Trash } from "@mynaui/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { api } from "../../../lib/api";
+import { usePanelLayout } from "../hooks/use-panel-layout";
 import { formatNumber } from "../utils/session";
 import { buildSpanForest, flattenSpanForest, toggleCollapsed } from "../utils/trace-detail";
 import { buildTrajectoryTurn } from "../utils/trajectory";
@@ -24,6 +26,9 @@ import { TrajectoryView, TurnHeader } from "./trajectory-view";
 type ThreadViewMode = "trajectory" | "traces";
 type RightPanelTab = "details" | "step";
 
+const threadViewModes = ["trajectory", "traces"] as const;
+const rightPanelTabs = ["details", "step"] as const;
+
 export function SessionConversation(props: {
   detail: SessionDetail;
   projectId: string;
@@ -35,8 +40,17 @@ export function SessionConversation(props: {
 }) {
   const summary = props.detail.summary;
   const isMobile = useIsMobile();
-  const [viewMode, setViewMode] = useState<ThreadViewMode>("trajectory");
-  const [rightTab, setRightTab] = useState<RightPanelTab>("details");
+  // Both are personal reading habits rather than shared state, so they outlive a single thread.
+  const [viewMode, setViewMode] = useStoredState<ThreadViewMode>(
+    "thread-view-mode",
+    "trajectory",
+    isOneOf(threadViewModes),
+  );
+  const [rightTab, setRightTab] = useStoredState<RightPanelTab>(
+    "thread-right-tab",
+    "details",
+    isOneOf(rightPanelTabs),
+  );
   const [selectedSpan, setSelectedSpan] = useState<{ traceId: string; spanId: string } | null>(
     null,
   );
@@ -58,6 +72,8 @@ export function SessionConversation(props: {
       buildTrajectoryTurn({ trace, spans: [], prompt: null, response: null }),
     );
   }, [props.detail.traces, props.detail.turns]);
+
+  const threadLayout = usePanelLayout("thread-layout", ["thread-conversation", "thread-details"]);
 
   const handleSelectSpan = (traceId: string, spanId: string) => {
     setSelectedSpan({ traceId, spanId });
@@ -236,14 +252,25 @@ export function SessionConversation(props: {
         </div>
       ) : (
         <ResizablePanelGroup
-          orientation="horizontal"
           className="min-h-0 min-w-0 flex-1 overflow-hidden"
+          orientation="horizontal"
+          {...threadLayout}
         >
-          <ResizablePanel defaultSize="62" minSize="40" className="min-h-0 min-w-0 overflow-hidden">
+          <ResizablePanel
+            defaultSize="62"
+            id="thread-conversation"
+            minSize="40"
+            className="min-h-0 min-w-0 overflow-hidden"
+          >
             {leftPane}
           </ResizablePanel>
           <ResizableHandle withHandle />
-          <ResizablePanel defaultSize="38" minSize="26" className="min-h-0 min-w-0 overflow-hidden">
+          <ResizablePanel
+            defaultSize="38"
+            id="thread-details"
+            minSize="26"
+            className="min-h-0 min-w-0 overflow-hidden"
+          >
             {rightPane}
           </ResizablePanel>
         </ResizablePanelGroup>

@@ -1,5 +1,6 @@
 import { Avatar, AvatarFallback } from "@lens/ui/components/avatar";
 import { Button } from "@lens/ui/components/button";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import {
   Sidebar,
   SidebarContent,
@@ -70,14 +71,20 @@ export function WorkspaceSidebar({ user }: { user: AuthenticatedUser }) {
             <span className="truncate text-base font-medium">{user.name}</span>
             <span className="truncate text-xs text-muted-foreground">{user.email}</span>
           </div>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Sign out"
-            onClick={() => void signOutAndClearCache(queryClient)}
+          <WithTooltip
+            description="Also clears this browser's saved filters and view preferences."
+            label="Sign out"
+            side="top"
           >
-            <LogOut />
-          </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Sign out"
+              onClick={() => void signOutAndClearCache(queryClient)}
+            >
+              <LogOut />
+            </Button>
+          </WithTooltip>
         </div>
       </SidebarFooter>
     </Sidebar>

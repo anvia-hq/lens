@@ -1,47 +1,42 @@
-import { useCallback, useState } from "react";
+/**
+ * Observability re-export of the shared persistence hook.
+ *
+ * The hook lives in `@lens/ui/hooks/use-stored-state` so any workspace can persist a UI
+ * preference with the same key namespace and the same first-render read.
+ */
+export {
+  clearStoredValues,
+  isBoolean,
+  isNumber,
+  isOneOf,
+  isString,
+  isStringArray,
+  readStoredValue,
+  storageKey,
+  useStoredState,
+  writeStoredValue,
+  type Validator,
+} from "@lens/ui/hooks/use-stored-state";
 
-const STORAGE_PREFIX = "lens:ui";
+import { isOneOf, useStoredState } from "@lens/ui/hooks/use-stored-state";
+import { type RefreshInterval, refreshIntervals } from "../types";
 
-export function isBoolean(value: unknown): value is boolean {
-  return typeof value === "boolean";
-}
-
-export function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
-}
-
-function readStored<T>(key: string, fallback: T, isValid: (value: unknown) => value is T): T {
-  try {
-    const raw = window.localStorage.getItem(`${STORAGE_PREFIX}:${key}`);
-    if (raw === null) return fallback;
-    const value: unknown = JSON.parse(raw);
-    return isValid(value) ? value : fallback;
-  } catch {
-    return fallback;
-  }
-}
+const isRefreshInterval = isOneOf(refreshIntervals);
 
 /**
- * `useState` that persists a UI preference (panel collapsed, sections open) in localStorage.
- * The stored value is read synchronously on first render so the layout never paints the default
- * and then jumps. Unavailable or invalid storage falls back to the default.
+ * Auto-refresh cadence for one list page.
+ *
+ * Persisted because it is a per-person cost decision: on a busy project it turns a 5s poll into a
+ * 30s one (or off), and re-picking it after every navigation made that choice pointless.
  */
-export function useStoredState<T>(
-  key: string,
-  fallback: T,
-  isValid: (value: unknown) => value is T,
-): [T, (next: T) => void] {
-  const [value, setValue] = useState<T>(() => readStored(key, fallback, isValid));
-  const update = useCallback(
-    (next: T) => {
-      setValue(next);
-      try {
-        window.localStorage.setItem(`${STORAGE_PREFIX}:${key}`, JSON.stringify(next));
-      } catch {
-        // Storage can be unavailable; the preference then lasts for this session only.
-      }
-    },
-    [key],
+export function useRefreshInterval(
+  page: string,
+  fallback: RefreshInterval,
+): [RefreshInterval, (next: RefreshInterval) => void] {
+  const [value, setValue] = useStoredState<RefreshInterval>(
+    `refresh-interval:${page}`,
+    fallback,
+    isRefreshInterval,
   );
-  return [value, update];
+  return [value, setValue];
 }

@@ -10,6 +10,7 @@ import { Button } from "@lens/ui/components/button";
 import { Checkbox } from "@lens/ui/components/checkbox";
 import { ScrollArea } from "@lens/ui/components/scroll-area";
 import { Skeleton } from "@lens/ui/components/skeleton";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import { ArrowLeft } from "@mynaui/icons-react";
 import { type ReactNode, useRef } from "react";
@@ -99,15 +100,22 @@ export function FacetFilterPanel(props: {
               Clear all
             </Button>
           ) : null}
-          <Button
-            className="hidden md:inline-flex"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Hide filters"
-            onClick={props.onCollapse}
+          <WithTooltip
+            align="start"
+            description="Collapses the sidebar to a rail. Active filters keep applying."
+            label="Hide filters"
+            side="bottom"
           >
-            <ArrowLeft />
-          </Button>
+            <Button
+              className="hidden md:inline-flex"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Hide filters"
+              onClick={props.onCollapse}
+            >
+              <ArrowLeft />
+            </Button>
+          </WithTooltip>
         </div>
       </div>
       <ScrollArea className="min-h-0 flex-1">

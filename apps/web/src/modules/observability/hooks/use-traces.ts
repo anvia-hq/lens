@@ -3,17 +3,17 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { api, queryString } from "../../../lib/api";
-import type { RefreshInterval, ResolvedTracesSearch, TracesSearch } from "../types";
+import type { ResolvedTracesSearch, TracesSearch } from "../types";
 import { refreshMilliseconds, timeRangeForPreset, traceActiveFilterCount } from "../utils";
 import { useDataDeletions } from "./use-data-deletions";
 import { useObservabilityProject } from "./use-observability-project";
-import { isBoolean, useStoredState } from "./use-stored-state";
+import { isBoolean, useRefreshInterval, useStoredState } from "./use-stored-state";
 
 export function useTraces() {
   const { project } = useObservabilityProject();
   const navigate = useNavigate();
   const filters = useSearch({ strict: false }) as ResolvedTracesSearch;
-  const [refreshInterval, setRefreshInterval] = useState<RefreshInterval>("5s");
+  const [refreshInterval, setRefreshInterval] = useRefreshInterval("traces", "5s");
   const [filterPanelCollapsed, setFilterPanelCollapsed] = useStoredState(
     "filter-panel-collapsed:traces",
     false,

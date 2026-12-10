@@ -26,7 +26,7 @@ import {
   Danger as WarningCircle,
 } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { isOneOf, useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { EmptyState } from "../../../components/empty-state";
 import { ErrorAlert } from "../../../components/error-alert";
 import { Page } from "../../../components/page";
@@ -35,7 +35,9 @@ import { formatDuration, formatNumber, formatTimestamp, shortId } from "../utils
 import { EvaluationStatusBadge } from "./evaluation-status-badge";
 import { SemanticStatusBadge } from "./status-badge";
 
-type ChangeTab = "regressions" | "improvements" | "removed" | "all";
+const changeTabs = ["regressions", "improvements", "removed", "all"] as const;
+
+type ChangeTab = (typeof changeTabs)[number];
 type DeltaTone = "positive" | "negative" | "neutral";
 
 export function EvaluationCompareView({ state }: { state: EvaluationCompareState }) {
@@ -442,7 +444,12 @@ function CaseChanges(props: {
   counts: Record<EvaluationCaseChange["classification"], number>;
   projectId: string;
 }) {
-  const [tab, setTab] = useState<ChangeTab>("regressions");
+  // Someone reviewing improvements across several runs should not re-pick this each time.
+  const [tab, setTab] = useStoredState<ChangeTab>(
+    "compare-change-tab",
+    "regressions",
+    isOneOf(changeTabs),
+  );
   const visible = filterCaseChanges(props.changes, tab);
   const totalChanges = Object.values(props.counts).reduce((sum, count) => sum + count, 0);
   const tabs: Array<{ value: ChangeTab; label: string; count: number }> = [

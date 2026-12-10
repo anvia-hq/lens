@@ -18,6 +18,7 @@ export const Route = createFileRoute("/$projectId/traces/$traceId")({
 function TraceDetailPage() {
   const {
     changeView,
+    defaultView,
     deleteTrace,
     deletionPending,
     detail,
@@ -42,7 +43,7 @@ function TraceDetailPage() {
       selectedSpanError={selectedSpan.error}
       selectedSpanId={selectedSpanId}
       selectedSpanLoading={selectedSpan.isLoading}
-      view={search.view ?? "trajectory"}
+      view={search.view ?? defaultView}
       onSelectSpan={selectSpan}
       onRetrySelectedSpan={() => void selectedSpan.refetch()}
       onViewChange={changeView}

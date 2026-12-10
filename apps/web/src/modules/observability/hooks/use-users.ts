@@ -3,15 +3,16 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { api, queryString } from "../../../lib/api";
-import type { RefreshInterval, UsersSearch } from "../types";
+import type { UsersSearch } from "../types";
 import { refreshMilliseconds, timeRangeForUserRange } from "../utils";
 import { useObservabilityProject } from "./use-observability-project";
+import { useRefreshInterval } from "./use-stored-state";
 
 export function useUsers() {
   const { project } = useObservabilityProject();
   const navigate = useNavigate();
   const filters = useSearch({ strict: false }) as UsersSearch;
-  const [refreshInterval, setRefreshInterval] = useState<RefreshInterval>("30s");
+  const [refreshInterval, setRefreshInterval] = useRefreshInterval("users", "30s");
   const [searchDraft, setSearchDraft] = useState(filters.search ?? "");
   const setFilters = useCallback(
     (changes: Partial<UsersSearch>, resetPage = true) => {

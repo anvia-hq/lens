@@ -1,5 +1,6 @@
 import type { RunListItem, SpanDetail } from "@lens/contracts";
 import { Button, buttonVariants } from "@lens/ui/components/button";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Sheet, SheetContent, SheetTitle } from "@lens/ui/components/sheet";
 import { ArrowDown, ArrowUp, ExternalLink } from "@mynaui/icons-react";
 import { useQuery } from "@tanstack/react-query";
@@ -64,30 +65,34 @@ export function RunPeekDrawer(props: {
         <SheetTitle className="sr-only">Run details</SheetTitle>
         <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-4 pr-12">
           <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label="Previous run"
-              disabled={!hasPrev}
-              onClick={() => {
-                const prev = props.runs[currentIndex - 1];
-                if (prev) props.onSelect({ traceId: prev.traceId, spanId: prev.spanId });
-              }}
-            >
-              <ArrowUp />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label="Next run"
-              disabled={!hasNext}
-              onClick={() => {
-                const next = props.runs[currentIndex + 1];
-                if (next) props.onSelect({ traceId: next.traceId, spanId: next.spanId });
-              }}
-            >
-              <ArrowDown />
-            </Button>
+            <WithTooltip label="Previous run" shortcut="↑" side="bottom">
+              <Button
+                variant="outline"
+                size="icon-sm"
+                aria-label="Previous run"
+                disabled={!hasPrev}
+                onClick={() => {
+                  const prev = props.runs[currentIndex - 1];
+                  if (prev) props.onSelect({ traceId: prev.traceId, spanId: prev.spanId });
+                }}
+              >
+                <ArrowUp />
+              </Button>
+            </WithTooltip>
+            <WithTooltip label="Next run" shortcut="↓" side="bottom">
+              <Button
+                variant="outline"
+                size="icon-sm"
+                aria-label="Next run"
+                disabled={!hasNext}
+                onClick={() => {
+                  const next = props.runs[currentIndex + 1];
+                  if (next) props.onSelect({ traceId: next.traceId, spanId: next.spanId });
+                }}
+              >
+                <ArrowDown />
+              </Button>
+            </WithTooltip>
           </div>
           {props.selected ? (
             <Link

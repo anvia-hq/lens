@@ -1,5 +1,6 @@
 import type { SpanDetail, TraceDetail, TraceSummary } from "@lens/contracts";
 import { Button, buttonVariants } from "@lens/ui/components/button";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -20,7 +21,9 @@ import {
   formatCost,
   formatDuration,
   formatNumber,
+  readStoredTraceView,
   resolveSelectedSpan,
+  writeStoredTraceView,
 } from "../utils/trace-detail";
 import { SpanInspectorState } from "./span-inspector-state";
 import { StatusPill } from "./status-pill";
@@ -40,7 +43,11 @@ export function TracePeekDrawer(props: {
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex >= 0 && currentIndex < props.traces.length - 1;
 
-  const [view, setView] = useState<TraceSpanView>("trajectory");
+  const [view, setView] = useState<TraceSpanView>(readStoredTraceView);
+  const changeView = (next: TraceSpanView) => {
+    writeStoredTraceView(next);
+    setView(next);
+  };
   const [selectedSpanId, setSelectedSpanId] = useState<string | undefined>(undefined);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [search, setSearch] = useState("");
@@ -105,30 +112,34 @@ export function TracePeekDrawer(props: {
         <SheetTitle className="sr-only">Trace preview</SheetTitle>
         <div className="flex h-12 shrink-0 items-center gap-2 border-b pr-12 pl-3 sm:px-4 sm:pr-12">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label="Previous trace"
-              disabled={!hasPrev}
-              onClick={() => {
-                const prev = props.traces[currentIndex - 1];
-                if (prev) props.onSelectTrace(prev.traceId);
-              }}
-            >
-              <ArrowUp />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label="Next trace"
-              disabled={!hasNext}
-              onClick={() => {
-                const next = props.traces[currentIndex + 1];
-                if (next) props.onSelectTrace(next.traceId);
-              }}
-            >
-              <ArrowDown />
-            </Button>
+            <WithTooltip label="Previous trace" shortcut="↑" side="bottom">
+              <Button
+                aria-label="Previous trace"
+                disabled={!hasPrev}
+                size="icon-sm"
+                variant="outline"
+                onClick={() => {
+                  const prev = props.traces[currentIndex - 1];
+                  if (prev) props.onSelectTrace(prev.traceId);
+                }}
+              >
+                <ArrowUp />
+              </Button>
+            </WithTooltip>
+            <WithTooltip label="Next trace" shortcut="↓" side="bottom">
+              <Button
+                aria-label="Next trace"
+                disabled={!hasNext}
+                size="icon-sm"
+                variant="outline"
+                onClick={() => {
+                  const next = props.traces[currentIndex + 1];
+                  if (next) props.onSelectTrace(next.traceId);
+                }}
+              >
+                <ArrowDown />
+              </Button>
+            </WithTooltip>
             {detail ? (
               <div className="ml-1 flex min-w-0 flex-1 items-center gap-2">
                 <span className="min-w-0 truncate text-base font-semibold">
@@ -188,7 +199,7 @@ export function TracePeekDrawer(props: {
                   onCollapsedChange={setCollapsed}
                   onSearchChange={setSearch}
                   onSelectSpan={setSelectedSpanId}
-                  onViewChange={setView}
+                  onViewChange={changeView}
                 />
               </ResizablePanel>
               <ResizableHandle withHandle />

@@ -14,7 +14,9 @@ import {
   formatDuration,
   formatNumber,
   formatTimestamp,
+  readStoredTraceView,
   shortId,
+  writeStoredTraceView,
 } from "../utils/trace-detail";
 import { HeaderMetric } from "./header-metric";
 import { ObservationGlyph } from "./observation-glyph";
@@ -28,7 +30,12 @@ export function TraceComparePanel(props: { detail: TraceDetail; projectId: strin
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [search, setSearch] = useState("");
   const [selectedSpanId, setSelectedSpanId] = useState<string>();
-  const [view, setView] = useState<TraceSpanView>("tree");
+  // Compare reads the user's stored view so a tree-first workflow stays tree-first here too.
+  const [view, setView] = useState<TraceSpanView>(readStoredTraceView);
+  const changeView = (next: TraceSpanView) => {
+    writeStoredTraceView(next);
+    setView(next);
+  };
   const selected = props.detail.spans.find((span) => span.spanId === selectedSpanId);
   const selectedSpan = useQuery({
     queryKey: ["trace-span", props.projectId, summary.traceId, selectedSpanId],
@@ -100,7 +107,7 @@ export function TraceComparePanel(props: { detail: TraceDetail; projectId: strin
           onCollapsedChange={setCollapsed}
           onSearchChange={setSearch}
           onSelectSpan={setSelectedSpanId}
-          onViewChange={setView}
+          onViewChange={changeView}
         />
         <div
           aria-hidden={selected === undefined}

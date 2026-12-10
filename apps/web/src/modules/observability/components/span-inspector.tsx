@@ -70,18 +70,37 @@ export function SpanInspector(props: { span: SpanDetail }) {
         </div>
         <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
           <MetricPill
+            hint="Wall-clock time from the span start to its end"
             icon={<Clock3 />}
             label="Duration"
             value={formatDuration(spanDurationMs(span))}
           />
           <MetricPill
+            hint={`Input ${formatNumber(span.inputTokens)}, output ${formatNumber(span.outputTokens)} tokens`}
             icon={<Braces />}
             label="Tokens"
             value={`${formatNumber(span.inputTokens)} in · ${formatNumber(span.outputTokens)} out`}
           />
-          <MetricPill icon={<Database />} label="Cost" value={formatCost(span.totalCost)} />
-          {span.model ? <MetricPill icon={<Sparkles />} label="Model" value={span.model} /> : null}
-          <MetricPill icon={<Activity />} label="Service" value={span.serviceName} />
+          <MetricPill
+            hint="USD, from your configured model pricing"
+            icon={<Database />}
+            label="Cost"
+            value={formatCost(span.totalCost)}
+          />
+          {span.model ? (
+            <MetricPill
+              hint="Model reported by the instrumentation on this span"
+              icon={<Sparkles />}
+              label="Model"
+              value={span.model}
+            />
+          ) : null}
+          <MetricPill
+            hint="Service that emitted this span"
+            icon={<Activity />}
+            label="Service"
+            value={span.serviceName}
+          />
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-xs text-muted-foreground sm:ml-auto">
             <span title={span.spanId}>Span {shortId(span.spanId)}</span>
             {span.parentSpanId ? (

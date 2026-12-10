@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useTheme } from "../hooks/use-theme";
 import { ThemeProvider } from "./theme-provider";
 
@@ -16,6 +16,8 @@ function ThemeHarness() {
     </div>
   );
 }
+
+afterEach(cleanup);
 
 describe("ThemeProvider", () => {
   beforeEach(() => {
@@ -57,7 +59,19 @@ describe("ThemeProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dark" }));
 
     await waitFor(() => expect(document.documentElement.classList.contains("dark")).toBe(true));
-    expect(window.localStorage.getItem("lens-ui-theme")).toBe("dark");
+    expect(window.localStorage.getItem("lens:ui:theme")).toBe(JSON.stringify("dark"));
     expect(document.getElementById("favicon")?.getAttribute("href")).toBe("/favicon-dark.svg?v=2");
+  });
+
+  it("adopts the pre-namespace key from an earlier release", async () => {
+    window.localStorage.setItem("lens-ui-theme", "dark");
+    render(
+      <ThemeProvider>
+        <ThemeHarness />
+      </ThemeProvider>,
+    );
+
+    await waitFor(() => expect(document.documentElement.classList.contains("dark")).toBe(true));
+    expect(screen.getByText("dark")).toBeDefined();
   });
 });

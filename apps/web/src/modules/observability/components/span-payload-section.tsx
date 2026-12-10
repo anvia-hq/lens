@@ -1,7 +1,9 @@
 import type { JsonValue } from "@lens/contracts";
 import { Input } from "@lens/ui/components/input";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import { ChevronRight as CaretRight, Search as MagnifyingGlass } from "@mynaui/icons-react";
+import { isOneOf, useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { useId, useMemo, useState } from "react";
 import {
   analyzeSpanPayload,
@@ -19,7 +21,17 @@ import { RoleBadge } from "./role-badge";
 type SpanPayloadField = "input" | "output" | "metadata";
 type SpanPayloadMode = "readable" | "structured" | "table" | "raw";
 
+const payloadModes = ["readable", "structured", "table", "raw"] as const;
+
 type ViewOption = { id: SpanPayloadMode; label: string };
+
+/** What each payload rendering actually shows; the labels alone are ambiguous. */
+const payloadModeDescriptions: Record<SpanPayloadMode, string> = {
+  readable: "Rendered messages with roles, reasoning, and tool calls",
+  structured: "Nested field tree you can collapse",
+  table: "Flat key path and value list with search",
+  raw: "Copyable JSON exactly as it was captured",
+};
 
 export function SpanPayloadSection(props: {
   field: SpanPayloadField;
@@ -59,8 +71,11 @@ export function SpanPayloadSection(props: {
       { id: "raw", label: "Raw" },
     ];
   }, [analysis?.hasMessages, props.field, tooLarge]);
-  const [preferredMode, setPreferredMode] = useState<SpanPayloadMode>(
-    () => options[0]?.id ?? "raw",
+  // Remembered per field: someone reading raw JSON for `metadata` usually wants raw output too.
+  const [preferredMode, setPreferredMode] = useStoredState<SpanPayloadMode>(
+    `payload-mode:${props.field}`,
+    options[0]?.id ?? "raw",
+    isOneOf(payloadModes),
   );
   const mode = options.some((option) => option.id === preferredMode)
     ? preferredMode
@@ -136,18 +151,24 @@ function PayloadModeSwitch(props: {
       aria-label="Field view"
     >
       {props.options.map((option) => (
-        <button
-          aria-pressed={props.value === option.id}
-          className={cn(
-            "h-5 rounded px-2 font-mono text-xs font-medium uppercase tracking-wide text-muted-foreground transition-colors",
-            props.value === option.id && "bg-muted text-foreground",
-          )}
+        <WithTooltip
+          description={payloadModeDescriptions[option.id]}
           key={option.id}
-          type="button"
-          onClick={() => props.onChange(option.id)}
+          label={option.label}
+          side="bottom"
         >
-          {option.label}
-        </button>
+          <button
+            aria-pressed={props.value === option.id}
+            className={cn(
+              "h-5 rounded px-2 font-mono text-xs font-medium uppercase tracking-wide text-muted-foreground transition-colors",
+              props.value === option.id && "bg-muted text-foreground",
+            )}
+            type="button"
+            onClick={() => props.onChange(option.id)}
+          >
+            {option.label}
+          </button>
+        </WithTooltip>
       ))}
     </fieldset>
   );
