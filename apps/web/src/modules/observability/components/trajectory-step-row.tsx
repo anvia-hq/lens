@@ -1,3 +1,4 @@
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import { ChevronRight } from "@mynaui/icons-react";
 import { useState } from "react";
@@ -54,15 +55,21 @@ export function TrajectoryStepRow(props: {
             <span className="shrink-0 text-xs font-medium text-destructive">Error</span>
           ) : null}
           <span className="ml-auto flex shrink-0 items-center gap-3 text-xs tabular-nums text-muted-foreground">
-            <span className="hidden h-1 w-12 overflow-hidden rounded-full bg-muted @md:block">
-              <span
-                className={cn(
-                  "block h-full rounded-full",
-                  failed ? "bg-destructive" : "bg-foreground/40",
-                )}
-                style={{ width: `${Math.max(4, Math.round(durationRatio * 100))}%` }}
-              />
-            </span>
+            <WithTooltip
+              description={`Relative to the slowest step in this turn (${formatDuration(props.maxDurationMs)}).`}
+              label={formatDuration(durationMs)}
+              side="top"
+            >
+              <span className="hidden h-1 w-12 overflow-hidden rounded-full bg-muted @md:block">
+                <span
+                  className={cn(
+                    "block h-full rounded-full",
+                    failed ? "bg-destructive" : "bg-foreground/40",
+                  )}
+                  style={{ width: `${Math.max(4, Math.round(durationRatio * 100))}%` }}
+                />
+              </span>
+            </WithTooltip>
             <span className="hidden w-16 text-right @sm:inline">
               {span.totalTokens > 0 ? `${formatNumber(span.totalTokens)} tok` : ""}
             </span>

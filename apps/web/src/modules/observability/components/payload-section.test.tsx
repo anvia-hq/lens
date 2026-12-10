@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LARGE_PAYLOAD_PREVIEW_CHARACTERS } from "./large-payload-block";
 import { PayloadSection } from "./payload-section";
 
+// Payload mode is a persisted preference, so each case starts from a clean browser.
+beforeEach(() => window.localStorage.clear());
 afterEach(cleanup);
 
 describe("large payload rendering", () => {

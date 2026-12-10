@@ -4,7 +4,11 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { api } from "../../../lib/api";
 import type { TraceSpanView } from "../types";
-import { resolveSelectedSpan } from "../utils/trace-detail";
+import {
+  readStoredTraceView,
+  resolveSelectedSpan,
+  writeStoredTraceView,
+} from "../utils/trace-detail";
 import { nextTracePollingState, type TracePollingState } from "../utils/trace-polling";
 import { useDataDeletions } from "./use-data-deletions";
 import { useObservabilityProject } from "./use-observability-project";
@@ -82,6 +86,7 @@ export function useTraceDetail() {
     });
   };
   const changeView = (view: TraceSpanView) => {
+    writeStoredTraceView(view);
     void navigate({
       to: "/$projectId/traces/$traceId",
       params: { projectId: project.id, traceId },
@@ -101,6 +106,7 @@ export function useTraceDetail() {
 
   return {
     changeView,
+    defaultView: readStoredTraceView(),
     deleteTrace,
     deletionPending: deletions.create.isPending,
     detail,

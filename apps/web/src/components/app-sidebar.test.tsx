@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppSidebar } from "./app-sidebar";
-import { GITHUB_PROMO_DISMISSED_KEY } from "./github-star-banner";
+import { githubPromoStorageKey } from "./github-star-banner";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children?: ReactNode; to: string }) => (
@@ -30,7 +30,7 @@ vi.mock("../modules/projects/hooks/use-project", () => ({
 }));
 
 beforeEach(() => {
-  window.localStorage.removeItem(GITHUB_PROMO_DISMISSED_KEY);
+  window.localStorage.removeItem(githubPromoStorageKey);
 });
 
 afterEach(cleanup);
@@ -80,7 +80,7 @@ describe("AppSidebar prompt management navigation", () => {
     expect(screen.getByText("Enjoying Anvia Lens?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss GitHub star prompt" }));
     expect(screen.queryByText("Enjoying Anvia Lens?")).toBeNull();
-    expect(window.localStorage.getItem(GITHUB_PROMO_DISMISSED_KEY)).toBe("1");
+    expect(window.localStorage.getItem(githubPromoStorageKey)).toBe("true");
 
     unmount();
     render(

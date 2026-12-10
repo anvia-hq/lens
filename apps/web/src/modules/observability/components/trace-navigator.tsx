@@ -1,6 +1,7 @@
 import type { TraceDetail } from "@lens/contracts";
 import { Button } from "@lens/ui/components/button";
 import { Input } from "@lens/ui/components/input";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { GitBranch as ListTree, Search, ChevronsDown as UnfoldVertical } from "@mynaui/icons-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { lazy, Suspense, useMemo, useRef } from "react";
@@ -82,15 +83,19 @@ export function TraceNavigator(props: {
           />
         </div>
         {props.view === "graph" || props.view === "trajectory" ? null : (
-          <Button
-            aria-label={everythingCollapsed ? "Expand all spans" : "Collapse all spans"}
-            title={everythingCollapsed ? "Expand all" : "Collapse all"}
-            size="icon-sm"
-            variant="ghost"
-            onClick={toggleAll}
+          <WithTooltip
+            label={everythingCollapsed ? "Expand all spans" : "Collapse all spans"}
+            side="bottom"
           >
-            {everythingCollapsed ? <UnfoldVertical /> : <ListTree />}
-          </Button>
+            <Button
+              aria-label={everythingCollapsed ? "Expand all spans" : "Collapse all spans"}
+              size="icon-sm"
+              variant="ghost"
+              onClick={toggleAll}
+            >
+              {everythingCollapsed ? <UnfoldVertical /> : <ListTree />}
+            </Button>
+          </WithTooltip>
         )}
         {props.hideModeSwitch ? null : (
           <ViewModeSwitch

@@ -246,6 +246,7 @@ export function validatePromptsSearch(search: Record<string, unknown>): PromptsS
   return {
     prompt: optionalSearchValue(search.prompt),
     archived: search.archived === true || search.archived === "true",
+    search: optionalSearchValue(search.search),
   };
 }
 

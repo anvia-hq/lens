@@ -9,6 +9,7 @@ import {
 } from "@mynaui/icons-react";
 import type { TraceSummary } from "@lens/contracts";
 import { Link } from "@tanstack/react-router";
+import { isBoolean, useStoredState, type Validator } from "@lens/ui/hooks/use-stored-state";
 import { Fragment, type ReactNode, useState } from "react";
 import { extractStructuredPreviewFields } from "../utils/preview-format";
 import { formatCost, formatDuration, formatNumber, formatTimestamp } from "../utils/session";
@@ -114,12 +115,19 @@ function TrajectoryTurnBlock(props: {
   const steps = props.search ? filterTrajectorySteps(turn.steps, props.search) : turn.steps;
   const turnSelected = props.selectedTraceId === undefined || props.selectedTraceId === traceId;
   const firstSpanId = turn.allSpans[0]?.spanId;
-  const [stepsOpen, setStepsOpen] = useState(
-    () =>
-      props.mode === "trace" ||
-      steps.length <= 4 ||
-      steps.some((step) => step.span.status === "error"),
+  // A manual toggle is remembered; until then the heuristic decides (short or failing turns open).
+  const heuristicOpen =
+    props.mode === "trace" ||
+    steps.length <= 4 ||
+    steps.some((step) => step.span.status === "error");
+  const [stepsPreference, setStepsPreference] = useStoredState<boolean | null>(
+    "trajectory-steps-open",
+    null,
+    isBooleanOrNull,
   );
+  const stepsOpen = stepsPreference ?? heuristicOpen;
+  const setStepsOpen = (next: boolean | ((current: boolean) => boolean)) =>
+    setStepsPreference(typeof next === "function" ? next(stepsOpen) : next);
 
   // Input and output often map to the same root span; only highlight the slot that was clicked.
   const sameRootSpan =
@@ -324,6 +332,9 @@ function MessageRow(props: {
     </RailRow>
   );
 }
+
+const isBooleanOrNull: Validator<boolean | null> = (value): value is boolean | null =>
+  value === null || isBoolean(value);
 
 function MessageBody(props: { text: string; mode: Mode }) {
   const compact = props.mode === "trace";

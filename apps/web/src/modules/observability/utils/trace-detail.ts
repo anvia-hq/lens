@@ -5,9 +5,10 @@ import type {
   TraceDetail,
   TraceSpanSummary,
 } from "@lens/contracts";
-import type { FlatSpanNode, SpanTreeNode, TracePayloadView } from "../types";
+import { readStoredValue, writeStoredValue } from "@lens/ui/hooks/use-stored-state";
+import type { FlatSpanNode, SpanTreeNode, TraceSpanView } from "../types";
 
-export type { FlatSpanNode, SpanTreeNode, TracePayloadView, TraceSpanView } from "../types";
+export type { FlatSpanNode, SpanTreeNode, TraceSpanView } from "../types";
 
 type FormattedRow = {
   key: string;
@@ -16,10 +17,12 @@ type FormattedRow = {
   role?: string;
 };
 
-export const TRACE_LAYOUT_STORAGE_KEY = "lens-trace-detail-layout-v1";
-export const TRACE_PAYLOAD_STORAGE_KEY = "lens-trace-payload-view";
+export const TRACE_LAYOUT_STORAGE_KEY = "trace-detail-layout";
+/** Pre-namespace key from an earlier release; read once so existing layouts survive the move. */
+const LEGACY_TRACE_LAYOUT_STORAGE_KEY = "lens-trace-detail-layout-v1";
 export const NAVIGATION_PANEL_ID = "trace-navigation";
 export const DETAIL_PANEL_ID = "trace-data";
+export const TRACE_VIEW_STORAGE_KEY = "trace-view";
 export const TIMELINE_WIDTH = 720;
 export const MAX_TREE_VISUAL_DEPTH = 50;
 
@@ -392,9 +395,55 @@ export function resolveSelectedSpan(
   return forest[0]?.span ?? [...spans].sort(compareSpans)[0];
 }
 
+const traceSpanViews = ["trajectory", "tree", "timeline", "graph"] as const;
+
+export function isTraceSpanView(value: unknown): value is TraceSpanView {
+  return typeof value === "string" && (traceSpanViews as readonly string[]).includes(value);
+}
+
+/**
+ * The span view the user last worked in.
+ *
+ * The URL stays authoritative while a specific view is in the address (so links are shareable), but
+ * opening another trace, the peek drawer, or compare starts from this instead of always resetting to
+ * the default. People who read traces in Timeline should not re-pick it on every visit.
+ */
+export function readStoredTraceView(): TraceSpanView {
+  return readStoredValue<TraceSpanView>(TRACE_VIEW_STORAGE_KEY, "trajectory", isTraceSpanView);
+}
+
+export function writeStoredTraceView(view: TraceSpanView): void {
+  writeStoredValue(TRACE_VIEW_STORAGE_KEY, view);
+}
+
+export function writeStoredLayout(layout: Record<string, number>): void {
+  writeStoredValue(TRACE_LAYOUT_STORAGE_KEY, layout);
+}
+
+/**
+ * Panel widths for the trace split view, in percent per panel id.
+ *
+ * Stored through the shared `lens:ui:` namespace so sign-out clears it with every other UI
+ * preference. A layout saved under the pre-namespace key is adopted on first read.
+ */
 export function readStoredLayout(): Record<string, number> | undefined {
+  const stored = readStoredValue<Record<string, number>>(
+    TRACE_LAYOUT_STORAGE_KEY,
+    undefined as never,
+    (value: unknown): value is Record<string, number> =>
+      typeof value === "object" &&
+      value !== null &&
+      typeof (value as Record<string, unknown>)[NAVIGATION_PANEL_ID] === "number" &&
+      typeof (value as Record<string, unknown>)[DETAIL_PANEL_ID] === "number",
+  );
+  return stored ?? readLegacyLayout();
+}
+
+function readLegacyLayout(): Record<string, number> | undefined {
   try {
-    const value = JSON.parse(window.localStorage.getItem(TRACE_LAYOUT_STORAGE_KEY) ?? "null");
+    const value = JSON.parse(
+      window.localStorage.getItem(LEGACY_TRACE_LAYOUT_STORAGE_KEY) ?? "null",
+    ) as Record<string, unknown> | null;
     if (
       typeof value === "object" &&
       value !== null &&
@@ -410,14 +459,6 @@ export function readStoredLayout(): Record<string, number> | undefined {
     // Invalid or unavailable storage falls back to the default layout.
   }
   return undefined;
-}
-
-export function storedPayloadView(): TracePayloadView {
-  try {
-    return window.localStorage.getItem(TRACE_PAYLOAD_STORAGE_KEY) === "json" ? "json" : "formatted";
-  } catch {
-    return "formatted";
-  }
 }
 
 export function toggleCollapsed(

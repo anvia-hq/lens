@@ -24,6 +24,7 @@ export function usePrompts() {
       to: "/$projectId/prompts",
       params: { projectId: project.id },
       search: { ...search, ...changes },
+      replace: true,
     });
   };
   const refreshPrompts = () => queryClient.invalidateQueries({ queryKey: ["prompts", project.id] });

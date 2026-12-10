@@ -134,6 +134,7 @@ export function EvaluationsView({ state }: { state: EvaluationsState }) {
         filterPanel={filterPanel}
         filterPanelCollapsed={state.filterPanelCollapsed}
         mobileFiltersOpen={state.mobileFiltersOpen}
+        storageKey="evaluation-results"
         table={table}
         onFilterPanelCollapsedChange={state.setFilterPanelCollapsed}
         onMobileFiltersOpenChange={state.setMobileFiltersOpen}

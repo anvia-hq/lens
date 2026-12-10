@@ -1,5 +1,6 @@
 import type { TraceSpanSummary } from "@lens/contracts";
 import { Button } from "@lens/ui/components/button";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import {
   Maximize as FitView,
@@ -331,45 +332,56 @@ export default function TraceGraph(props: {
         </div>
       </div>
       <div className="absolute right-2 top-2 flex items-center gap-1 rounded-md border bg-background/90 p-1 shadow-sm backdrop-blur">
-        <Button
-          aria-label="Zoom graph out"
-          disabled={!layout}
-          size="icon-sm"
-          title="Zoom out"
-          variant="ghost"
-          onClick={() => zoomBy(1 / ZOOM_STEP)}
+        <WithTooltip label="Zoom out" side="bottom">
+          <Button
+            aria-label="Zoom graph out"
+            disabled={!layout}
+            size="icon-sm"
+            variant="ghost"
+            onClick={() => zoomBy(1 / ZOOM_STEP)}
+          >
+            <ZoomOut />
+          </Button>
+        </WithTooltip>
+        <WithTooltip label="Zoom in" side="bottom">
+          <Button
+            aria-label="Zoom graph in"
+            disabled={!layout}
+            size="icon-sm"
+            variant="ghost"
+            onClick={() => zoomBy(ZOOM_STEP)}
+          >
+            <ZoomIn />
+          </Button>
+        </WithTooltip>
+        <WithTooltip
+          description="Resets pan and zoom to fit every node"
+          label="Fit to view"
+          side="bottom"
         >
-          <ZoomOut />
-        </Button>
-        <Button
-          aria-label="Zoom graph in"
-          disabled={!layout}
-          size="icon-sm"
-          title="Zoom in"
-          variant="ghost"
-          onClick={() => zoomBy(ZOOM_STEP)}
-        >
-          <ZoomIn />
-        </Button>
-        <Button
-          aria-label="Fit graph to view"
-          disabled={!layout}
-          size="icon-sm"
-          title="Fit view"
-          variant="ghost"
-          onClick={() => {
-            userOverrideRef.current = false;
-            fitGraph();
-          }}
-        >
-          <FitView />
-        </Button>
+          <Button
+            aria-label="Fit graph to view"
+            disabled={!layout}
+            size="icon-sm"
+            variant="ghost"
+            onClick={() => {
+              userOverrideRef.current = false;
+              fitGraph();
+            }}
+          >
+            <FitView />
+          </Button>
+        </WithTooltip>
       </div>
-      {!layout ? (
+      {layout ? (
+        <p className="pointer-events-none absolute bottom-2 left-2 text-xs text-muted-foreground">
+          Scroll to zoom · drag to pan · click a node to inspect
+        </p>
+      ) : (
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-base text-muted-foreground">
           Laying out graph…
         </div>
-      ) : null}
+      )}
     </section>
   );
 }

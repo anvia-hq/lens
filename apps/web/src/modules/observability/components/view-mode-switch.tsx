@@ -1,3 +1,4 @@
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import {
   Activity,
@@ -7,6 +8,13 @@ import {
 } from "@mynaui/icons-react";
 import type { TraceSpanView } from "../types";
 import { labelText } from "../utils/trace-detail";
+
+const modeDescriptions = {
+  trajectory: "Conversation turns, messages, and steps in reading order",
+  tree: "Span hierarchy with parent and child calls",
+  timeline: "Duration bars on a shared time axis",
+  graph: "Node layout of how spans connect",
+} as const;
 
 export function ViewModeSwitch(props: {
   value: TraceSpanView;
@@ -22,21 +30,26 @@ export function ViewModeSwitch(props: {
   return (
     <div className="flex h-8 shrink-0 items-center rounded-md border bg-muted/50 p-0.5">
       {modes.map(([view, Icon]) => (
-        <button
-          aria-label={`${labelText(view)} view`}
-          aria-pressed={props.value === view}
-          className={cn(
-            "flex h-6 items-center gap-1 rounded px-1.5 text-xs font-medium text-muted-foreground",
-            props.value === view && "bg-background text-foreground shadow-sm",
-          )}
+        <WithTooltip
+          description={modeDescriptions[view]}
           key={view}
-          title={labelText(view)}
-          type="button"
-          onClick={() => props.onChange(view)}
+          label={`${labelText(view)} view`}
+          side="bottom"
         >
-          <Icon className="size-3.5" />
-          <span className="hidden xl:inline">{labelText(view)}</span>
-        </button>
+          <button
+            aria-label={`${labelText(view)} view`}
+            aria-pressed={props.value === view}
+            className={cn(
+              "flex h-6 items-center gap-1 rounded px-1.5 text-xs font-medium text-muted-foreground",
+              props.value === view && "bg-background text-foreground shadow-sm",
+            )}
+            type="button"
+            onClick={() => props.onChange(view)}
+          >
+            <Icon className="size-3.5" />
+            <span className="hidden xl:inline">{labelText(view)}</span>
+          </button>
+        </WithTooltip>
       ))}
     </div>
   );

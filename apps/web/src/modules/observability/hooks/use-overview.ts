@@ -3,18 +3,26 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
-import type { OverviewSearch, RefreshInterval } from "../types";
+import type { OverviewSearch } from "../types";
 import { adaptiveRefreshInterval, refreshMilliseconds } from "../utils";
 import { useObservabilityProject } from "./use-observability-project";
+import { useRefreshInterval } from "./use-stored-state";
 
 export function useOverview() {
   const { project } = useObservabilityProject();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as OverviewSearch;
-  const [refreshInterval, setRefreshInterval] = useState<RefreshInterval>(() =>
+  // The stored cadence wins; until the user picks one, follow the range-aware default.
+  const [refreshInterval, setRefreshInterval] = useRefreshInterval(
+    "overview",
     adaptiveRefreshInterval(search.range),
   );
-  useEffect(() => setRefreshInterval(adaptiveRefreshInterval(search.range)), [search.range]);
+  const [rangeChanged, setRangeChanged] = useState(search.range);
+  useEffect(() => {
+    if (rangeChanged === search.range) return;
+    setRangeChanged(search.range);
+    setRefreshInterval(adaptiveRefreshInterval(search.range));
+  }, [rangeChanged, search.range, setRefreshInterval]);
   const metrics = useQuery({
     queryKey: ["metrics", project.id, search.range],
     queryFn: () => api<Metrics>(`/api/v1/projects/${project.id}/metrics?range=${search.range}`),

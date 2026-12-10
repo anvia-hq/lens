@@ -1,18 +1,12 @@
+import { isBoolean, useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { Github as GithubLogo, X } from "@mynaui/icons-react";
-import { useState } from "react";
 
-export const GITHUB_PROMO_DISMISSED_KEY = "lens.github-promo-dismissed";
-
-function readDismissed(): boolean {
-  try {
-    return window.localStorage.getItem(GITHUB_PROMO_DISMISSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
+/** Lives in the shared `lens:ui:` namespace so sign-out can clear it with the other preferences. */
+export const GITHUB_PROMO_DISMISSED_KEY = "github-promo-dismissed";
+export const githubPromoStorageKey = `lens:ui:${GITHUB_PROMO_DISMISSED_KEY}`;
 
 export function SidebarGithubPromo() {
-  const [dismissed, setDismissed] = useState(readDismissed);
+  const [dismissed, setDismissed] = useStoredState(GITHUB_PROMO_DISMISSED_KEY, false, isBoolean);
 
   if (dismissed) return null;
 
@@ -34,14 +28,7 @@ export function SidebarGithubPromo() {
         type="button"
         aria-label="Dismiss GitHub star prompt"
         className="absolute right-1.5 top-1.5 rounded p-1 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={() => {
-          setDismissed(true);
-          try {
-            window.localStorage.setItem(GITHUB_PROMO_DISMISSED_KEY, "1");
-          } catch {
-            // Ignore unavailable storage.
-          }
-        }}
+        onClick={() => setDismissed(true)}
       >
         <X className="size-3.5" />
       </button>

@@ -12,14 +12,15 @@ import {
 } from "@lens/ui/components/sheet";
 import { Skeleton } from "@lens/ui/components/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@lens/ui/components/tooltip";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
+import { isBoolean, useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { useIsMobile } from "@lens/ui/hooks/use-mobile";
 import { cn } from "@lens/ui/lib/utils";
 import { PanelLeft as PanelLeftIcon } from "@mynaui/icons-react";
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
-const SIDEBAR_COOKIE_NAME = "sidebar_state";
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
+const SIDEBAR_STATE_STORAGE_KEY = "sidebar-open";
 const SIDEBAR_WIDTH = "14rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
@@ -64,22 +65,21 @@ function SidebarProvider({
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen);
-  const open = openProp ?? _open;
+  const [storedOpen, setStoredOpen] = useStoredState(
+    SIDEBAR_STATE_STORAGE_KEY,
+    defaultOpen,
+    isBoolean,
+  );
+  const open = openProp ?? storedOpen;
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === "function" ? value(open) : value;
-      if (setOpenProp) {
-        setOpenProp(openState);
-      } else {
-        _setOpen(openState);
-      }
-
-      // This sets the cookie to keep the sidebar state.
-      // Cookie Store is not consistently available; this stores only a non-sensitive UI preference.
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; SameSite=Lax`;
+      setOpenProp?.(openState);
+      // Also the source of truth when uncontrolled, so it is persisted either way.
+      // This previously wrote a cookie that nothing ever read.
+      setStoredOpen(openState);
     },
-    [setOpenProp, open],
+    [setOpenProp, open, setStoredOpen],
   );
 
   // Helper to toggle the sidebar.
@@ -246,21 +246,23 @@ function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<t
   const { toggleSidebar } = useSidebar();
 
   return (
-    <Button
-      data-sidebar="trigger"
-      data-slot="sidebar-trigger"
-      variant="ghost"
-      size="icon-sm"
-      className={cn(className)}
-      onClick={(event) => {
-        onClick?.(event);
-        toggleSidebar();
-      }}
-      {...props}
-    >
-      <PanelLeftIcon />
-      <span className="sr-only">Toggle Sidebar</span>
-    </Button>
+    <WithTooltip label="Toggle sidebar" shortcut="⌘B" side="bottom">
+      <Button
+        data-sidebar="trigger"
+        data-slot="sidebar-trigger"
+        variant="ghost"
+        size="icon-sm"
+        className={cn(className)}
+        onClick={(event) => {
+          onClick?.(event);
+          toggleSidebar();
+        }}
+        {...props}
+      >
+        <PanelLeftIcon />
+        <span className="sr-only">Toggle Sidebar</span>
+      </Button>
+    </WithTooltip>
   );
 }
 

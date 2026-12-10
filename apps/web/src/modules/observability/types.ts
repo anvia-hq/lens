@@ -24,7 +24,6 @@ export type AlertsSearch = {
 };
 
 export type TraceSpanView = "trajectory" | "tree" | "timeline" | "graph";
-export type TracePayloadView = "formatted" | "json";
 
 export type SpanTreeNode = {
   span: TraceSpanSummary;
@@ -196,6 +195,7 @@ export type ManagedDatasetDetailSearch = {
 export type PromptsSearch = {
   prompt?: string;
   archived: boolean;
+  search?: string;
 };
 
 export type TraceDetailSearch = {
@@ -429,6 +429,8 @@ export type ResolvedTracesSearch = TracesSearch & {
 };
 
 export type RefreshInterval = "5s" | "10s" | "30s" | "Off";
+
+export const refreshIntervals = ["5s", "10s", "30s", "Off"] as const;
 
 export type UserRange = "all" | MetricsRangePreset;
 

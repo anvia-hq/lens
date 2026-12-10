@@ -9,17 +9,17 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { api, queryString } from "../../../lib/api";
-import type { EvaluationRunsSearch, RefreshInterval, ResolvedEvaluationRunsSearch } from "../types";
+import type { EvaluationRunsSearch, ResolvedEvaluationRunsSearch } from "../types";
 import { evaluationRunActiveFilterCount, refreshMilliseconds, timeRangeForPreset } from "../utils";
 import { useDataDeletions } from "./use-data-deletions";
 import { useObservabilityProject } from "./use-observability-project";
-import { isBoolean, useStoredState } from "./use-stored-state";
+import { isBoolean, useRefreshInterval, useStoredState } from "./use-stored-state";
 
 export function useEvaluationRuns() {
   const { project } = useObservabilityProject();
   const filters = useSearch({ strict: false }) as ResolvedEvaluationRunsSearch;
   const navigate = useNavigate();
-  const [refreshInterval, setRefreshInterval] = useState<RefreshInterval>("5s");
+  const [refreshInterval, setRefreshInterval] = useRefreshInterval("evaluation-runs", "5s");
   const [filterPanelCollapsed, setFilterPanelCollapsed] = useStoredState(
     "filter-panel-collapsed:evaluation-runs",
     false,

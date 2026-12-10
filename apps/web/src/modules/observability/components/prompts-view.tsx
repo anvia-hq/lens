@@ -62,14 +62,24 @@ import { formatTimestamp } from "../utils/trace-detail";
 
 export function PromptsView({ state }: { state: PromptsState }) {
   const [createOpen, setCreateOpen] = useState(false);
-  const [searchDraft, setSearchDraft] = useState("");
+  // The trimmed query is URL state, so it survives navigation and can be shared like other lists.
+  const [searchDraft, setSearchDraft] = useState(state.search.search ?? "");
+  useEffect(() => setSearchDraft(state.search.search ?? ""), [state.search.search]);
+  useEffect(() => {
+    if (searchDraft === (state.search.search ?? "")) return;
+    const timeout = window.setTimeout(
+      () => state.setSearch({ search: searchDraft.trim() || undefined }),
+      300,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [searchDraft, state]);
   const canManage = state.project.role === "owner" || state.project.role === "admin";
   if (state.prompts.isLoading)
     return <FullPageMessage icon={<ChatText />} text="Loading prompts" contained />;
   if (state.prompts.error || !state.prompts.data)
     return <FullPageMessage icon={<ChatText />} text="Unable to load prompts" contained />;
   const error = state.createPrompt.error;
-  const normalizedSearch = searchDraft.trim().toLocaleLowerCase();
+  const normalizedSearch = (state.search.search ?? "").toLocaleLowerCase();
   const archived = state.search.archived;
   const prompts = state.prompts.data.items.filter((prompt) =>
     archived ? prompt.archivedAt !== null : prompt.archivedAt === null,
