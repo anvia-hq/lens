@@ -28,6 +28,7 @@ import {
   TableHeader,
   TableRow,
 } from "@lens/ui/components/table";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import {
   ChevronDown,
@@ -315,8 +316,15 @@ function resultCell(
       </span>
     );
 
-  if (column === "metricName")
-    return <span title={result.explanation ?? undefined}>{result.metricName}</span>;
+  if (column === "metricName") {
+    return result.explanation ? (
+      <WithTooltip label={result.explanation}>
+        <span>{result.metricName}</span>
+      </WithTooltip>
+    ) : (
+      <span>{result.metricName}</span>
+    );
+  }
 
   if (column === "outcome") return <OutcomeBadge outcome={result.outcome} />;
 
@@ -334,21 +342,25 @@ function resultCell(
 
   if (column === "serviceName") return result.serviceName;
 
-  if (column === "explanation")
-    return (
-      <span className="block max-w-72 truncate" title={result.explanation ?? undefined}>
-        {result.explanation ?? "—"}
-      </span>
+  if (column === "explanation") {
+    return result.explanation ? (
+      <WithTooltip label={result.explanation}>
+        <span className="block max-w-72 truncate">{result.explanation}</span>
+      </WithTooltip>
+    ) : (
+      <span className="block max-w-72 truncate">—</span>
     );
+  }
 
-  if (column === "observationId")
+  if (column === "observationId") {
     return result.observationId ? (
-      <span className="font-mono" title={result.observationId}>
-        {shortId(result.observationId)}
-      </span>
+      <WithTooltip label={result.observationId}>
+        <span className="font-mono">{shortId(result.observationId)}</span>
+      </WithTooltip>
     ) : (
       "—"
     );
+  }
 
   if (column === "source") return formatEvaluationSource(result.source);
 

@@ -42,6 +42,7 @@ import {
   TableRow,
 } from "@lens/ui/components/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@lens/ui/components/tabs";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Bell, Check, Pencil as PencilSimple, Plus, Trash } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -423,14 +424,16 @@ function RuleList(props: {
                     <Button size="sm" variant="ghost" onClick={() => props.onEdit(rule)}>
                       <PencilSimple /> Edit
                     </Button>
-                    <Button
-                      aria-label={`Delete ${rule.name}`}
-                      size="icon-sm"
-                      variant="ghost"
-                      onClick={() => props.onDelete(rule)}
-                    >
-                      <Trash />
-                    </Button>
+                    <WithTooltip label="Delete alert rule">
+                      <Button
+                        aria-label={`Delete ${rule.name}`}
+                        size="icon-sm"
+                        variant="ghost"
+                        onClick={() => props.onDelete(rule)}
+                      >
+                        <Trash />
+                      </Button>
+                    </WithTooltip>
                   </div>
                 </TableCell>
               ) : null}

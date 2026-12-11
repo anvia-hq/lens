@@ -21,6 +21,7 @@ import { Form } from "@lens/ui/components/form";
 import { Input } from "@lens/ui/components/input";
 import { SelectField } from "@lens/ui/components/select";
 import { Spinner } from "@lens/ui/components/spinner";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { ArrowRight, Check, Plus, Trash } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -282,14 +283,16 @@ function IngestionKeysContent({
               Last used {formatKeyDate(key.lastUsedAt)}
             </p>
           </div>
-          <Button
-            aria-label={`Revoke ${key.name}`}
-            size="icon-sm"
-            variant="ghost"
-            onClick={() => onRevoke({ id: key.id, name: key.name })}
-          >
-            <Trash />
-          </Button>
+          <WithTooltip label="Revoke ingestion key" description="Stops ingestion immediately.">
+            <Button
+              aria-label={`Revoke ${key.name}`}
+              size="icon-sm"
+              variant="ghost"
+              onClick={() => onRevoke({ id: key.id, name: key.name })}
+            >
+              <Trash />
+            </Button>
+          </WithTooltip>
         </div>
       ))}
     </div>

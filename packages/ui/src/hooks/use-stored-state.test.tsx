@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearStoredValues,
   isBoolean,
@@ -50,6 +50,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const rendered of renders) rendered.cleanup();
   document.body.replaceChildren();
 });
@@ -122,6 +123,44 @@ describe("useStoredState", () => {
       );
     });
     expect(rendered.result.current[0]).toBe(false);
+  });
+
+  it("does not re-register the storage listener when isValid is a fresh inline function", () => {
+    const addSpy = vi.spyOn(window, "addEventListener");
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root: Root = createRoot(container);
+    renders.push({ cleanup: () => act(() => root.unmount()) });
+    const captured: { current?: StoredState<"a" | "b"> } = {};
+
+    function Probe({ tick }: { tick: number }) {
+      captured.current = useStoredState(
+        "tab",
+        "a",
+        (value: unknown): value is "a" | "b" => value === "a" || value === "b",
+      );
+      return <span>{tick}</span>;
+    }
+
+    act(() => root.render(<Probe tick={1} />));
+    const storageCallsAfterMount = addSpy.mock.calls.filter(
+      ([event]) => event === "storage",
+    ).length;
+    expect(storageCallsAfterMount).toBe(1);
+
+    act(() => root.render(<Probe tick={2} />));
+    act(() => root.render(<Probe tick={3} />));
+    const storageCallsAfterRerender = addSpy.mock.calls.filter(
+      ([event]) => event === "storage",
+    ).length;
+    expect(storageCallsAfterRerender).toBe(1);
+
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: storageKey("tab"), newValue: JSON.stringify("b") }),
+      );
+    });
+    expect(captured.current?.[0]).toBe("b");
   });
 });
 

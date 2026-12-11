@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { EmptyState } from "../../../components/empty-state";
 import { ErrorAlert } from "../../../components/error-alert";
 import type { TraceCompareState } from "../hooks/use-trace-compare";
+import { savedFiltersSearch } from "../utils/saved-filters";
 import { TraceComparePanel } from "./trace-compare-panel";
 
 export function TraceCompareView({ state }: { state: TraceCompareState }) {
@@ -19,7 +20,7 @@ export function TraceCompareView({ state }: { state: TraceCompareState }) {
             <Link
               className={buttonVariants({ variant: "outline" })}
               params={{ projectId: state.project.id }}
-              search={{ range: "24h" }}
+              search={savedFiltersSearch}
               to="/$projectId/traces"
             >
               <ArrowLeft /> Back to traces
@@ -40,7 +41,7 @@ export function TraceCompareView({ state }: { state: TraceCompareState }) {
         <Link
           className={buttonVariants({ variant: "outline", size: "sm" })}
           params={{ projectId: state.project.id }}
-          search={{ range: "24h" }}
+          search={savedFiltersSearch}
           to="/$projectId/traces"
         >
           <ArrowLeft /> Back to traces

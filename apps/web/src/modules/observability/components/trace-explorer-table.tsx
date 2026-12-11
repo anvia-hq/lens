@@ -20,6 +20,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@lens/ui/components/pagination";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import {
   Activity,
@@ -68,6 +69,13 @@ export function TraceExplorerTable(props: {
       sort: field,
       order: props.filters.sort === field && props.filters.order === "desc" ? "asc" : "desc",
     });
+  const selectedCount = props.selectedTraceIds?.length ?? 0;
+  const compareDisabled = selectedCount < 2 || selectedCount > 4;
+  const compareButton = (
+    <Button variant="outline" size="sm" disabled={compareDisabled} onClick={props.onCompare}>
+      <ArrowsLeftRight /> Compare ({selectedCount})
+    </Button>
+  );
   return (
     <div className="flex h-full min-w-0 flex-col bg-background">
       <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2 md:h-12 md:flex-nowrap md:py-0">
@@ -92,16 +100,13 @@ export function TraceExplorerTable(props: {
             onChange={(event) => props.onSearchChange(event.target.value)}
           />
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={
-            (props.selectedTraceIds?.length ?? 0) < 2 || (props.selectedTraceIds?.length ?? 0) > 4
-          }
-          onClick={props.onCompare}
-        >
-          <ArrowsLeftRight /> Compare ({props.selectedTraceIds?.length ?? 0})
-        </Button>
+        {compareDisabled ? (
+          <WithTooltip label="Select 2–4 traces to compare" side="bottom">
+            <span className="inline-flex">{compareButton}</span>
+          </WithTooltip>
+        ) : (
+          compareButton
+        )}
         {props.canManage && (props.selectedTraceIds?.length ?? 0) > 0 ? (
           <Button
             variant="destructive"

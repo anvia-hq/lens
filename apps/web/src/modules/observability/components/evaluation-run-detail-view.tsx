@@ -27,6 +27,7 @@ import {
   TableRow,
 } from "@lens/ui/components/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@lens/ui/components/tabs";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { useIsMobile } from "@lens/ui/hooks/use-mobile";
 import { isOneOf, useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { cn } from "@lens/ui/lib/utils";
@@ -42,6 +43,8 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { FullPageMessage } from "../../../components/full-page-message";
 import type { EvaluationRunDetailState } from "../hooks/use-evaluation-runs";
+import { usePanelLayout } from "../hooks/use-panel-layout";
+import { savedFiltersSearch } from "../utils/saved-filters";
 import { formatDuration, formatNumber, formatTimestamp, shortId } from "../utils/trace-detail";
 import { DataDeletionDialog } from "./data-deletion-dialog";
 import { EvaluationRunStatusBadge } from "./evaluation-run-status-badge";
@@ -51,10 +54,17 @@ import { PayloadSection } from "./payload-section";
 
 const unspecifiedCaseSearchValue = "__unspecified_case__";
 const runTabs = ["cases", "metrics"] as const;
+const isRunTab = isOneOf(runTabs);
+const evaluationOutcomeFilters = ["all", "pass", "fail", "invalid", "unknown"] as const;
+const isEvaluationOutcomeFilter = isOneOf(evaluationOutcomeFilters);
 
 export function EvaluationRunDetailView({ state }: { state: EvaluationRunDetailState }) {
   const isMobile = useIsMobile();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const detailLayout = usePanelLayout("evaluation-run-detail-layout", [
+    "evaluation-run-navigation",
+    "evaluation-run-inspector",
+  ]);
 
   if (state.detail.isLoading)
     return <FullPageMessage icon={<Flask />} text="Loading evaluation run" contained />;
@@ -72,20 +82,23 @@ export function EvaluationRunDetailView({ state }: { state: EvaluationRunDetailS
       <header className="shrink-0 border-b bg-background px-4 py-3">
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              render={
-                <Link
-                  to="/$projectId/evaluations/runs"
-                  params={{ projectId: state.project.id }}
-                  search={{ range: "24h" }}
-                />
-              }
-            >
-              <ArrowLeft />
-              <span className="sr-only">Back to runs</span>
-            </Button>
+            <WithTooltip label="Back to experiments">
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/$projectId/evaluations/runs"
+                    params={{ projectId: state.project.id }}
+                    search={savedFiltersSearch}
+                  />
+                }
+              >
+                <ArrowLeft />
+                <span className="sr-only">Back to runs</span>
+              </Button>
+            </WithTooltip>
             <div className="grid min-w-0 gap-1">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <h1 className="truncate font-heading text-xl font-medium tracking-tight">
@@ -102,9 +115,9 @@ export function EvaluationRunDetailView({ state }: { state: EvaluationRunDetailS
                   </>
                 ) : null}
                 <span aria-hidden="true">·</span>
-                <span className="font-mono" title={run.id}>
-                  {shortId(run.id)}
-                </span>
+                <WithTooltip label={run.id}>
+                  <span className="font-mono">{shortId(run.id)}</span>
+                </WithTooltip>
                 <Badge variant="outline">{run.environment}</Badge>
                 <Badge variant="outline">{run.serviceName}</Badge>
                 {run.release ? <Badge variant="secondary">Release {run.release}</Badge> : null}
@@ -143,17 +156,20 @@ export function EvaluationRunDetailView({ state }: { state: EvaluationRunDetailS
         <dl className="mt-3 grid w-full grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4 xl:grid-cols-8">
           <SummaryMetric
             label="Pass rate"
+            tooltip="Share of metric results that passed in this run."
             value={run.results > 0 ? `${(run.passRate * 100).toFixed(1)}%` : "—"}
           />
           <SummaryMetric label="Failed results" value={formatNumber(run.actualFailed)} />
           <SummaryMetric
             label="Invalid / unknown"
+            tooltip="Metric results that could not be scored or returned an indeterminate outcome."
             value={formatNumber(run.actualInvalid + run.actualUnknown)}
           />
           <SummaryMetric label="Cases" value={formatNumber(run.evaluatedCases)} />
           <SummaryMetric label="Results" value={formatNumber(run.results)} />
           <SummaryMetric
             label="P95 trace duration"
+            tooltip="95th percentile — 95% of linked traces finished faster than this."
             value={run.p95LatencyMs === null ? "—" : formatDuration(run.p95LatencyMs)}
           />
           <SummaryMetric
@@ -162,6 +178,7 @@ export function EvaluationRunDetailView({ state }: { state: EvaluationRunDetailS
           />
           <SummaryMetric
             label="Trace coverage"
+            tooltip="Share of evaluated cases linked to an ingested trace."
             value={`${(run.traceCoverage * 100).toFixed(1)}%`}
           />
         </dl>
@@ -231,8 +248,17 @@ export function EvaluationRunDetailView({ state }: { state: EvaluationRunDetailS
           }
 
           return (
-            <ResizablePanelGroup orientation="horizontal" id="evaluation-run-detail-layout">
-              <ResizablePanel minSize={360} defaultSize="40" className="min-h-0 min-w-0">
+            <ResizablePanelGroup
+              orientation="horizontal"
+              id="evaluation-run-detail-layout"
+              {...detailLayout}
+            >
+              <ResizablePanel
+                id="evaluation-run-navigation"
+                minSize={360}
+                defaultSize="40"
+                className="min-h-0 min-w-0"
+              >
                 <ScrollArea className="h-full">
                   <div className="grid gap-4 p-4">
                     <RunNavigation
@@ -245,7 +271,12 @@ export function EvaluationRunDetailView({ state }: { state: EvaluationRunDetailS
                 </ScrollArea>
               </ResizablePanel>
               <ResizableHandle withHandle />
-              <ResizablePanel minSize={420} defaultSize="60" className="min-h-0 min-w-0">
+              <ResizablePanel
+                id="evaluation-run-inspector"
+                minSize={420}
+                defaultSize="60"
+                className="min-h-0 min-w-0"
+              >
                 {selected ? (
                   <CaseInspector
                     key={caseSearchValue(selected)}
@@ -296,10 +327,14 @@ function RunNavigation(props: {
   const [tab, setTab] = useStoredState<"cases" | "metrics">(
     "evaluation-run-tab",
     "cases",
-    isOneOf(runTabs),
+    isRunTab,
   );
   const [search, setSearch] = useState("");
-  const [outcome, setOutcome] = useState<EvaluationOutcome | "all">("all");
+  const [outcome, setOutcome] = useStoredState<EvaluationOutcome | "all">(
+    "evaluation-run-outcome-filter",
+    "all",
+    isEvaluationOutcomeFilter,
+  );
   const orderedCases = useMemo(() => sortEvaluationCases(props.detail.cases), [props.detail.cases]);
   const visibleCases = useMemo(
     () => filterEvaluationCases(orderedCases, search, outcome),
@@ -650,10 +685,12 @@ function CaseInspector(props: {
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-2">
             {props.onBack ? (
-              <Button size="icon-sm" variant="ghost" onClick={props.onBack}>
-                <CaretLeft />
-                <span className="sr-only">Back to cases</span>
-              </Button>
+              <WithTooltip label="Back to cases">
+                <Button size="icon-sm" variant="ghost" onClick={props.onBack}>
+                  <CaretLeft />
+                  <span className="sr-only">Back to cases</span>
+                </Button>
+              </WithTooltip>
             ) : null}
             <div className="grid min-w-0 gap-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -666,12 +703,18 @@ function CaseInspector(props: {
                     let cachedBadge = null;
 
                     if (cachedTrialCount === trials.length && cachedTrialCount > 0) {
-                      cachedBadge = <Badge variant="secondary">Cached</Badge>;
+                      cachedBadge = (
+                        <WithTooltip label="Result reused from an earlier identical trial.">
+                          <Badge variant="secondary">Cached</Badge>
+                        </WithTooltip>
+                      );
                     } else if (cachedTrialCount > 0) {
                       cachedBadge = (
-                        <Badge variant="secondary">
-                          {cachedTrialCount}/{totalTrials} cached
-                        </Badge>
+                        <WithTooltip label="Result reused from an earlier identical trial.">
+                          <Badge variant="secondary">
+                            {cachedTrialCount}/{totalTrials} cached
+                          </Badge>
+                        </WithTooltip>
                       );
                     }
 
@@ -681,14 +724,24 @@ function CaseInspector(props: {
                           {passedTrials}/{totalTrials} trials passed
                         </Badge>
                         {passedTrials > 0 ? (
-                          <Badge variant="outline">pass@{totalTrials}</Badge>
+                          <WithTooltip
+                            label={`At least one of ${totalTrials} trials passed for this case.`}
+                          >
+                            <Badge variant="outline">pass@{totalTrials}</Badge>
+                          </WithTooltip>
                         ) : null}
                         {cachedBadge}
                       </>
                     );
                   }
 
-                  if (caseCached) return <Badge variant="secondary">Cached</Badge>;
+                  if (caseCached) {
+                    return (
+                      <WithTooltip label="Result reused from an earlier identical trial.">
+                        <Badge variant="secondary">Cached</Badge>
+                      </WithTooltip>
+                    );
+                  }
 
                   return null;
                 })()}
@@ -758,7 +811,11 @@ function CaseInspector(props: {
                         Trial {trial.trial} / {totalTrials}
                       </span>
                       <EvaluationStatusBadge status={trial.outcome} />
-                      {trial.cached ? <Badge variant="secondary">Cached</Badge> : null}
+                      {trial.cached ? (
+                        <WithTooltip label="Result reused from an earlier identical trial.">
+                          <Badge variant="secondary">Cached</Badge>
+                        </WithTooltip>
+                      ) : null}
                     </div>
                     {trial.traceId ? (
                       <Button
@@ -940,10 +997,21 @@ function CaseResultContent(props: {
   );
 }
 
-function SummaryMetric(props: { label: string; value: string }) {
+function SummaryMetric(props: { label: string; value: string; tooltip?: string }) {
   return (
     <div className="min-w-32 bg-background px-3 py-2.5">
-      <HeaderMetric label={props.label} value={props.value} />
+      {props.tooltip ? (
+        <div className="grid min-w-0 gap-1">
+          <dt className="text-xs text-muted-foreground">
+            <WithTooltip label={props.tooltip}>
+              <span className="cursor-help">{props.label}</span>
+            </WithTooltip>
+          </dt>
+          <dd className="text-base font-medium tabular-nums">{props.value}</dd>
+        </div>
+      ) : (
+        <HeaderMetric label={props.label} value={props.value} />
+      )}
     </div>
   );
 }

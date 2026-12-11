@@ -1,6 +1,7 @@
 import type { TraceDetail } from "@lens/contracts";
 import { Badge } from "@lens/ui/components/badge";
 import { ButtonPrimitive } from "@lens/ui/components/button";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import { ChevronRight } from "@mynaui/icons-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -8,6 +9,7 @@ import { useMemo, useRef } from "react";
 import type { FlatSpanNode } from "../types";
 import {
   formatDuration,
+  nanoToMs,
   spanDurationMs,
   spanTimelinePosition,
   TIMELINE_WIDTH,
@@ -93,6 +95,39 @@ export function SpanTimeline(props: {
             const position = spanTimelinePosition(row.span, bounds);
             const selected = props.selectedSpanId === row.span.spanId;
             const isCollapsed = props.collapsed.has(row.span.spanId);
+            const offsetMs = Math.max(0, nanoToMs(row.span.startTimeUnixNano) - bounds.startMs);
+            const spanButton = (
+              <ButtonPrimitive
+                className="flex min-w-0 flex-1 items-stretch text-left"
+                disabled={row.provisional}
+                type="button"
+                onClick={() => props.onSelectSpan(row.span.spanId)}
+              >
+                <TreeIndent row={row} collapsed={isCollapsed} />
+                <span className="min-w-0 flex-1 truncate py-2 pr-1 text-xs font-medium">
+                  {row.span.name}
+                </span>
+                {renderTimelineStatusBadge(row.provisional, row.span.status)}
+              </ButtonPrimitive>
+            );
+            const barButton = (
+              <ButtonPrimitive
+                className="relative h-full w-full text-left"
+                disabled={row.provisional}
+                type="button"
+                onClick={() => props.onSelectSpan(row.span.spanId)}
+              >
+                <span
+                  className={cn(
+                    "absolute top-2 h-4 rounded-sm bg-muted-foreground/25",
+                    row.span.status === "error" && "bg-status-error/50",
+                    selected && "bg-viz-indigo",
+                  )}
+                  data-timeline-bar={row.span.spanId}
+                  style={{ left: `${position.left}px`, width: `${position.width}px` }}
+                />
+              </ButtonPrimitive>
+            );
             return (
               <div
                 className={cn(
@@ -110,58 +145,51 @@ export function SpanTimeline(props: {
                     selected ? "bg-row-active" : "bg-background/95 group-hover/timeline:bg-muted",
                   )}
                 >
-                  <ButtonPrimitive
-                    className="flex min-w-0 flex-1 items-stretch text-left"
-                    disabled={row.provisional}
-                    title={
-                      row.provisional
-                        ? "The root span will be available when the trace finishes"
-                        : undefined
-                    }
-                    type="button"
-                    onClick={() => props.onSelectSpan(row.span.spanId)}
-                  >
-                    <TreeIndent row={row} collapsed={isCollapsed} />
-                    <span className="min-w-0 flex-1 truncate py-2 pr-1 text-xs font-medium">
-                      {row.span.name}
-                    </span>
-                    {renderTimelineStatusBadge(row.provisional, row.span.status)}
-                  </ButtonPrimitive>
-                  {row.hasChildren ? (
-                    <ButtonPrimitive
-                      aria-expanded={!isCollapsed}
-                      aria-label={
-                        isCollapsed ? `Expand ${row.span.name}` : `Collapse ${row.span.name}`
-                      }
-                      className="grid w-6 place-items-center"
-                      type="button"
-                      onClick={() =>
-                        toggleCollapsed(props.collapsed, row.span.spanId, props.onCollapsedChange)
-                      }
+                  {row.provisional ? (
+                    <WithTooltip
+                      description="Available once the trace finishes."
+                      label="Root span pending"
+                      side="bottom"
                     >
-                      <ChevronRight
-                        className={cn("size-3 transition-transform", !isCollapsed && "rotate-90")}
-                      />
-                    </ButtonPrimitive>
+                      <span className="inline-flex min-w-0 flex-1 items-stretch">{spanButton}</span>
+                    </WithTooltip>
+                  ) : (
+                    spanButton
+                  )}
+                  {row.hasChildren ? (
+                    <WithTooltip
+                      label={isCollapsed ? "Expand children" : "Collapse children"}
+                      side="bottom"
+                    >
+                      <ButtonPrimitive
+                        aria-expanded={!isCollapsed}
+                        aria-label={
+                          isCollapsed ? `Expand ${row.span.name}` : `Collapse ${row.span.name}`
+                        }
+                        className="grid w-6 place-items-center"
+                        type="button"
+                        onClick={() =>
+                          toggleCollapsed(props.collapsed, row.span.spanId, props.onCollapsedChange)
+                        }
+                      >
+                        <ChevronRight
+                          className={cn("size-3 transition-transform", !isCollapsed && "rotate-90")}
+                        />
+                      </ButtonPrimitive>
+                    </WithTooltip>
                   ) : null}
                 </div>
-                <ButtonPrimitive
-                  className="relative text-left"
-                  disabled={row.provisional}
-                  title={`${row.span.name}: ${formatDuration(spanDurationMs(row.span))}`}
-                  type="button"
-                  onClick={() => props.onSelectSpan(row.span.spanId)}
+                <WithTooltip
+                  description={`${formatDuration(spanDurationMs(row.span))} · +${formatDuration(offsetMs)} from start`}
+                  label={row.span.name}
+                  side="top"
                 >
-                  <span
-                    className={cn(
-                      "absolute top-2 h-4 rounded-sm bg-muted-foreground/25",
-                      row.span.status === "error" && "bg-status-error/50",
-                      selected && "bg-viz-indigo",
-                    )}
-                    data-timeline-bar={row.span.spanId}
-                    style={{ left: `${position.left}px`, width: `${position.width}px` }}
-                  />
-                </ButtonPrimitive>
+                  {row.provisional ? (
+                    <span className="inline-flex h-full w-full">{barButton}</span>
+                  ) : (
+                    barButton
+                  )}
+                </WithTooltip>
               </div>
             );
           })}

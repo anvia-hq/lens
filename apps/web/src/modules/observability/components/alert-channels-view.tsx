@@ -27,6 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from "@lens/ui/components/table";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Bell, Pencil as PencilSimple, Trash } from "@mynaui/icons-react";
 import { useEffect, useState } from "react";
 import { EmptyState } from "../../../components/empty-state";
@@ -133,14 +134,16 @@ function ChannelTable(props: {
                     <Button size="sm" variant="ghost" onClick={() => props.onEdit(channel)}>
                       <PencilSimple /> Edit
                     </Button>
-                    <Button
-                      aria-label={`Delete ${channel.name}`}
-                      size="icon-sm"
-                      variant="ghost"
-                      onClick={() => props.onDelete(channel)}
-                    >
-                      <Trash />
-                    </Button>
+                    <WithTooltip label="Delete alert channel">
+                      <Button
+                        aria-label={`Delete ${channel.name}`}
+                        size="icon-sm"
+                        variant="ghost"
+                        onClick={() => props.onDelete(channel)}
+                      >
+                        <Trash />
+                      </Button>
+                    </WithTooltip>
                   </div>
                 </TableCell>
               ) : null}

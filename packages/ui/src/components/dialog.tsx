@@ -2,6 +2,7 @@
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Button } from "@lens/ui/components/button";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 
 import { cn } from "@lens/ui/lib/utils";
 import { X as XIcon } from "@mynaui/icons-react";
@@ -57,13 +58,15 @@ function DialogContent({
       >
         {children}
         {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
-            render={<Button variant="ghost" className="absolute top-2 right-2" size="icon-sm" />}
-          >
-            <XIcon />
-            <span className="sr-only">Close</span>
-          </DialogPrimitive.Close>
+          <WithTooltip label="Close" shortcut="Esc">
+            <DialogPrimitive.Close
+              data-slot="dialog-close"
+              render={<Button variant="ghost" className="absolute top-2 right-2" size="icon-sm" />}
+            >
+              <XIcon />
+              <span className="sr-only">Close</span>
+            </DialogPrimitive.Close>
+          </WithTooltip>
         )}
       </DialogPrimitive.Popup>
     </DialogPortal>

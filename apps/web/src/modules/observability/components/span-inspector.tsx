@@ -1,4 +1,5 @@
 import type { SpanDetail } from "@lens/contracts";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import {
   Activity,
   Code as Braces,
@@ -102,9 +103,13 @@ export function SpanInspector(props: { span: SpanDetail }) {
             value={span.serviceName}
           />
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-xs text-muted-foreground sm:ml-auto">
-            <span title={span.spanId}>Span {shortId(span.spanId)}</span>
+            <WithTooltip description={span.spanId} label="Span ID" side="bottom">
+              <span>Span {shortId(span.spanId)}</span>
+            </WithTooltip>
             {span.parentSpanId ? (
-              <span title={span.parentSpanId}>Parent {shortId(span.parentSpanId)}</span>
+              <WithTooltip description={span.parentSpanId} label="Parent span ID" side="bottom">
+                <span>Parent {shortId(span.parentSpanId)}</span>
+              </WithTooltip>
             ) : null}
             {span.scopeName ? <span className="truncate">Scope {span.scopeName}</span> : null}
           </div>

@@ -1,5 +1,6 @@
 import { Card, CardContent } from "@lens/ui/components/card";
 import { TableHead } from "@lens/ui/components/table";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
 import { formatPercent } from "../utils/observability-view";
@@ -14,11 +15,10 @@ export function BreakdownCard(props: { className?: string; children: ReactNode }
 
 export function TitleTh(props: { title: string; description: string }) {
   return (
-    <Th
-      className="h-9 text-xs font-medium tracking-normal text-foreground normal-case"
-      title={props.description}
-    >
-      {props.title}
+    <Th className="h-9 text-xs font-medium tracking-normal text-foreground normal-case">
+      <WithTooltip align="start" description={props.description} label={props.title} side="bottom">
+        <span className="inline-flex cursor-help items-center">{props.title}</span>
+      </WithTooltip>
     </Th>
   );
 }

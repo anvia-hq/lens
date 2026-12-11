@@ -7,9 +7,10 @@ import {
   RouterContextProvider,
 } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TraceComparePanel } from "./trace-compare-panel";
 
+beforeEach(() => window.localStorage.clear());
 afterEach(cleanup);
 
 describe("trace comparison panel", () => {
@@ -38,6 +39,27 @@ describe("trace comparison panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back to spans" }));
     expect(screen.queryByRole("region", { name: "Selected span data" })).toBeNull();
     expect(screen.getByRole("region", { name: "Trace spans" })).toBeTruthy();
+  });
+
+  it("displays trajectory when stored trace view is graph without overwriting localStorage", () => {
+    window.localStorage.setItem("lens:ui:trace-view", JSON.stringify("graph"));
+    const client = new QueryClient();
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+    });
+    render(
+      <RouterContextProvider router={router}>
+        <QueryClientProvider client={client}>
+          <TraceComparePanel detail={detail()} projectId="project-1" />
+        </QueryClientProvider>
+      </RouterContextProvider>,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Trajectory view" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(window.localStorage.getItem("lens:ui:trace-view")).toBe(JSON.stringify("graph"));
   });
 });
 

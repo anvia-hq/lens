@@ -11,7 +11,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EvaluationRunDetailState } from "../hooks/use-evaluation-runs";
 import { EvaluationRunDetailView, formatMetricExplanation } from "./evaluation-run-detail-view";
@@ -19,6 +19,7 @@ import { EvaluationRunDetailView, formatMetricExplanation } from "./evaluation-r
 const originalInnerWidth = Object.getOwnPropertyDescriptor(window, "innerWidth");
 
 beforeEach(() => {
+  window.localStorage.clear();
   Object.defineProperty(window, "innerWidth", {
     configurable: true,
     writable: true,
@@ -38,6 +39,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   vi.unstubAllGlobals();
 
   if (originalInnerWidth) {
@@ -449,5 +451,39 @@ describe("EvaluationRunDetailView multi-trial rendering", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Case-level/ }));
     await waitFor(() => expect(screen.getByText("Needs clearer wording")).toBeTruthy());
     expect(screen.getByText("case-level-output")).toBeTruthy();
+  });
+
+  it("restores persisted outcome filter and links back without hardcoded 24h range", async () => {
+    window.localStorage.setItem("lens:ui:evaluation-run-outcome-filter", JSON.stringify("pass"));
+    const failedCase: EvaluationRunCaseDetail = {
+      caseId: "failed-case",
+      outcome: "fail",
+      traceId: trace1,
+      traceIds: [trace1],
+      payload: { input: "q", output: "bad" },
+      payloadStatus: "captured",
+      payloadConsistent: true,
+      results: [resultFixture({ id: "r-fail", caseId: "failed-case", outcome: "fail" })],
+    };
+    const passedCase: EvaluationRunCaseDetail = {
+      caseId: "passed-case",
+      outcome: "pass",
+      traceId: trace2,
+      traceIds: [trace2],
+      payload: { input: "q", output: "good" },
+      payloadStatus: "captured",
+      payloadConsistent: true,
+      results: [resultFixture({ id: "r-pass", caseId: "passed-case", outcome: "pass" })],
+    };
+
+    renderRunDetail(makeDetail([failedCase, passedCase]));
+
+    await waitFor(() => expect(screen.getByRole("table")).toBeTruthy());
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("passed-case")).toBeTruthy();
+    expect(within(table).queryByText("failed-case")).toBeNull();
+
+    const backLink = screen.getByRole("button", { name: "Back to runs" });
+    expect(backLink.getAttribute("href")).toBe(`/${projectId}/evaluations/runs`);
   });
 });

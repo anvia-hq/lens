@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, queryString } from "../../../lib/api";
 import type { EvaluationRunsSearch, ResolvedEvaluationRunsSearch } from "../types";
 import { evaluationRunActiveFilterCount, refreshMilliseconds, timeRangeForPreset } from "../utils";
+import { savedFiltersSearch } from "../utils/saved-filters";
 import { useDataDeletions } from "./use-data-deletions";
 import { useObservabilityProject } from "./use-observability-project";
 import { isBoolean, useRefreshInterval, useStoredState } from "./use-stored-state";
@@ -236,7 +237,7 @@ export function useEvaluationRunDetail(runId: string) {
         void navigate({
           to: "/$projectId/evaluations/runs",
           params: { projectId: project.id },
-          search: { range: "24h" },
+          search: savedFiltersSearch,
         }),
     });
   return {

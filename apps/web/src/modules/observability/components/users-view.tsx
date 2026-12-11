@@ -27,6 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from "@lens/ui/components/table";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import { ChevronDown, Search, Users } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
@@ -186,13 +187,13 @@ export function UsersView({ state }: { state: UsersState }) {
                               className="-m-2 block p-2 text-inherit"
                               to="/$projectId/users/$userId"
                               params={{ projectId: project.id, userId: user.userId }}
-                              search={{
-                                range: filters.range,
-                                tab: "traces",
-                                page: 1,
-                                pageSize: 50,
-                                order: "desc",
-                              }}
+                              search={
+                                {
+                                  range: filters.range,
+                                  page: 1,
+                                  order: "desc",
+                                } as never
+                              }
                             >
                               <UserCell user={user} column={column} />
                             </Link>
@@ -271,15 +272,21 @@ export function UsersView({ state }: { state: UsersState }) {
 function UserCell({ user, column }: { user: UserSummary; column: UserColumnId }) {
   if (column === "userId") return <span className="font-mono text-xs">{user.userId}</span>;
 
-  if (column === "firstSeenAt")
+  if (column === "firstSeenAt") {
     return (
-      <span className="text-xs" title={user.firstSeenAt}>
-        {formatTimestamp(user.firstSeenAt)}
-      </span>
+      <WithTooltip label={formatTimestamp(user.firstSeenAt)} description={user.firstSeenAt}>
+        <span className="text-xs">{formatTimestamp(user.firstSeenAt)}</span>
+      </WithTooltip>
     );
+  }
 
-  if (column === "lastSeenAt")
-    return <span title={formatTimestamp(user.lastSeenAt)}>{relativeTime(user.lastSeenAt)}</span>;
+  if (column === "lastSeenAt") {
+    return (
+      <WithTooltip label={formatTimestamp(user.lastSeenAt)} description={user.lastSeenAt}>
+        <span>{relativeTime(user.lastSeenAt)}</span>
+      </WithTooltip>
+    );
+  }
 
   if (column === "traceCount")
     return <span className="font-mono">{formatNumber(user.traceCount)}</span>;

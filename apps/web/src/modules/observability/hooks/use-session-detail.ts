@@ -2,6 +2,7 @@ import type { SessionDetail } from "@lens/contracts";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { api } from "../../../lib/api";
+import { savedFiltersSearch } from "../utils/saved-filters";
 import { useDataDeletions } from "./use-data-deletions";
 import { useObservabilityProject } from "./use-observability-project";
 
@@ -55,7 +56,7 @@ export function useSessionDetail() {
         void navigate({
           to: "/$projectId/threads",
           params: { projectId: project.id },
-          search: { range: "24h" },
+          search: savedFiltersSearch,
         }),
     });
   return {

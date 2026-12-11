@@ -1,5 +1,6 @@
 import type { CreatedMcpToken } from "@lens/contracts";
 import { Button } from "@lens/ui/components/button";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Check, Copy, Microchip as Robot, X } from "@mynaui/icons-react";
 import { useState } from "react";
 
@@ -30,14 +31,19 @@ export function McpSecretReveal(props: { credentials: CreatedMcpToken; onClose: 
             Copy this remote MCP configuration now. The token cannot be shown again.
           </p>
         </div>
-        <Button
-          aria-label="Close MCP token details"
-          size="icon-sm"
-          variant="ghost"
-          onClick={props.onClose}
+        <WithTooltip
+          label="Dismiss token"
+          description="Hides this secret permanently. Copy it first."
         >
-          <X />
-        </Button>
+          <Button
+            aria-label="Close MCP token details"
+            size="icon-sm"
+            variant="ghost"
+            onClick={props.onClose}
+          >
+            <X />
+          </Button>
+        </WithTooltip>
       </div>
       <div className="grid gap-3 p-4">
         <pre className="max-h-80 overflow-auto whitespace-pre rounded-lg border bg-background/80 p-3 font-mono text-xs leading-5">

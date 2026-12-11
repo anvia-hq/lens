@@ -28,6 +28,7 @@ import {
   TableHeader,
   TableRow,
 } from "@lens/ui/components/table";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import { ArrowLeft, Database, FlaskConical as Flask, Search } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
@@ -43,6 +44,13 @@ import { formatNumber, formatTimestamp, shortId } from "../utils/trace-detail";
 import { DatasetTabs } from "./dataset-tabs";
 import { ManagedDatasetsView } from "./managed-datasets-view";
 import { PayloadSection } from "./payload-section";
+
+const datasetVersionStatusDescriptions: Record<"complete" | "incomplete" | "conflict", string> = {
+  complete: "All cases have consistent captured payloads and can be saved as a managed dataset.",
+  incomplete:
+    "Some cases are missing captured payloads, so this version cannot be saved as managed.",
+  conflict: "Runs for this dataset version reported conflicting payloads for at least one case.",
+};
 
 export function EvaluationDatasetsView({ state }: { state: EvaluationDatasetsState }) {
   const [searchDraft, setSearchDraft] = useState(state.search.search ?? "");
@@ -182,28 +190,37 @@ export function ObservedDatasetDetailView({ state }: { state: ObservedDatasetDet
       <header className="shrink-0 border-b bg-background px-4 py-3">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/$projectId/evaluations/datasets"
-                  params={{ projectId: state.project.id }}
-                  search={{ tab: "observed", page: 1 }}
-                />
-              }
-            >
-              <ArrowLeft />
-              <span className="sr-only">Back to datasets</span>
-            </Button>
+            <WithTooltip label="Back to datasets">
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/$projectId/evaluations/datasets"
+                    params={{ projectId: state.project.id }}
+                    search={{ tab: "observed", page: 1 }}
+                  />
+                }
+              >
+                <ArrowLeft />
+                <span className="sr-only">Back to datasets</span>
+              </Button>
+            </WithTooltip>
             <div className="grid min-w-0 gap-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-heading text-xl font-medium tracking-tight">{detail.name}</h1>
-                <Badge variant="outline">{detail.selectedVersion.status}</Badge>
+                <WithTooltip
+                  label={datasetVersionStatusDescriptions[detail.selectedVersion.status]}
+                >
+                  <Badge variant="outline">{detail.selectedVersion.status}</Badge>
+                </WithTooltip>
               </div>
               <p className="text-xs text-muted-foreground">
-                Canonical run {detail.selectedVersion.canonicalRunId ?? "not available"}
+                <WithTooltip label="The reference run whose captured case payloads define this observed dataset version.">
+                  <span className="cursor-help">Canonical run</span>
+                </WithTooltip>{" "}
+                {detail.selectedVersion.canonicalRunId ?? "not available"}
               </p>
             </div>
           </div>

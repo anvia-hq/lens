@@ -37,6 +37,7 @@ import {
   TableRow,
 } from "@lens/ui/components/table";
 import { Textarea } from "@lens/ui/components/textarea";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import {
   Archive,
   ArrowLeft,
@@ -205,21 +206,23 @@ export function ManagedDatasetDetailView({ state }: { state: ManagedDatasetDetai
       <header className="shrink-0 border-b bg-background px-4 py-3">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/$projectId/evaluations/datasets"
-                  params={{ projectId: state.project.id }}
-                  search={{ tab: "managed", page: 1 }}
-                />
-              }
-            >
-              <ArrowLeft />
-              <span className="sr-only">Back to datasets</span>
-            </Button>
+            <WithTooltip label="Back to datasets">
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/$projectId/evaluations/datasets"
+                    params={{ projectId: state.project.id }}
+                    search={{ tab: "managed", page: 1 }}
+                  />
+                }
+              >
+                <ArrowLeft />
+                <span className="sr-only">Back to datasets</span>
+              </Button>
+            </WithTooltip>
             <div className="grid min-w-0 gap-1">
               <h1 className="font-heading text-xl font-medium tracking-tight">{dataset.name}</h1>
               <p className="text-xs text-muted-foreground">
@@ -351,6 +354,12 @@ function ManagedVersion(props: {
   const { state, version } = props;
   const [publishOpen, setPublishOpen] = useState(false);
   const editable = props.canManage && version.status === "draft";
+  const publishDisabled = version.items.length === 0 || state.publishVersion.isPending;
+  const publishButton = (
+    <Button size="sm" disabled={publishDisabled} onClick={() => setPublishOpen(true)}>
+      Publish version
+    </Button>
+  );
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -369,13 +378,13 @@ function ManagedVersion(props: {
             <Button size="sm" variant="outline" onClick={props.onAdd}>
               <Plus /> Add case
             </Button>
-            <Button
-              size="sm"
-              disabled={version.items.length === 0 || state.publishVersion.isPending}
-              onClick={() => setPublishOpen(true)}
-            >
-              Publish version
-            </Button>
+            {version.items.length === 0 ? (
+              <WithTooltip label="Add at least one case before publishing">
+                <span className="inline-flex">{publishButton}</span>
+              </WithTooltip>
+            ) : (
+              publishButton
+            )}
           </div>
         ) : null}
       </div>
@@ -423,19 +432,24 @@ function ManagedVersion(props: {
                     <Button size="sm" variant="ghost" onClick={() => props.onEdit(item)}>
                       Edit
                     </Button>
-                    <Button
-                      aria-label={`Delete ${item.id}`}
-                      size="icon-sm"
-                      variant="ghost"
-                      onClick={() =>
-                        state.deleteCase.mutate({
-                          versionId: version.id,
-                          caseId: item.id,
-                        })
-                      }
+                    <WithTooltip
+                      label="Delete case"
+                      description="Removes this case from the draft immediately."
                     >
-                      <Trash />
-                    </Button>
+                      <Button
+                        aria-label={`Delete ${item.id}`}
+                        size="icon-sm"
+                        variant="ghost"
+                        onClick={() =>
+                          state.deleteCase.mutate({
+                            versionId: version.id,
+                            caseId: item.id,
+                          })
+                        }
+                      >
+                        <Trash />
+                      </Button>
+                    </WithTooltip>
                   </TableCell>
                 ) : null}
               </TableRow>

@@ -1,5 +1,6 @@
 import type { Metrics, MetricsRangePreset } from "@lens/contracts";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@lens/ui/components/table";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Link } from "@tanstack/react-router";
 import { formatDuration, formatNumber } from "../utils/observability-view";
 import { BreakdownCard, cellClass, ErrorRate, Th, TitleTh } from "./breakdown-table";
@@ -16,9 +17,27 @@ export function ServiceBreakdownCard(props: {
           <TableRow>
             <TitleTh title="Services" description="Token load and trace health by service" />
             <Th className="text-right">Traces</Th>
-            <Th className="text-right">Gens</Th>
+            <Th className="text-right">
+              <WithTooltip
+                align="end"
+                description="LLM generation spans in this window."
+                label="Gens"
+                side="bottom"
+              >
+                <span className="cursor-help">Gens</span>
+              </WithTooltip>
+            </Th>
             <Th className="text-right">Tokens</Th>
-            <Th className="text-right">P95 duration</Th>
+            <Th className="text-right">
+              <WithTooltip
+                align="end"
+                description="95th percentile — 95% of runs finished faster than this."
+                label="P95 duration"
+                side="bottom"
+              >
+                <span className="cursor-help">P95 duration</span>
+              </WithTooltip>
+            </Th>
             <Th className="text-right">Errors</Th>
           </TableRow>
         </TableHeader>

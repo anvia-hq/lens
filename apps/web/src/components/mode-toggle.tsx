@@ -24,12 +24,14 @@ export function ModeToggle({ standalone = false }: { standalone?: boolean }) {
     theme === "system" ? "System theme" : `${theme[0]?.toUpperCase()}${theme.slice(1)} theme`;
   const toggleProps = {
     type: "button" as const,
-    title: `${label}. Switch to ${nextTheme} theme`,
     "aria-label": `${label}. Switch to ${nextTheme} theme`,
     onClick: () => setTheme(nextTheme),
   };
   const tooltip = {
-    description: `Follows your OS setting. Next: ${nextTheme} theme.`,
+    description:
+      theme === "system"
+        ? `Follows your OS setting. Next: ${nextTheme}.`
+        : `Switch to ${nextTheme} theme.`,
     label,
     side: "bottom" as const,
   };

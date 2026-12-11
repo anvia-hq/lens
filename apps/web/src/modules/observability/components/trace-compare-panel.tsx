@@ -1,6 +1,8 @@
 import type { SpanDetail, TraceDetail } from "@lens/contracts";
 import { Badge } from "@lens/ui/components/badge";
 import { Button, buttonVariants } from "@lens/ui/components/button";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
+import { useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { cn } from "@lens/ui/lib/utils";
 import { ArrowLeft, ExternalLink } from "@mynaui/icons-react";
 import { useQuery } from "@tanstack/react-query";
@@ -14,9 +16,9 @@ import {
   formatDuration,
   formatNumber,
   formatTimestamp,
-  readStoredTraceView,
+  isTraceSpanView,
   shortId,
-  writeStoredTraceView,
+  TRACE_VIEW_STORAGE_KEY,
 } from "../utils/trace-detail";
 import { HeaderMetric } from "./header-metric";
 import { ObservationGlyph } from "./observation-glyph";
@@ -31,11 +33,12 @@ export function TraceComparePanel(props: { detail: TraceDetail; projectId: strin
   const [search, setSearch] = useState("");
   const [selectedSpanId, setSelectedSpanId] = useState<string>();
 
-  const [view, setView] = useState<TraceSpanView>(readStoredTraceView);
-  const changeView = (next: TraceSpanView) => {
-    writeStoredTraceView(next);
-    setView(next);
-  };
+  const [storedView, setStoredView] = useStoredState<TraceSpanView>(
+    TRACE_VIEW_STORAGE_KEY,
+    "trajectory",
+    isTraceSpanView,
+  );
+  const view: TraceSpanView = storedView === "graph" ? "trajectory" : storedView;
   const selected = props.detail.spans.find((span) => span.spanId === selectedSpanId);
   const selectedSpan = useQuery({
     queryKey: ["trace-span", props.projectId, summary.traceId, selectedSpanId],
@@ -66,9 +69,9 @@ export function TraceComparePanel(props: { detail: TraceDetail; projectId: strin
             <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
               <span>{formatTimestamp(summary.startedAt)}</span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono" title={summary.traceId}>
-                {shortId(summary.traceId)}
-              </span>
+              <WithTooltip description={summary.traceId} label="Trace ID" side="bottom">
+                <span className="font-mono">{shortId(summary.traceId)}</span>
+              </WithTooltip>
               <Badge className="h-5 px-1.5 text-xs" variant="outline">
                 {summary.environment}
               </Badge>
@@ -77,16 +80,21 @@ export function TraceComparePanel(props: { detail: TraceDetail; projectId: strin
               </Badge>
             </div>
           </div>
-          <Link
-            aria-label={`Open ${summary.name}`}
-            className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-            params={{ projectId: props.projectId, traceId: summary.traceId }}
-            search={{}}
-            title="Open full trace"
-            to="/$projectId/traces/$traceId"
+          <WithTooltip
+            description="Opens the full trace and its span inspector."
+            label="Open full trace"
+            side="bottom"
           >
-            <ExternalLink />
-          </Link>
+            <Link
+              aria-label={`Open ${summary.name}`}
+              className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+              params={{ projectId: props.projectId, traceId: summary.traceId }}
+              search={{}}
+              to="/$projectId/traces/$traceId"
+            >
+              <ExternalLink />
+            </Link>
+          </WithTooltip>
         </div>
         <dl className="mt-2 grid grid-cols-4 gap-2 border-t pt-2">
           <HeaderMetric label="Duration" value={formatDuration(summary.durationMs)} />
@@ -107,7 +115,7 @@ export function TraceComparePanel(props: { detail: TraceDetail; projectId: strin
           onCollapsedChange={setCollapsed}
           onSearchChange={setSearch}
           onSelectSpan={setSelectedSpanId}
-          onViewChange={changeView}
+          onViewChange={setStoredView}
         />
         <div
           aria-hidden={selected === undefined}

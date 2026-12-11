@@ -1,4 +1,5 @@
 import type { SystemHealth } from "@lens/contracts";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SystemHealthState } from "../hooks/use-system-health";
@@ -6,9 +7,20 @@ import { SystemHealthView } from "./system-health-view";
 
 afterEach(cleanup);
 
+function renderSystemHealth(viewState: SystemHealthState) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <SystemHealthView state={viewState} />
+    </QueryClientProvider>,
+  );
+}
+
 describe("System Health", () => {
   it("shows machine capacity, dependencies, and queues", () => {
-    render(<SystemHealthView state={state(health)} />);
+    renderSystemHealth(state(health));
 
     expect(screen.getByText("All monitored systems are operating normally.")).toBeTruthy();
     expect(screen.getByText("CPU")).toBeTruthy();
@@ -17,18 +29,21 @@ describe("System Health", () => {
     expect(screen.getByText("Docker data")).toBeTruthy();
     expect(screen.getByText("/mnt/docker", { exact: false })).toBeTruthy();
     expect(screen.getAllByText("Healthy")[0]?.className).toContain("bg-status-success-soft");
-    expect(document.querySelectorAll(".size-1\\.5.rounded-full")).toHaveLength(0);
+    expect(document.querySelectorAll('[data-slot="badge"] .size-1\\.5.rounded-full')).toHaveLength(
+      0,
+    );
     expect(screen.getByText("PostgreSQL")).toBeTruthy();
     expect(screen.getByText("ClickHouse")).toBeTruthy();
     expect(screen.getByText("Trace ingestion")).toBeTruthy();
     expect(screen.getByText("Ingestion pipeline")).toBeTruthy();
     expect(screen.getByText("Spans (last hour)")).toBeTruthy();
     expect(screen.getByText("No rejected ingestion requests.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /refresh/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Refresh now" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Refresh interval" })).toBeTruthy();
   });
 
   it("arranges five machine cards as three then two", () => {
-    render(<SystemHealthView state={state(singleDiskHealth)} />);
+    renderSystemHealth(state(singleDiskHealth));
     const cells = [...document.querySelectorAll(".lg\\:grid-cols-6 > div")];
     expect(cells).toHaveLength(5);
     expect(cells.slice(0, 3).every((cell) => cell.className.includes("lg:col-span-2"))).toBe(true);
@@ -36,7 +51,7 @@ describe("System Health", () => {
   });
 
   it("does not expose infrastructure data to members", () => {
-    render(<SystemHealthView state={state(undefined, false)} />);
+    renderSystemHealth(state(undefined, false));
     expect(screen.getByText("Owner or admin access is required.")).toBeTruthy();
     expect(screen.queryByText("PostgreSQL")).toBeNull();
   });
@@ -45,6 +60,8 @@ describe("System Health", () => {
 function state(value: SystemHealth | undefined, canManage = true): SystemHealthState {
   return {
     canManage,
+    refreshInterval: "10s",
+    setRefreshInterval: vi.fn(),
     value,
     health: {
       data: value,

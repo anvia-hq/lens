@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LARGE_PAYLOAD_PREVIEW_CHARACTERS } from "./large-payload-block";
 import { PayloadSection } from "./payload-section";
+import { SpanPayloadSection } from "./span-payload-section";
 
 beforeEach(() => window.localStorage.clear());
 afterEach(cleanup);
@@ -65,5 +66,24 @@ describe("evaluation payload rendering", () => {
     expect(screen.getByText("Compare the options.")).toBeTruthy();
     expect(screen.getByText("Choose option B.")).toBeTruthy();
     expect(screen.getByText("Reasoning")).toBeTruthy();
+  });
+
+  it("persists the metadata disclosure open state across mounts", () => {
+    const first = render(
+      <SpanPayloadSection field="metadata" title="Metadata" value={{ service: "api" }} />,
+    );
+    const details = first.container.querySelector("details") as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
+    expect(window.localStorage.getItem("lens:ui:span-metadata-open")).toBe("true");
+    first.unmount();
+
+    const second = render(
+      <SpanPayloadSection field="metadata" title="Metadata" value={{ service: "api" }} />,
+    );
+    const reopened = second.container.querySelector("details") as HTMLDetailsElement;
+    expect(reopened.open).toBe(true);
   });
 });

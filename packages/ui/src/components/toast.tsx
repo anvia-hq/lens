@@ -1,5 +1,6 @@
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import { Button } from "@lens/ui/components/button";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 
 import { cn } from "@lens/ui/lib/utils";
 import {
@@ -117,18 +118,20 @@ function ToastClose({
   ...props
 }: ToastPrimitive.Close.Props) {
   return (
-    <ToastPrimitive.Close
-      data-slot="toast-close"
-      aria-label="Close toast"
-      render={render}
-      className={cn(
-        "relative shrink-0 text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:text-foreground",
-        className,
-      )}
-      {...props}
-    >
-      {children ?? <XIcon aria-hidden="true" />}
-    </ToastPrimitive.Close>
+    <WithTooltip label="Dismiss">
+      <ToastPrimitive.Close
+        data-slot="toast-close"
+        aria-label="Close toast"
+        render={render}
+        className={cn(
+          "relative shrink-0 text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:text-foreground",
+          className,
+        )}
+        {...props}
+      >
+        {children ?? <XIcon aria-hidden="true" />}
+      </ToastPrimitive.Close>
+    </WithTooltip>
   );
 }
 

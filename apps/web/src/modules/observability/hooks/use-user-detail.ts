@@ -6,6 +6,7 @@ import type {
   TraceSummary,
   UserSummary,
 } from "@lens/contracts";
+import { writeStoredValue } from "@lens/ui/hooks/use-stored-state";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { api, queryString } from "../../../lib/api";
@@ -20,13 +21,22 @@ export function useUserDetail() {
   const navigate = useNavigate();
   const range = timeRangeForUserRange(filters.range);
   const encodedUserId = encodeURIComponent(userId);
-  const setFilters = (changes: Partial<UserDetailSearch>, resetPage = true) =>
+  const setFilters = (changes: Partial<UserDetailSearch>, resetPage = true) => {
+    if (changes.tab !== undefined) {
+      writeStoredValue("user-detail-tab", changes.tab);
+    }
+
+    if (changes.pageSize !== undefined) {
+      writeStoredValue("user-detail-page-size", changes.pageSize);
+    }
+
     void navigate({
       to: "/$projectId/users/$userId",
       params: { projectId: project.id, userId },
       search: { ...filters, ...changes, page: resetPage ? 1 : (changes.page ?? filters.page) },
       replace: true,
     });
+  };
 
   const user = useQuery({
     queryKey: ["user", project.id, userId, filters.range],

@@ -1,4 +1,5 @@
 import { ButtonPrimitive } from "@lens/ui/components/button";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { isBoolean, useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { Github as GithubLogo, X } from "@mynaui/icons-react";
 
@@ -24,14 +25,16 @@ export function SidebarGithubPromo() {
           <span className="truncate text-xs text-muted-foreground">Star us on GitHub</span>
         </span>
       </a>
-      <ButtonPrimitive
-        type="button"
-        aria-label="Dismiss GitHub star prompt"
-        className="absolute right-1.5 top-1.5 rounded p-1 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={() => setDismissed(true)}
-      >
-        <X className="size-3.5" />
-      </ButtonPrimitive>
+      <WithTooltip label="Dismiss" description="Hides this banner on this browser.">
+        <ButtonPrimitive
+          type="button"
+          aria-label="Dismiss GitHub star prompt"
+          className="absolute right-1.5 top-1.5 rounded p-1 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => setDismissed(true)}
+        >
+          <X className="size-3.5" />
+        </ButtonPrimitive>
+      </WithTooltip>
     </div>
   );
 }

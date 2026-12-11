@@ -9,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@lens/ui/components/table";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Trash } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
 import { useTable } from "@tanstack/react-table";
@@ -64,13 +65,20 @@ export function SessionDataTable(props: {
             <TableRow key={headerGroup.id}>
               {props.onSelectionChange ? (
                 <TableHead className="w-10">
-                  <Checkbox
-                    aria-label="Select all visible sessions"
-                    checked={allVisibleSelected}
-                    onCheckedChange={(checked) =>
-                      props.onVisibleSelectionChange?.(visibleIds, checked === true)
-                    }
-                  />
+                  <WithTooltip
+                    align="start"
+                    description="Bulk delete accepts up to 100 selected threads."
+                    label="Select all visible threads"
+                    side="bottom"
+                  >
+                    <Checkbox
+                      aria-label="Select all visible sessions"
+                      checked={allVisibleSelected}
+                      onCheckedChange={(checked) =>
+                        props.onVisibleSelectionChange?.(visibleIds, checked === true)
+                      }
+                    />
+                  </WithTooltip>
                 </TableHead>
               ) : null}
               {headerGroup.headers.map((header) => {
@@ -129,14 +137,16 @@ export function SessionDataTable(props: {
               })}
               {props.onDelete ? (
                 <TableCell className="w-10">
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={`Delete session ${row.original.sessionId}`}
-                    onClick={() => props.onDelete?.(row.original.sessionId)}
-                  >
-                    <Trash />
-                  </Button>
+                  <WithTooltip label="Delete thread" side="bottom">
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={`Delete session ${row.original.sessionId}`}
+                      onClick={() => props.onDelete?.(row.original.sessionId)}
+                    >
+                      <Trash />
+                    </Button>
+                  </WithTooltip>
                 </TableCell>
               ) : null}
             </TableRow>

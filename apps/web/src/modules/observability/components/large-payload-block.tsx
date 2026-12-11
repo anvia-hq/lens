@@ -1,4 +1,5 @@
 import { Button } from "@lens/ui/components/button";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Check, Copy, Download } from "@mynaui/icons-react";
 import { useState } from "react";
 
@@ -23,29 +24,39 @@ export function LargePayloadBlock(props: { json: string; title: string }) {
           characters
         </p>
         <div className="flex shrink-0 gap-1">
-          <Button
-            aria-label={`Copy full ${props.title} JSON`}
-            size="icon-sm"
-            title={copied ? "Copied" : "Copy full JSON"}
-            variant="ghost"
-            onClick={() => {
-              void navigator.clipboard.writeText(props.json).then(() => {
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 1_500);
-              });
-            }}
+          <WithTooltip
+            description="Copies the complete untruncated payload."
+            label={copied ? "Copied" : "Copy full JSON"}
+            side="bottom"
           >
-            {copied ? <Check /> : <Copy />}
-          </Button>
-          <Button
-            aria-label={`Download full ${props.title} JSON`}
-            size="icon-sm"
-            title="Download full JSON"
-            variant="ghost"
-            onClick={download}
+            <Button
+              aria-label={`Copy full ${props.title} JSON`}
+              size="icon-sm"
+              variant="ghost"
+              onClick={() => {
+                void navigator.clipboard.writeText(props.json).then(() => {
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 1_500);
+                });
+              }}
+            >
+              {copied ? <Check /> : <Copy />}
+            </Button>
+          </WithTooltip>
+          <WithTooltip
+            description="Downloads the complete untruncated payload."
+            label="Download full JSON"
+            side="bottom"
           >
-            <Download />
-          </Button>
+            <Button
+              aria-label={`Download full ${props.title} JSON`}
+              size="icon-sm"
+              variant="ghost"
+              onClick={download}
+            >
+              <Download />
+            </Button>
+          </WithTooltip>
         </div>
       </div>
       <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-words p-4 font-mono text-xs leading-5">

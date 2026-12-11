@@ -29,9 +29,13 @@ import {
   TableHeader,
   TableRow,
 } from "@lens/ui/components/table";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import {
+  ArrowDown,
   ArrowLeftRight as ArrowsLeftRight,
+  ArrowUp,
+  ArrowUpDown,
   ChartLine,
   ChevronDown,
   FlaskConical as Flask,
@@ -79,6 +83,11 @@ const columnLabels: Record<EvaluationRunColumnId, string> = {
   averageTotalTokens: "Avg tokens",
   traceCoverage: "Trace coverage",
   runId: "Run ID",
+};
+
+const columnTooltips: Partial<Record<EvaluationRunColumnId, string>> = {
+  p95LatencyMs: "95th percentile — 95% of linked traces finished faster than this.",
+  traceCoverage: "Share of evaluated cases linked to an ingested trace.",
 };
 
 const sortFields: Partial<Record<EvaluationRunColumnId, EvaluationRunSortField>> = {
@@ -206,6 +215,12 @@ function EvaluationRunExplorerTable(props: {
       sort: field,
       order: props.filters.sort === field && props.filters.order === "desc" ? "asc" : "desc",
     });
+  const compareDisabled = assignComparisonRuns(props.selectedRuns) === undefined;
+  const compareButton = (
+    <Button variant="outline" size="sm" disabled={compareDisabled} onClick={props.onCompare}>
+      <ArrowsLeftRight /> Compare ({props.selectedRuns.length})
+    </Button>
+  );
   return (
     <div className="flex h-full min-w-0 flex-col bg-background">
       <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2 md:h-12 md:flex-nowrap md:py-0">
@@ -233,14 +248,13 @@ function EvaluationRunExplorerTable(props: {
         <Button variant="outline" size="sm" onClick={props.onOpenOverview}>
           <ChartLine /> Overview
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={assignComparisonRuns(props.selectedRuns) === undefined}
-          onClick={props.onCompare}
-        >
-          <ArrowsLeftRight /> Compare ({props.selectedRuns.length})
-        </Button>
+        {compareDisabled ? (
+          <WithTooltip label="Select 2 runs from the same suite and environment to compare">
+            <span className="inline-flex">{compareButton}</span>
+          </WithTooltip>
+        ) : (
+          compareButton
+        )}
         {props.canManage && props.selectedRuns.length > 0 ? (
           <Button
             variant="destructive"
@@ -276,21 +290,32 @@ function EvaluationRunExplorerTable(props: {
                 <TableHeader className="sticky top-0 z-10 bg-background">
                   <TableRow>
                     <TableHead className="w-10 pl-4">
-                      <Checkbox
-                        aria-label="Select all visible evaluation runs"
-                        checked={
-                          props.data.items.length > 0 &&
-                          props.data.items.every((run) =>
-                            props.selectedRuns.some((selected) => selected.id === run.id),
-                          )
-                        }
-                        onCheckedChange={(checked) =>
-                          props.onVisibleSelectionChange(props.data?.items ?? [], checked === true)
-                        }
-                      />
+                      <WithTooltip
+                        align="start"
+                        description="Select 2 runs from the same suite to compare; bulk delete accepts up to 100."
+                        label="Select all visible runs"
+                        side="bottom"
+                      >
+                        <Checkbox
+                          aria-label="Select all visible evaluation runs"
+                          checked={
+                            props.data.items.length > 0 &&
+                            props.data.items.every((run) =>
+                              props.selectedRuns.some((selected) => selected.id === run.id),
+                            )
+                          }
+                          onCheckedChange={(checked) =>
+                            props.onVisibleSelectionChange(
+                              props.data?.items ?? [],
+                              checked === true,
+                            )
+                          }
+                        />
+                      </WithTooltip>
                     </TableHead>
                     {props.filters.columns.map((column) => {
                       const field = sortFields[column];
+                      const tooltip = columnTooltips[column];
                       return (
                         <TableHead
                           key={column}
@@ -299,16 +324,14 @@ function EvaluationRunExplorerTable(props: {
                             props.filters.order,
                           )}
                         >
-                          {field ? (
-                            <SortHeaderButton
-                              label={columnLabels[column]}
-                              active={props.filters.sort === field}
-                              order={props.filters.order}
-                              onClick={() => sort(field)}
-                            />
-                          ) : (
-                            columnLabels[column]
-                          )}
+                          {renderColumnHeader({
+                            active: props.filters.sort === field,
+                            field,
+                            label: columnLabels[column],
+                            onSort: sort,
+                            order: props.filters.order,
+                            tooltip,
+                          })}
                         </TableHead>
                       );
                     })}
@@ -351,6 +374,68 @@ function EvaluationRunExplorerTable(props: {
   );
 }
 
+function sortIconForColumn(active: boolean, order: "asc" | "desc") {
+  if (!active) return ArrowUpDown;
+
+  return order === "asc" ? ArrowUp : ArrowDown;
+}
+
+function renderColumnHeader(props: {
+  label: string;
+  field?: EvaluationRunSortField;
+  active: boolean;
+  order: "asc" | "desc";
+  tooltip?: string;
+  onSort: (field: EvaluationRunSortField) => void;
+}) {
+  if (props.field && props.tooltip) {
+    const Icon = sortIconForColumn(props.active, props.order);
+    const next = props.active && props.order === "asc" ? "descending" : "ascending";
+    return (
+      <WithTooltip description={`Click to sort ${next}.`} label={props.tooltip}>
+        <Button
+          aria-label={`Sort by ${props.label}${props.active ? `, currently ${props.order}` : ""}`}
+          className={cn("group/sort -ml-3", props.active && "text-foreground")}
+          size="sm"
+          variant="ghost"
+          onClick={() => props.onSort(props.field as EvaluationRunSortField)}
+        >
+          {props.label}
+          <Icon
+            aria-hidden
+            className={cn(
+              !props.active &&
+                "text-muted-foreground opacity-40 transition-opacity group-hover/sort:opacity-100",
+            )}
+          />
+        </Button>
+      </WithTooltip>
+    );
+  }
+
+  if (props.field) {
+    const field = props.field;
+    return (
+      <SortHeaderButton
+        label={props.label}
+        active={props.active}
+        order={props.order}
+        onClick={() => props.onSort(field)}
+      />
+    );
+  }
+
+  if (props.tooltip) {
+    return (
+      <WithTooltip label={props.tooltip}>
+        <span>{props.label}</span>
+      </WithTooltip>
+    );
+  }
+
+  return props.label;
+}
+
 function ariaSortValue(active: boolean, order: "asc" | "desc") {
   if (!active) return undefined;
 
@@ -382,14 +467,16 @@ function RunRow(props: {
       ))}
       {props.onDelete ? (
         <TableCell className="w-10">
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label={`Delete run ${run.id}`}
-            onClick={props.onDelete}
-          >
-            <Trash />
-          </Button>
+          <WithTooltip label="Delete evaluation run">
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={`Delete run ${run.id}`}
+              onClick={props.onDelete}
+            >
+              <Trash />
+            </Button>
+          </WithTooltip>
         </TableCell>
       ) : null}
     </TableRow>
