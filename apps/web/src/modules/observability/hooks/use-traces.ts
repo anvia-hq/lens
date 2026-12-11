@@ -7,6 +7,7 @@ import type { ResolvedTracesSearch, TracesSearch } from "../types";
 import { refreshMilliseconds, timeRangeForPreset, traceActiveFilterCount } from "../utils";
 import { useDataDeletions } from "./use-data-deletions";
 import { useObservabilityProject } from "./use-observability-project";
+import { useProjectRangeFallback } from "./use-project-range-fallback";
 import { isBoolean, useRefreshInterval, useStoredState } from "./use-stored-state";
 
 export function useTraces() {
@@ -23,7 +24,7 @@ export function useTraces() {
   const [searchDraft, setSearchDraft] = useState(filters.search ?? "");
   const [selectedTraceIds, setSelectedTraceIds] = useState<string[]>([]);
   const deletions = useDataDeletions(project.id, "trace");
-  const setFilters = useCallback(
+  const navigateFilters = useCallback(
     (changes: Partial<TracesSearch>, resetPage = true) => {
       void navigate({
         to: "/$projectId/traces",
@@ -34,16 +35,6 @@ export function useTraces() {
     },
     [filters, navigate, project.id],
   );
-  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
-  useEffect(() => {
-    if (searchDraft === (filters.search ?? "")) return;
-
-    const timeout = window.setTimeout(
-      () => setFilters({ search: searchDraft.trim() || undefined }),
-      300,
-    );
-    return () => window.clearTimeout(timeout);
-  }, [searchDraft, filters.search, setFilters]);
   const requestFilters = {
     review: filters.review,
     status: filters.statuses,
@@ -106,6 +97,35 @@ export function useTraces() {
     refetchInterval: refreshMilliseconds(refreshInterval),
   });
   const activeFilterCount = traceActiveFilterCount(filters);
+  const { autoExpandedFrom, lastEventAt, markManualRangeChange } = useProjectRangeFallback({
+    scope: "traces",
+    projectId: project.id,
+    range: filters.range,
+    isLoading: traces.isLoading || traces.isPlaceholderData,
+    isEmpty: traces.data !== undefined && traces.data.total === 0,
+    hasActiveFilters: activeFilterCount > 0,
+    onAutoExpand: (range) => navigateFilters({ range }),
+  });
+  const setFilters = useCallback(
+    (changes: Partial<TracesSearch>, resetPage = true) => {
+      if (changes.range !== undefined) {
+        markManualRangeChange();
+      }
+
+      navigateFilters(changes, resetPage);
+    },
+    [markManualRangeChange, navigateFilters],
+  );
+  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
+  useEffect(() => {
+    if (searchDraft === (filters.search ?? "")) return;
+
+    const timeout = window.setTimeout(
+      () => setFilters({ search: searchDraft.trim() || undefined }),
+      300,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [searchDraft, filters.search, setFilters]);
   const clearFilters = () =>
     setFilters({
       statuses: [],
@@ -163,10 +183,12 @@ export function useTraces() {
 
   return {
     activeFilterCount,
+    autoExpandedFrom,
     clearFilters,
     facets,
     filterPanelCollapsed,
     filters,
+    lastEventAt,
     mobileFiltersOpen,
     project,
     refreshInterval,

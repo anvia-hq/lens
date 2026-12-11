@@ -12,12 +12,14 @@ export function SessionsView({ state }: { state: SessionsState }) {
   const canManage = state.project.role === "owner" || state.project.role === "admin";
   const {
     activeFilterCount,
+    autoExpandedFrom,
     clearFilters,
     clearSessionSelection,
     deletions,
     facets,
     filterPanelCollapsed,
     filters,
+    lastEventAt,
     mobileFiltersOpen,
     refreshInterval,
     searchDraft,
@@ -48,6 +50,9 @@ export function SessionsView({ state }: { state: SessionsState }) {
       loading={sessions.isLoading}
       error={sessions.error}
       activeFilterCount={activeFilterCount}
+      autoExpandedFrom={autoExpandedFrom}
+      lastEventAt={lastEventAt}
+      onClearFilters={clearFilters}
       onOpenMobileFilters={() => setMobileFiltersOpen(true)}
       onChange={(changes, resetPage) => setFilters(changes, resetPage)}
       selectedSessionIds={canManage ? selectedSessionIds : undefined}

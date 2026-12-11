@@ -13,12 +13,14 @@ export function TracesView({ state }: { state: TracesState }) {
   const [peekedTraceId, setPeekedTraceId] = useState<string | null>(null);
   const {
     activeFilterCount,
+    autoExpandedFrom,
     clearFilters,
     clearTraceSelection,
     compareSelectedTraces,
     facets,
     filterPanelCollapsed,
     filters,
+    lastEventAt,
     mobileFiltersOpen,
     refreshInterval,
     searchDraft,
@@ -48,6 +50,9 @@ export function TracesView({ state }: { state: TracesState }) {
       loading={traces.isLoading}
       error={traces.error}
       activeFilterCount={activeFilterCount}
+      autoExpandedFrom={autoExpandedFrom}
+      lastEventAt={lastEventAt}
+      onClearFilters={clearFilters}
       onOpenMobileFilters={() => setMobileFiltersOpen(true)}
       onChange={(changes, resetPage) => setFilters(changes, resetPage)}
       selectedTraceIds={selectedTraceIds}

@@ -37,7 +37,7 @@ export function ToolHealthCard({ metrics }: { metrics: Metrics }) {
           <TableBody>
             {metrics.tools.map((tool) => (
               <TableRow key={tool.toolName}>
-                <TableCell className="max-w-80 truncate py-1 font-medium first:pl-(--card-spacing)">
+                <TableCell className="max-w-80 truncate font-medium first:pl-(--card-spacing)">
                   {tool.toolName}
                 </TableCell>
                 <TableCell className={cellClass}>

@@ -58,7 +58,7 @@ export function ModelBreakdownCard(props: {
         <TableBody>
           {props.metrics.models.map((model) => (
             <TableRow key={model.model ?? "unknown"}>
-              <TableCell className="py-1 font-medium first:pl-(--card-spacing)">
+              <TableCell className="font-medium first:pl-(--card-spacing)">
                 {model.model ? (
                   <Link
                     className="hover:underline"

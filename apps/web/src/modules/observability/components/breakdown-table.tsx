@@ -1,4 +1,3 @@
-import { Card, CardContent } from "@lens/ui/components/card";
 import { TableHead } from "@lens/ui/components/table";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
@@ -7,9 +6,14 @@ import { formatPercent } from "../utils/observability-view";
 
 export function BreakdownCard(props: { className?: string; children: ReactNode }) {
   return (
-    <Card size="sm" className={cn("gap-0 py-0", props.className)}>
-      <CardContent className="overflow-x-auto px-0">{props.children}</CardContent>
-    </Card>
+    <div
+      className={cn(
+        "overflow-x-auto rounded-xl border border-border/65 bg-card/60 [--card-spacing:--spacing(4)]",
+        props.className,
+      )}
+    >
+      {props.children}
+    </div>
   );
 }
 
@@ -27,7 +31,7 @@ export function Th({ className, ...props }: ComponentProps<typeof TableHead>) {
   return (
     <TableHead
       className={cn(
-        "h-7 text-xs font-medium tracking-wide text-muted-foreground uppercase first:pl-(--card-spacing) last:pr-(--card-spacing)",
+        "text-xs font-medium tracking-wide text-muted-foreground uppercase first:pl-(--card-spacing) last:pr-(--card-spacing)",
         className,
       )}
       {...props}
@@ -36,7 +40,7 @@ export function Th({ className, ...props }: ComponentProps<typeof TableHead>) {
 }
 
 export const cellClass =
-  "py-1 first:pl-(--card-spacing) last:pr-(--card-spacing) text-right font-mono tabular-nums";
+  "first:pl-(--card-spacing) last:pr-(--card-spacing) text-right font-mono tabular-nums";
 
 export function ErrorRate({ value }: { value: number }) {
   return (

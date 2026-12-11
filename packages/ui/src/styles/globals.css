@@ -78,6 +78,16 @@
   --color-destructive-hover: var(--destructive-hover);
   --color-destructive-surface: var(--destructive-surface);
   --color-destructive: var(--destructive);
+  --color-success-foreground: var(--success-foreground);
+  --color-success: var(--success);
+  --color-info-foreground: var(--info-foreground);
+  --color-info: var(--info);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning: var(--warning);
+  --color-invert-foreground: var(--invert-foreground);
+  --color-invert: var(--invert);
+  --color-focus-foreground: var(--focus-foreground);
+  --color-focus: var(--focus);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -124,7 +134,7 @@
 
   --background: var(--zinc-50);
   --foreground: var(--zinc-900);
-  --card: var(--sidebar-promo);
+  --card: var(--white);
   --card-foreground: var(--zinc-900);
   --popover: var(--zinc-50);
   --popover-foreground: var(--zinc-900);
@@ -171,6 +181,16 @@
   --status-error-fill-foreground: #4c0519;
   --status-neutral-fill: var(--zinc-200);
   --status-neutral-fill-foreground: var(--zinc-900);
+  --success: var(--status-success);
+  --success-foreground: #022c22;
+  --info: var(--viz-indigo);
+  --info-foreground: #312e81;
+  --warning: var(--status-warning);
+  --warning-foreground: #451a03;
+  --invert: var(--zinc-900);
+  --invert-foreground: var(--zinc-50);
+  --focus: var(--viz-indigo);
+  --focus-foreground: var(--white);
 
   --viz-blue: #5b8def;
   --viz-gold: #d8a640;
@@ -201,7 +221,7 @@
   --syntax-comment: #788079;
 
   --radius: 0.5rem;
-  --sidebar: var(--background);
+  --sidebar: var(--white);
   --sidebar-foreground: var(--zinc-600);
   --sidebar-primary: var(--zinc-900);
   --sidebar-primary-foreground: var(--zinc-50);
@@ -216,37 +236,37 @@
 
 .dark {
   color-scheme: dark;
-  --background: var(--zinc-950);
-  --foreground: var(--zinc-300);
-  --card: var(--sidebar-promo);
-  --card-foreground: var(--zinc-300);
-  --popover: var(--zinc-950);
-  --popover-foreground: var(--zinc-300);
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --card: #111111;
+  --card-foreground: #ededed;
+  --popover: #0f0f0f;
+  --popover-foreground: #ededed;
   --primary: var(--white);
   --primary-hover: var(--zinc-200);
-  --primary-foreground: var(--zinc-950);
-  --secondary: var(--zinc-800);
-  --secondary-hover: var(--zinc-700);
-  --secondary-foreground: var(--zinc-300);
-  --muted: var(--zinc-900);
-  --muted-foreground: var(--zinc-400);
-  --accent: var(--zinc-900);
-  --accent-foreground: var(--zinc-300);
+  --primary-foreground: #0a0a0a;
+  --secondary: #1e1e1e;
+  --secondary-hover: #292929;
+  --secondary-foreground: #ededed;
+  --muted: #171717;
+  --muted-foreground: #8c8c8c;
+  --accent: #1a1a1a;
+  --accent-foreground: #ededed;
   --destructive: #fb7185;
   --destructive-foreground: var(--zinc-950);
   --destructive-surface: color-mix(in oklch, var(--destructive) 20%, transparent);
   --destructive-hover: color-mix(in oklch, var(--destructive) 30%, transparent);
-  --border: var(--zinc-800);
-  --border-strong: var(--zinc-700);
-  --input: var(--zinc-800);
+  --border: #232323;
+  --border-strong: #353535;
+  --input: #232323;
   --ring: var(--zinc-400);
   --scrollbar-thumb: var(--zinc-700);
   --scrollbar-thumb-hover: var(--zinc-600);
 
-  --control-hover: var(--zinc-900);
-  --control-active: var(--zinc-900);
-  --row-hover: color-mix(in srgb, var(--zinc-900) 70%, transparent);
-  --row-selected: var(--zinc-900);
+  --control-hover: #1a1a1a;
+  --control-active: #1e1e1e;
+  --row-hover: color-mix(in srgb, #1a1a1a 75%, transparent);
+  --row-selected: #1a1a1a;
   --bubble-tinted: var(--zinc-800);
   --bubble-tinted-hover: var(--zinc-700);
 
@@ -258,6 +278,16 @@
   --status-error-fill: #fda4af;
   --status-neutral-fill: var(--zinc-300);
   --status-neutral-fill-foreground: var(--zinc-950);
+  --success: var(--status-success);
+  --success-foreground: #6ee7b7;
+  --info: var(--viz-indigo);
+  --info-foreground: #a5b4fc;
+  --warning: var(--status-warning);
+  --warning-foreground: #fcd34d;
+  --invert: var(--zinc-700);
+  --invert-foreground: var(--zinc-50);
+  --focus: var(--viz-indigo);
+  --focus-foreground: var(--white);
 
   --viz-neutral: var(--zinc-400);
   --viz-indigo: #818cf8;
@@ -276,15 +306,15 @@
   --syntax-literal: #df7d68;
   --syntax-comment: #56606a;
 
-  --sidebar: var(--background);
+  --sidebar: #121212;
   --sidebar-foreground: var(--zinc-400);
   --sidebar-primary: var(--white);
-  --sidebar-primary-foreground: var(--zinc-950);
-  --sidebar-active: var(--zinc-900);
-  --sidebar-promo: color-mix(in srgb, var(--sidebar-active) 40%, transparent);
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-active: #1e1e1e;
+  --sidebar-promo: color-mix(in srgb, var(--sidebar-active) 55%, transparent);
   --sidebar-accent: var(--sidebar-active);
   --sidebar-accent-foreground: var(--zinc-300);
-  --sidebar-border: var(--zinc-800);
+  --sidebar-border: #232323;
   --sidebar-ring: var(--zinc-400);
 }
 

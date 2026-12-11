@@ -12,6 +12,7 @@
     "check:fix": "oxlint --fix . && oxfmt .",
     "dev": "pnpm --parallel --filter @lens/api --filter @lens/worker --filter @lens/web dev",
     "dev:infra": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis clickhouse mailpit",
+    "dev:seed": "node scripts/seed-dev.mjs",
     "dev:stack": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build",
     "db:generate": "pnpm --filter @lens/db db:generate",
     "db:migrate": "pnpm --filter @lens/db db:migrate",

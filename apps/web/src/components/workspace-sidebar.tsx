@@ -1,12 +1,11 @@
-import { Avatar, AvatarFallback } from "@lens/ui/components/avatar";
-import { Button } from "@lens/ui/components/button";
-import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -15,19 +14,17 @@ import {
   Activity,
   Database,
   LayersThree as Layers3,
-  Logout as LogOut,
   Microchip as Robot,
   Users,
 } from "@mynaui/icons-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { signOutAndClearCache } from "../lib/auth";
 import { useProject } from "../modules/projects/hooks/use-project";
 import type { AuthenticatedUser } from "../types";
 import { SidebarGithubPromo } from "./github-star-banner";
+import { SidebarProjectSwitcher } from "./sidebar-project-switcher";
+import { SidebarUserMenu } from "./sidebar-user-menu";
 
 export function WorkspaceSidebar({ user }: { user: AuthenticatedUser }) {
-  const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { project } = useProject();
   const canManage = project.role === "owner" || project.role === "admin";
@@ -49,19 +46,29 @@ export function WorkspaceSidebar({ user }: { user: AuthenticatedUser }) {
   }
 
   return (
-    <Sidebar className="h-svh min-h-0 shrink-0 border-r border-sidebar-border" collapsible="none">
-      <SidebarContent>
-        <SidebarGroup>
+    <Sidebar
+      className="h-svh min-h-0 shrink-0 border-r border-sidebar-border/70"
+      collapsible="none"
+    >
+      <SidebarHeader className="gap-0 p-0">
+        <SidebarProjectSwitcher mode="workspace" />
+      </SidebarHeader>
+      <SidebarContent className="px-3 py-3">
+        <SidebarGroup className="p-0">
+          <SidebarGroupLabel className="mb-1 h-6 px-2.5 text-xs font-medium text-muted-foreground">
+            Workspace
+          </SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu className="gap-0.5">
+            <SidebarMenu className="gap-0">
               {links.map(({ to, label, icon: Icon }) => (
                 <SidebarMenuItem key={to}>
                   <SidebarMenuButton
+                    className="h-9 rounded-lg px-2.5 text-[13.5px] data-active:bg-sidebar-active data-active:font-medium data-active:text-foreground"
                     render={<Link to={to} />}
                     isActive={pathname === to}
                     tooltip={label}
                   >
-                    <Icon />
+                    <Icon className="size-4" />
                     <span>{label}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -70,31 +77,9 @@ export function WorkspaceSidebar({ user }: { user: AuthenticatedUser }) {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="gap-2.5 px-3 pt-2 pb-3">
         <SidebarGithubPromo />
-        <div className="flex items-center gap-2 p-1">
-          <Avatar className="size-6">
-            <AvatarFallback>{user.name.slice(0, 1).toUpperCase()}</AvatarFallback>
-          </Avatar>
-          <div className="grid min-w-0 flex-1">
-            <span className="truncate text-base font-medium">{user.name}</span>
-            <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-          </div>
-          <WithTooltip
-            description="Also clears this browser's saved filters and view preferences."
-            label="Sign out"
-            side="top"
-          >
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Sign out"
-              onClick={() => void signOutAndClearCache(queryClient)}
-            >
-              <LogOut />
-            </Button>
-          </WithTooltip>
-        </div>
+        <SidebarUserMenu user={user} />
       </SidebarFooter>
     </Sidebar>
   );

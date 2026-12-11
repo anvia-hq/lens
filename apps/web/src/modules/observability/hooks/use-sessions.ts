@@ -7,6 +7,7 @@ import type { ResolvedSessionsSearch, SessionsSearch } from "../types";
 import { refreshMilliseconds, sessionActiveFilterCount, timeRangeForPreset } from "../utils";
 import { useDataDeletions } from "./use-data-deletions";
 import { useObservabilityProject } from "./use-observability-project";
+import { useProjectRangeFallback } from "./use-project-range-fallback";
 import { isBoolean, useRefreshInterval, useStoredState } from "./use-stored-state";
 
 export function useSessions() {
@@ -23,7 +24,7 @@ export function useSessions() {
   const [searchDraft, setSearchDraft] = useState(filters.search ?? "");
   const [selectedSessionIds, setSelectedSessionIds] = useState<string[]>([]);
   const deletions = useDataDeletions(project.id, "session");
-  const setFilters = useCallback(
+  const navigateFilters = useCallback(
     (changes: Partial<SessionsSearch>, resetPage = true) => {
       void navigate({
         to: "/$projectId/threads",
@@ -34,16 +35,6 @@ export function useSessions() {
     },
     [filters, navigate, project.id],
   );
-  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
-  useEffect(() => {
-    if (searchDraft === (filters.search ?? "")) return;
-
-    const timeout = window.setTimeout(
-      () => setFilters({ search: searchDraft.trim() || undefined }),
-      300,
-    );
-    return () => window.clearTimeout(timeout);
-  }, [filters.search, searchDraft, setFilters]);
   const requestFilters = {
     status: filters.statuses,
     user: filters.users,
@@ -99,6 +90,35 @@ export function useSessions() {
     refetchInterval: refreshMilliseconds(refreshInterval),
   });
   const activeFilterCount = sessionActiveFilterCount(filters);
+  const { autoExpandedFrom, lastEventAt, markManualRangeChange } = useProjectRangeFallback({
+    scope: "threads",
+    projectId: project.id,
+    range: filters.range,
+    isLoading: sessions.isLoading || sessions.isPlaceholderData,
+    isEmpty: sessions.data !== undefined && sessions.data.total === 0,
+    hasActiveFilters: activeFilterCount > 0,
+    onAutoExpand: (range) => navigateFilters({ range }),
+  });
+  const setFilters = useCallback(
+    (changes: Partial<SessionsSearch>, resetPage = true) => {
+      if (changes.range !== undefined) {
+        markManualRangeChange();
+      }
+
+      navigateFilters(changes, resetPage);
+    },
+    [markManualRangeChange, navigateFilters],
+  );
+  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
+  useEffect(() => {
+    if (searchDraft === (filters.search ?? "")) return;
+
+    const timeout = window.setTimeout(
+      () => setFilters({ search: searchDraft.trim() || undefined }),
+      300,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [filters.search, searchDraft, setFilters]);
   const clearFilters = () =>
     setFilters({
       statuses: [],
@@ -140,12 +160,14 @@ export function useSessions() {
 
   return {
     activeFilterCount,
+    autoExpandedFrom,
     clearFilters,
     clearSessionSelection: () => setSelectedSessionIds([]),
     deletions,
     facets,
     filterPanelCollapsed,
     filters,
+    lastEventAt,
     mobileFiltersOpen,
     project,
     refreshInterval,

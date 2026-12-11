@@ -1,8 +1,13 @@
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@lens/ui/components/breadcrumb";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@lens/ui/components/sidebar";
 import { Outlet, useRouterState } from "@tanstack/react-router";
 import type { AuthenticatedUser } from "../types";
-import { ModeToggle } from "./mode-toggle";
-import { ProjectRail } from "./project-rail";
 import { WorkspaceSidebar } from "./workspace-sidebar";
 
 function getPageTitle(pathname: string): string {
@@ -25,15 +30,23 @@ export function ProjectSelectorShell({ user }: { user: AuthenticatedUser }) {
   const title = getPageTitle(pathname);
   return (
     <SidebarProvider className="h-svh min-h-0 overflow-hidden">
-      <ProjectRail logoOnly />
       <WorkspaceSidebar user={user} />
       <SidebarInset className="h-svh min-h-0 overflow-y-auto">
-        <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center justify-between border-b bg-background px-4">
+        <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-background/90 px-6 backdrop-blur-sm">
           <div className="flex items-center gap-2">
             <SidebarTrigger className="md:hidden" />
-            <span className="font-medium">{title}</span>
+            <Breadcrumb>
+              <BreadcrumbList>
+                <BreadcrumbItem>
+                  <span className="text-muted-foreground">Workspace</span>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbPage>{title}</BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
           </div>
-          <ModeToggle standalone />
         </header>
         <Outlet />
       </SidebarInset>

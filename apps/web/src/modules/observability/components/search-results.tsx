@@ -60,8 +60,9 @@ export function SearchResults(props: {
             >
               <ButtonPrimitive
                 className={cn(
-                  "flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-row-hover hover:text-foreground",
-                  props.selectedSpanId === span.spanId && "bg-muted",
+                  "flex w-full items-center gap-2 border-b border-border/40 border-l-2 border-l-transparent px-3 py-2 text-left transition-colors hover:bg-row-hover hover:text-foreground",
+                  props.selectedSpanId === span.spanId &&
+                    "border-l-viz-indigo bg-row-active text-foreground",
                 )}
                 type="button"
                 onClick={() => props.onSelectSpan(span.spanId)}

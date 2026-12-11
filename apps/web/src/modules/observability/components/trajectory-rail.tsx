@@ -13,9 +13,9 @@ export function RailRow(props: {
     <li className="relative">
       <div
         className={cn(
-          "grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2.5 rounded-md px-2 py-1.5 transition-colors",
+          "grid min-h-11 grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2.5 border-l-2 border-transparent px-3 py-2 transition-colors",
           props.onSelect && "cursor-pointer hover:bg-row-hover",
-          props.selected && "bg-row-active hover:bg-row-active",
+          props.selected && "border-l-viz-indigo bg-row-active text-foreground hover:bg-row-active",
         )}
         onClick={props.onSelect}
       >
@@ -25,9 +25,9 @@ export function RailRow(props: {
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute left-4.5 w-px -translate-x-1/2 bg-border",
-          props.first ? "top-4" : "top-0",
-          props.last ? "h-4" : "bottom-0",
+          "pointer-events-none absolute left-6 w-px -translate-x-1/2 bg-border",
+          props.first ? "top-4.5" : "top-0",
+          props.last ? "h-4.5" : "bottom-0",
           props.first && props.last && "hidden",
         )}
       />

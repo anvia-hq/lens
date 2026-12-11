@@ -1,4 +1,9 @@
-import type { EvaluationRunSortField, EvaluationRunSummary, Page } from "@lens/contracts";
+import type {
+  EvaluationRunSortField,
+  EvaluationRunSummary,
+  MetricsRangePreset,
+  Page,
+} from "@lens/contracts";
 import { Badge } from "@lens/ui/components/badge";
 import { Button } from "@lens/ui/components/button";
 import { Checkbox } from "@lens/ui/components/checkbox";
@@ -45,7 +50,6 @@ import {
 } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
-import { EmptyState } from "../../../components/empty-state";
 import { ErrorAlert } from "../../../components/error-alert";
 import type { EvaluationRunsState } from "../hooks/use-evaluation-runs";
 import { assignComparisonRuns } from "../hooks/use-evaluation-runs";
@@ -64,6 +68,7 @@ import { EvaluationOverviewDrawer } from "./evaluation-overview-drawer";
 import { EvaluationRunStatusBadge } from "./evaluation-run-status-badge";
 import { LiveBadge } from "./live-badge";
 import { LoadingRows } from "./loading-rows";
+import { ExplorerRangeEmptyState, RangeExpandedBar } from "./range-fallback-ui";
 import { RangeSelector } from "./range-selector";
 import { TableTimestamp } from "./table-timestamp";
 import { SortHeaderButton } from "./sort-header-button";
@@ -128,13 +133,16 @@ export function EvaluationRunsView({ state }: { state: EvaluationRunsState }) {
   const table = (
     <EvaluationRunExplorerTable
       activeFilterCount={state.activeFilterCount}
+      autoExpandedFrom={state.autoExpandedFrom}
       data={data}
       error={state.runs.error}
       filters={state.filters}
+      lastEventAt={state.lastEventAt}
       loading={state.runs.isLoading}
       searchDraft={state.searchDraft}
       selectedRuns={state.selectedRuns}
       onChange={state.setFilters}
+      onClearFilters={state.clearFilters}
       onClearSelection={state.clearRunSelection}
       onCompare={state.compareSelectedRuns}
       onOpenMobileFilters={() => state.setMobileFiltersOpen(true)}
@@ -197,8 +205,11 @@ function EvaluationRunExplorerTable(props: {
   loading: boolean;
   error: unknown;
   activeFilterCount: number;
+  autoExpandedFrom?: MetricsRangePreset | null;
+  lastEventAt?: string | null;
   selectedRuns: EvaluationRunSummary[];
   actions?: ReactNode;
+  onClearFilters?: () => void;
   onOpenMobileFilters: () => void;
   onOpenOverview: () => void;
   onSearchChange: (value: string) => void;
@@ -272,6 +283,12 @@ function EvaluationRunExplorerTable(props: {
         <ColumnMenu filters={props.filters} onChange={props.onChange} />
         {props.actions}
       </div>
+      <RangeExpandedBar
+        fromRange={props.autoExpandedFrom ?? null}
+        activeRange={props.filters.range}
+        lastEventAt={props.lastEventAt ?? null}
+        onSwitchRange={(range) => props.onChange({ range })}
+      />
       <div className="flex min-h-0 flex-1 flex-col overflow-auto">
         {(() => {
           if (props.error) {
@@ -355,10 +372,16 @@ function EvaluationRunExplorerTable(props: {
           }
 
           return (
-            <EmptyState
+            <ExplorerRangeEmptyState
               icon={<Flask />}
-              title="No evaluation runs"
-              text="Try another filter or execute runEvalSuite()."
+              noun="evaluation runs"
+              defaultTitle="No evaluation runs"
+              defaultText="Try another filter or execute runEvalSuite()."
+              range={props.filters.range}
+              hasActiveFilters={props.activeFilterCount > 0}
+              lastEventAt={props.lastEventAt ?? null}
+              onSelectRange={(range) => props.onChange({ range })}
+              onClearFilters={props.onClearFilters}
             />
           );
         })()}

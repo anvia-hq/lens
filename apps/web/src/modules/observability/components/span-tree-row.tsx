@@ -61,10 +61,10 @@ export function SpanTreeRow(props: {
       aria-level={props.row.depth + 1}
       aria-selected={props.selected}
       className={cn(
-        "group flex h-11 min-w-0 items-stretch border-l-2 border-transparent text-muted-foreground",
+        "group flex h-11 min-w-0 items-stretch border-b border-border/40 border-l-2 border-l-transparent pr-2 pl-2.5 text-muted-foreground transition-colors",
         props.selected
           ? "border-l-viz-indigo bg-row-active text-foreground"
-          : "hover:bg-muted hover:text-foreground",
+          : "hover:bg-row-hover hover:text-foreground",
       )}
       role="treeitem"
       tabIndex={-1}
@@ -88,7 +88,7 @@ export function SpanTreeRow(props: {
           <ButtonPrimitive
             aria-expanded={!props.collapsed}
             aria-label={props.collapsed ? `Expand ${span.name}` : `Collapse ${span.name}`}
-            className="m-1 grid size-7 shrink-0 place-items-center rounded-md hover:bg-control-hover"
+            className="my-auto grid size-7 shrink-0 place-items-center rounded-md hover:bg-control-hover"
             type="button"
             onClick={props.onToggle}
           >

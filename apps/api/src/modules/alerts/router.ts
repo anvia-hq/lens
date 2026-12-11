@@ -267,7 +267,7 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
 
       if (!access) return apiError(c, 404, "not_found", "Project not found");
 
-      return c.json({ count: await countActiveAlerts(deps, access.project.id) });
+      return c.json(await countActiveAlerts(deps, access.project.id));
     })
     .get("/:projectId/alerts", async (c) => {
       const access = await accessFor(c, deps, checkAccess);

@@ -1,5 +1,10 @@
 import type { JsonValue } from "@lens/contracts";
 import { ButtonPrimitive } from "@lens/ui/components/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@lens/ui/components/collapsible";
 import { FieldSetPrimitive } from "@lens/ui/components/field";
 import { Input } from "@lens/ui/components/input";
 import { LabelPrimitive } from "@lens/ui/components/label";
@@ -122,33 +127,33 @@ export function SpanPayloadSection(props: {
 
   if (props.field === "metadata") {
     return (
-      <details
-        className="group min-w-0 overflow-hidden rounded-lg border bg-card/40"
+      <Collapsible
+        className="min-w-0 overflow-hidden rounded-lg border bg-card/40"
         open={metadataOpen}
-        onToggle={(event) => {
-          if (event.currentTarget.open !== metadataOpen) {
-            setMetadataOpen(event.currentTarget.open);
-          }
-        }}
+        onOpenChange={setMetadataOpen}
       >
-        <summary className="flex cursor-pointer list-none items-center gap-2 bg-muted/30 px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 group-open:border-b [&::-webkit-details-marker]:hidden">
-          <CaretRight className="size-3.5 text-muted-foreground transition-transform group-open:rotate-90" />
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {props.title}
-          </h3>
-          <span className="ml-auto font-mono text-xs uppercase tracking-wide text-muted-foreground">
-            {tooLarge ? "Large payload" : `${flattenStructuredEntries(props.value).length} fields`}
-          </span>
-        </summary>
-        <div className="grid min-w-0">
+        <h3 className="m-0">
+          <CollapsibleTrigger className="group/trigger flex w-full cursor-pointer items-center gap-2 bg-muted/30 px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-[panel-open]:border-b">
+            <CaretRight className="size-3.5 text-muted-foreground transition-transform group-data-[panel-open]/trigger:rotate-90" />
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {props.title}
+            </span>
+            <span className="ml-auto font-mono text-xs uppercase tracking-wide text-muted-foreground">
+              {tooLarge
+                ? "Large payload"
+                : `${flattenStructuredEntries(props.value).length} fields`}
+            </span>
+          </CollapsibleTrigger>
+        </h3>
+        <CollapsibleContent className="grid min-w-0">
           {options.length >= 2 ? (
             <div className="flex items-center justify-end border-b px-3 py-1.5">
               <PayloadModeSwitch options={options} value={mode} onChange={setPreferredMode} />
             </div>
           ) : null}
           {content}
-        </div>
-      </details>
+        </CollapsibleContent>
+      </Collapsible>
     );
   }
 
@@ -269,15 +274,15 @@ function ReadableMessages(props: {
         </section>
       ) : null}
       {props.additional !== undefined ? (
-        <details className="group/additional min-w-0 py-2.5">
-          <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
-            <CaretRight className="size-3 transition-transform group-open/additional:rotate-90" />
+        <Collapsible className="min-w-0 py-2.5">
+          <CollapsibleTrigger className="group/trigger flex w-full cursor-pointer items-center gap-2 text-left text-xs font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <CaretRight className="size-3 transition-transform group-data-[panel-open]/trigger:rotate-90" />
             Additional fields
-          </summary>
-          <div className="mt-2 min-w-0 overflow-hidden rounded-md border bg-muted/20">
+          </CollapsibleTrigger>
+          <CollapsibleContent className="mt-2 min-w-0 overflow-hidden rounded-md border bg-muted/20">
             <StructuredPayload value={props.additional} />
-          </div>
-        </details>
+          </CollapsibleContent>
+        </Collapsible>
       ) : null}
     </div>
   );
@@ -285,8 +290,8 @@ function ReadableMessages(props: {
 
 function ToolDisclosure(props: { tool: SpanPayloadTool; label: string }) {
   return (
-    <details className="rounded-md border bg-muted/20 px-3 py-1.5">
-      <summary className="cursor-pointer list-none py-0.5 text-xs [&::-webkit-details-marker]:hidden">
+    <Collapsible className="rounded-md border bg-muted/20 px-3 py-1.5">
+      <CollapsibleTrigger className="w-full cursor-pointer py-0.5 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <span className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
           {props.label}
         </span>{" "}
@@ -294,11 +299,11 @@ function ToolDisclosure(props: { tool: SpanPayloadTool; label: string }) {
         {props.tool.description ? (
           <span className="ml-2 text-muted-foreground">{props.tool.description}</span>
         ) : null}
-      </summary>
-      <div className="mt-1.5 border-t pt-1">
+      </CollapsibleTrigger>
+      <CollapsibleContent className="mt-1.5 border-t pt-1">
         <StructuredPayload compact value={props.tool.value} />
-      </div>
-    </details>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -434,15 +439,15 @@ function StructuredRow(props: { label: string; value: unknown; depth: number }) 
 
   const entries = structuredEntries(props.value);
   return (
-    <details open={props.depth < 1} className="group/row py-2">
-      <summary className="flex cursor-pointer list-none items-center gap-2 font-mono text-xs leading-5 [&::-webkit-details-marker]:hidden">
-        <CaretRight className="size-3 text-muted-foreground transition-transform group-open/row:rotate-90" />
+    <Collapsible defaultOpen={props.depth < 1} className="py-2">
+      <CollapsibleTrigger className="group/trigger flex w-full cursor-pointer items-center gap-2 text-left font-mono text-xs leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <CaretRight className="size-3 text-muted-foreground transition-transform group-data-[panel-open]/trigger:rotate-90" />
         <span>{props.label}</span>
         <span className="text-xs text-muted-foreground">
           {Array.isArray(props.value) ? `${entries.length} items` : `${entries.length} fields`}
         </span>
-      </summary>
-      <div className="ml-1.5 mt-1.5 grid divide-y divide-border/30 border-l pl-3.5">
+      </CollapsibleTrigger>
+      <CollapsibleContent className="ml-1.5 mt-1.5 grid divide-y divide-border/30 border-l pl-3.5">
         {entries.length > 0 ? (
           entries.map(([key, item]) => (
             <StructuredRow
@@ -457,8 +462,8 @@ function StructuredRow(props: { label: string; value: unknown; depth: number }) 
             <PrimitiveValue value={props.value} />
           </div>
         )}
-      </div>
-    </details>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

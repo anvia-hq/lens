@@ -3,6 +3,7 @@ export * from "./data-deletions.js";
 export * from "./evaluation-analytics.js";
 export * from "./evaluation-datasets.js";
 export * from "./evaluations-core.js";
+export * from "./insights.js";
 export * from "./jobs.js";
 export * from "./metrics.js";
 export * from "./projects.js";

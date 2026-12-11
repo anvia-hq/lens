@@ -1,10 +1,16 @@
 import { Activity } from "@mynaui/icons-react";
 import { createRootRoute, Outlet, useRouterState } from "@tanstack/react-router";
-import { AuthenticatedApp } from "../components/app-shell";
+import { lazy, Suspense } from "react";
 import { FullPageMessage } from "../components/full-page-message";
-import { AuthForm } from "../modules/auth/components/auth-form";
 import { useAuthForm } from "../modules/auth/hooks/use-auth-form";
 import { useAuthSession } from "../modules/auth/hooks/use-auth-session";
+
+const AuthenticatedApp = lazy(() =>
+  import("../components/app-shell").then((module) => ({ default: module.AuthenticatedApp })),
+);
+const AuthForm = lazy(() =>
+  import("../modules/auth/components/auth-form").then((module) => ({ default: module.AuthForm })),
+);
 
 export const Route = createRootRoute({ component: AppRoot });
 
@@ -18,7 +24,11 @@ function AppRoot() {
 
   if (!session.data) return <AuthPage />;
 
-  return <AuthenticatedApp user={session.data.user} />;
+  return (
+    <Suspense fallback={<FullPageMessage icon={<Activity />} text="Opening Anvia Lens" />}>
+      <AuthenticatedApp user={session.data.user} />
+    </Suspense>
+  );
 }
 
 function AuthPage() {
@@ -30,5 +40,9 @@ function AuthPage() {
   if (state.setup.isError)
     return <FullPageMessage icon={<Activity />} text="Unable to check Anvia Lens setup" />;
 
-  return <AuthForm state={state} />;
+  return (
+    <Suspense fallback={<FullPageMessage icon={<Activity />} text="Checking Anvia Lens setup" />}>
+      <AuthForm state={state} />
+    </Suspense>
+  );
 }

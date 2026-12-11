@@ -12,7 +12,6 @@ import { Link, useParams, useRouterState } from "@tanstack/react-router";
 import { savedFiltersSearch } from "../modules/observability/utils/saved-filters";
 import { useProject } from "../modules/projects/hooks/use-project";
 import { shortId } from "../utils/format";
-import { ModeToggle } from "./mode-toggle";
 
 function getSectionLabel(
   isEvaluations: boolean,
@@ -35,6 +34,8 @@ function getSectionLabel(
   }
 
   switch (section) {
+    case "insights":
+      return "Insights";
     case "traces":
       return "Traces";
     case "runs":
@@ -151,7 +152,7 @@ export function AppHeader() {
     </BreadcrumbPage>
   );
   return (
-    <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center gap-2 border-b bg-background px-3">
+    <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center gap-2 border-b border-border/70 bg-background/90 px-6 backdrop-blur-sm">
       <SidebarTrigger className="md:hidden" />
       <Breadcrumb className="min-w-0 flex-1">
         <BreadcrumbList className="flex-nowrap">
@@ -202,7 +203,6 @@ export function AppHeader() {
           )}
         </BreadcrumbList>
       </Breadcrumb>
-      <ModeToggle standalone />
     </header>
   );
 }

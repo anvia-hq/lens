@@ -1,6 +1,9 @@
-import { Avatar, AvatarFallback } from "@lens/ui/components/avatar";
-import { Button } from "@lens/ui/components/button";
-import { WithTooltip } from "@lens/ui/components/with-tooltip";
+import { Badge } from "@lens/ui/components/badge";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@lens/ui/components/collapsible";
 import {
   Sidebar,
   SidebarContent,
@@ -8,6 +11,7 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
+  SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
@@ -19,203 +23,246 @@ import {
   Bell,
   ChartColumn as ChartBar,
   MessageDots as ChatText,
+  ChevronDown,
   Database,
   FlaskConical as Flask,
   Target as Gauge,
   Home as House,
+  LayersThree as Layers3,
   LayersTwo,
-  Logout as LogOut,
   ChatMessages as MessagesSquare,
   Cog as Settings,
+  Sparkles,
   Terminal as TerminalSquare,
   Users,
 } from "@mynaui/icons-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { signOutAndClearCache } from "../lib/auth";
 import { useActiveAlertCount } from "../modules/observability/hooks/use-alerts";
 import { useProject } from "../modules/projects/hooks/use-project";
 import type { AuthenticatedUser } from "../types";
 import { SidebarGithubPromo } from "./github-star-banner";
+import { SidebarProjectSwitcher } from "./sidebar-project-switcher";
+import { SidebarUserMenu } from "./sidebar-user-menu";
+
+type ProjectNavItem = {
+  to:
+    | "/$projectId"
+    | "/$projectId/insights"
+    | "/$projectId/traces"
+    | "/$projectId/runs"
+    | "/$projectId/threads"
+    | "/$projectId/users"
+    | "/$projectId/alerts"
+    | "/$projectId/evaluations/runs"
+    | "/$projectId/evaluations/results"
+    | "/$projectId/evaluations/compare"
+    | "/$projectId/evaluations/gates"
+    | "/$projectId/evaluations/datasets"
+    | "/$projectId/prompts"
+    | "/$projectId/connect"
+    | "/$projectId/settings";
+  path: string;
+  label: string;
+  icon: typeof House;
+  badge?: number;
+  badgeMuted?: boolean;
+};
 
 export function AppSidebar({ user }: { user: AuthenticatedUser }) {
-  const queryClient = useQueryClient();
   const { project } = useProject();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const projectRoot = `/${project.id}`;
-  const activeAlerts = useActiveAlertCount(project.id).data?.count ?? 0;
-  const observabilityLinks = [
-    { to: "/$projectId" as const, path: projectRoot, label: "Overview", icon: House, badge: 0 },
+  const alertCounts = useActiveAlertCount(project.id).data;
+  const activeAlerts = alertCounts?.count ?? 0;
+  const alertsAllAcknowledged = activeAlerts > 0 && (alertCounts?.openCount ?? activeAlerts) === 0;
+
+  const observabilityLinks: ProjectNavItem[] = [
+    { to: "/$projectId", path: projectRoot, label: "Overview", icon: House },
     {
-      to: "/$projectId/traces" as const,
-      path: `${projectRoot}/traces`,
-      label: "Traces",
-      icon: Activity,
-      badge: 0,
+      to: "/$projectId/insights",
+      path: `${projectRoot}/insights`,
+      label: "Insights",
+      icon: Sparkles,
     },
+    { to: "/$projectId/traces", path: `${projectRoot}/traces`, label: "Traces", icon: Activity },
+    { to: "/$projectId/runs", path: `${projectRoot}/runs`, label: "Runs", icon: LayersTwo },
     {
-      to: "/$projectId/runs" as const,
-      path: `${projectRoot}/runs`,
-      label: "Runs",
-      icon: LayersTwo,
-      badge: 0,
-    },
-    {
-      to: "/$projectId/threads" as const,
+      to: "/$projectId/threads",
       path: `${projectRoot}/threads`,
       label: "Threads",
       icon: MessagesSquare,
-      badge: 0,
     },
+    { to: "/$projectId/users", path: `${projectRoot}/users`, label: "Users", icon: Users },
     {
-      to: "/$projectId/users" as const,
-      path: `${projectRoot}/users`,
-      label: "Users",
-      icon: Users,
-      badge: 0,
-    },
-    {
-      to: "/$projectId/alerts" as const,
+      to: "/$projectId/alerts",
       path: `${projectRoot}/alerts`,
       label: "Alerts",
       icon: Bell,
       badge: activeAlerts,
+      badgeMuted: alertsAllAcknowledged,
     },
   ];
-  const evaluationLinks = [
+
+  const evaluationLinks: ProjectNavItem[] = [
     {
-      to: "/$projectId/evaluations/runs" as const,
+      to: "/$projectId/evaluations/runs",
       path: `${projectRoot}/evaluations/runs`,
       label: "Experiments",
       icon: Flask,
-      badge: 0,
     },
     {
-      to: "/$projectId/evaluations/results" as const,
+      to: "/$projectId/evaluations/results",
       path: `${projectRoot}/evaluations/results`,
       label: "Results",
       icon: ChartBar,
-      badge: 0,
     },
     {
-      to: "/$projectId/evaluations/compare" as const,
+      to: "/$projectId/evaluations/compare",
       path: `${projectRoot}/evaluations/compare`,
       label: "Compare",
       icon: ArrowsLeftRight,
-      badge: 0,
     },
     {
-      to: "/$projectId/evaluations/gates" as const,
+      to: "/$projectId/evaluations/gates",
       path: `${projectRoot}/evaluations/gates`,
       label: "Gates",
       icon: Gauge,
-      badge: 0,
     },
     {
-      to: "/$projectId/evaluations/datasets" as const,
+      to: "/$projectId/evaluations/datasets",
       path: `${projectRoot}/evaluations/datasets`,
       label: "Datasets",
       icon: Database,
-      badge: 0,
     },
   ];
-  const promptManagementLinks = [
+
+  const promptManagementLinks: ProjectNavItem[] = [
     {
-      to: "/$projectId/prompts" as const,
+      to: "/$projectId/prompts",
       path: `${projectRoot}/prompts`,
       label: "Prompts",
       icon: ChatText,
-      badge: 0,
     },
   ];
-  const managementLinks = [
+
+  const footerUtilityLinks: ProjectNavItem[] = [
     {
-      to: "/$projectId/connect" as const,
+      to: "/$projectId/connect",
       path: `${projectRoot}/connect`,
       label: "Connect",
       icon: TerminalSquare,
-      badge: 0,
     },
     {
-      to: "/$projectId/settings" as const,
+      to: "/$projectId/settings",
       path: `${projectRoot}/settings`,
       label: "Settings",
       icon: Settings,
-      badge: 0,
     },
   ];
-  const renderLinks = (
-    links:
-      | typeof observabilityLinks
-      | typeof evaluationLinks
-      | typeof promptManagementLinks
-      | typeof managementLinks,
-  ) => (
-    <SidebarMenu className="gap-0.5">
-      {links.map(({ to, path, label, icon: Icon, badge }) => {
-        const active = path === projectRoot ? pathname === path : pathname.startsWith(path);
-        return (
-          <SidebarMenuItem key={to}>
-            <SidebarMenuButton
-              render={<Link to={to} params={{ projectId: project.id }} />}
-              isActive={active}
-              tooltip={label}
-            >
-              <Icon />
-              <span>{label}</span>
-            </SidebarMenuButton>
-            {badge > 0 ? <SidebarMenuBadge>{badge > 99 ? "99+" : badge}</SidebarMenuBadge> : null}
-          </SidebarMenuItem>
-        );
-      })}
+
+  const isActive = (path: string) =>
+    path === projectRoot ? pathname === path : pathname.startsWith(path);
+
+  const renderNavItems = (items: ProjectNavItem[]) => (
+    <SidebarMenu className="gap-0">
+      {items.map(({ to, path, label, icon: Icon, badge = 0, badgeMuted = false }) => (
+        <SidebarMenuItem key={to}>
+          <SidebarMenuButton
+            className="h-9 rounded-lg px-2.5 text-[13.5px] data-active:bg-sidebar-active data-active:font-medium data-active:text-foreground"
+            render={<Link to={to} params={{ projectId: project.id }} />}
+            isActive={isActive(path)}
+            tooltip={label}
+          >
+            <Icon className="size-4" />
+            <span>{label}</span>
+          </SidebarMenuButton>
+          {badge > 0 ? (
+            <SidebarMenuBadge className="right-2.5 p-0">
+              <Badge
+                size="sm"
+                className={
+                  badgeMuted
+                    ? "rounded-md border-0 bg-secondary px-1.5 text-muted-foreground tabular-nums"
+                    : "rounded-md border-0 bg-destructive px-1.5 text-destructive-foreground tabular-nums"
+                }
+              >
+                {badge > 99 ? "99+" : badge}
+                <span className="sr-only">
+                  {badgeMuted ? " acknowledged alerts" : " open alerts"}
+                </span>
+              </Badge>
+            </SidebarMenuBadge>
+          ) : null}
+        </SidebarMenuItem>
+      ))}
     </SidebarMenu>
   );
+
   return (
-    <Sidebar className="h-svh min-h-0 shrink-0 border-r border-sidebar-border" collapsible="none">
-      <SidebarContent className="gap-2 p-1.5">
+    <Sidebar
+      className="h-svh min-h-0 shrink-0 border-r border-sidebar-border/70"
+      collapsible="none"
+    >
+      <SidebarHeader className="gap-0 p-0">
+        <SidebarProjectSwitcher mode="project" />
+      </SidebarHeader>
+
+      <SidebarContent className="gap-4 px-3 py-3">
         <SidebarGroup className="p-0">
-          <SidebarGroupLabel>Observability</SidebarGroupLabel>
-          <SidebarGroupContent>{renderLinks(observabilityLinks)}</SidebarGroupContent>
+          <SidebarGroupLabel className="mb-1 h-6 px-2.5 text-xs font-medium text-muted-foreground">
+            Observability
+          </SidebarGroupLabel>
+          <SidebarGroupContent>{renderNavItems(observabilityLinks)}</SidebarGroupContent>
         </SidebarGroup>
+
+        <Collapsible defaultOpen className="group/evals">
+          <SidebarGroup className="p-0">
+            <CollapsibleTrigger className="mb-1 flex h-6 w-full cursor-pointer items-center justify-between rounded-md px-2.5 text-xs font-medium text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+              <span>Evaluations</span>
+              <ChevronDown className="size-3.5 transition-transform duration-150 group-data-[open]/evals:rotate-0 group-not-data-[open]/evals:-rotate-90" />
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <SidebarGroupContent>{renderNavItems(evaluationLinks)}</SidebarGroupContent>
+            </CollapsibleContent>
+          </SidebarGroup>
+        </Collapsible>
+
         <SidebarGroup className="p-0">
-          <SidebarGroupLabel>Evaluations</SidebarGroupLabel>
-          <SidebarGroupContent>{renderLinks(evaluationLinks)}</SidebarGroupContent>
-        </SidebarGroup>
-        <SidebarGroup className="p-0">
-          <SidebarGroupLabel>Prompt Management</SidebarGroupLabel>
-          <SidebarGroupContent>{renderLinks(promptManagementLinks)}</SidebarGroupContent>
-        </SidebarGroup>
-        <SidebarGroup className="p-0">
-          <SidebarGroupLabel>Management</SidebarGroupLabel>
-          <SidebarGroupContent>{renderLinks(managementLinks)}</SidebarGroupContent>
+          <SidebarGroupLabel className="mb-1 h-6 px-2.5 text-xs font-medium text-muted-foreground">
+            Prompt Management
+          </SidebarGroupLabel>
+          <SidebarGroupContent>{renderNavItems(promptManagementLinks)}</SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
-        <SidebarGithubPromo />
-        <div className="flex items-center gap-2 p-1">
-          <Avatar className="size-6">
-            <AvatarFallback>{user.name.slice(0, 1).toUpperCase()}</AvatarFallback>
-          </Avatar>
-          <div className="grid min-w-0 flex-1 group-data-collapsible-icon:hidden">
-            <span className="truncate text-base font-medium">{user.name}</span>
-            <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-          </div>
-          <WithTooltip
-            description="Also clears this browser's saved filters and view preferences."
-            label="Sign out"
-            side="top"
-          >
-            <Button
-              className="group-data-collapsible-icon:hidden"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Sign out"
-              onClick={() => void signOutAndClearCache(queryClient)}
+
+      <SidebarFooter className="gap-2.5 px-3 pt-2 pb-3">
+        <SidebarMenu className="gap-0">
+          {footerUtilityLinks.map(({ to, path, label, icon: Icon }) => (
+            <SidebarMenuItem key={to}>
+              <SidebarMenuButton
+                className="h-8 rounded-lg px-2.5 text-xs text-muted-foreground hover:text-foreground data-active:bg-sidebar-active data-active:font-medium data-active:text-foreground"
+                render={<Link to={to} params={{ projectId: project.id }} />}
+                isActive={isActive(path)}
+                tooltip={label}
+              >
+                <Icon className="size-3.5" />
+                <span>{label}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              className="h-8 rounded-lg px-2.5 text-xs text-muted-foreground hover:text-foreground"
+              render={<Link to="/" />}
+              tooltip="All projects"
             >
-              <LogOut />
-            </Button>
-          </WithTooltip>
-        </div>
+              <Layers3 className="size-3.5" />
+              <span>All projects</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+        <SidebarGithubPromo />
+        <SidebarUserMenu user={user} />
       </SidebarFooter>
     </Sidebar>
   );

@@ -13,6 +13,7 @@ import { createEvaluationRunsRouter } from "./modules/evaluation-runs/router.js"
 import { createEvaluationsRouter } from "./modules/evaluations/router.js";
 import { createLogsIngestionRouter } from "./modules/ingestion/logs-router.js";
 import { createIngestionRouter } from "./modules/ingestion/router.js";
+import { createInsightsRouter } from "./modules/insights/router.js";
 import { createInvitationsRouter } from "./modules/invitations/router.js";
 import { createLlmModelsRouter } from "./modules/llm-models/router.js";
 import { createPublicDatasetsRouter } from "./modules/managed-datasets/public-router.js";
@@ -114,6 +115,7 @@ export function createApp(deps: ApiDependencies) {
     .route("/api/v1/projects", createSessionsRouter(deps))
     .route("/api/v1/projects", createUsersRouter(deps))
     .route("/api/v1/projects", createMetricsRouter(deps))
+    .route("/api/v1/projects", createInsightsRouter(deps))
     .route("/api/v1/projects", createEvaluationsRouter(deps))
     .route("/api/v1/projects", createManagedDatasetsRouter(deps))
     .route("/api/v1/projects", createEvaluationDatasetsRouter(deps))

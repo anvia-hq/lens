@@ -238,7 +238,7 @@ function TrajectoryTurnBlock(props: {
   const body = (
     <>
       {items.length > 0 ? (
-        <ol className="@container grid min-w-0 grid-cols-1 p-2">
+        <ol className="@container grid min-w-0 grid-cols-1">
           {items.map((item, index) => (
             <Fragment key={item.key}>
               {item.render(index === 0, index === items.length - 1)}

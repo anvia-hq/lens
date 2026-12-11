@@ -173,7 +173,7 @@ export function TraceNavigator(props: {
 
           return (
             <div
-              className="h-full overflow-auto overscroll-contain px-2 py-1"
+              className="h-full overflow-auto overscroll-contain"
               ref={treeRef}
               role="tree"
               aria-label="Span tree"

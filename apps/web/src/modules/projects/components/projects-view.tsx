@@ -8,10 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@lens/ui/components/alert-dialog";
-import { Avatar, AvatarFallback } from "@lens/ui/components/avatar";
-import { Badge } from "@lens/ui/components/badge";
-import { Button } from "@lens/ui/components/button";
-import { Card, CardContent, CardFooter } from "@lens/ui/components/card";
+import { Button, ButtonPrimitive } from "@lens/ui/components/button";
 import {
   Dialog,
   DialogContent,
@@ -24,23 +21,14 @@ import { Field, FieldGroup, FieldLabel } from "@lens/ui/components/field";
 import { Form } from "@lens/ui/components/form";
 import { Input } from "@lens/ui/components/input";
 import { SelectField } from "@lens/ui/components/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@lens/ui/components/table";
-import { WithTooltip } from "@lens/ui/components/with-tooltip";
-import { Copy, LayersThree as Layers3, UserPlus as MailPlus, Plus, X } from "@mynaui/icons-react";
-import { Link } from "@tanstack/react-router";
+import { Copy, LayersThree as Layers3, UserPlus as MailPlus, Plus } from "@mynaui/icons-react";
 import { EmptyState } from "../../../components/empty-state";
 import { ErrorAlert } from "../../../components/error-alert";
 import { Page } from "../../../components/page";
-import { savedFiltersSearch } from "../../observability/utils/saved-filters";
 import type { ProjectManagementState } from "../hooks/use-project-management";
 import { notify } from "../utils";
+import { MembersPanel } from "./members-panel";
+import { ProjectTraceCard } from "./project-trace-card";
 
 export function ProjectsView({
   state,
@@ -59,6 +47,7 @@ export function ProjectsView({
     inviteMemberOpen,
     inviteRole,
     managementError,
+    projectMetrics,
     projectName,
     projectSlug,
     projects,
@@ -83,29 +72,61 @@ export function ProjectsView({
       notify("Could not copy invitation link", "error");
     }
   };
-  const pendingInvitations =
-    directory.data?.invitations.filter((item) => item.status === "pending") ?? [];
 
   const renderAction = () => {
-    if (!directory.data?.canManage) return null;
-
     if (section === "projects") {
+      let totalTraces = 0;
+      let totalCost = 0;
+      let loadedCount = 0;
+
+      for (const item of projects) {
+        const entry = projectMetrics[item.id];
+        const snapshot = entry?.data;
+
+        if (snapshot !== undefined) {
+          loadedCount += 1;
+
+          if (!entry?.isFallback) {
+            totalTraces += snapshot.current.traces;
+            totalCost += snapshot.current.totalCost;
+          }
+        }
+      }
+
+      if (projects.length === 0) return null;
+
       return (
-        <Button size="sm" onClick={() => setCreateProjectOpen(true)}>
-          <Plus /> Create project
-        </Button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-logo text-xs tabular-nums text-muted-foreground">
+          <span>
+            {projects.length} {projects.length === 1 ? "project" : "projects"}
+          </span>
+          {loadedCount > 0 ? (
+            <>
+              <span aria-hidden="true" className="text-border-strong">
+                /
+              </span>
+              <span>{totalTraces.toLocaleString()} traces · 24h</span>
+              <span aria-hidden="true" className="text-border-strong">
+                /
+              </span>
+              <span>${totalCost.toFixed(2)}</span>
+            </>
+          ) : null}
+        </div>
       );
     }
 
+    if (!directory.data?.canManage) return null;
+
     return (
       <Button size="sm" onClick={() => setInviteMemberOpen(true)}>
-        <MailPlus /> Add member
+        <MailPlus /> Invite member
       </Button>
     );
   };
 
   const renderProjectsList = () => {
-    if (projects.length === 0) {
+    if (projects.length === 0 && !directory.data?.canManage) {
       return (
         <EmptyState
           icon={<Layers3 />}
@@ -118,23 +139,25 @@ export function ProjectsView({
     return (
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {projects.map((item) => (
-          <Link
-            className="group block h-full"
-            key={item.id}
-            to="/$projectId"
-            params={{ projectId: item.id }}
-            search={savedFiltersSearch}
-          >
-            <Card className="h-full py-0 transition-colors group-hover:border-primary/50">
-              <CardContent className="flex items-center gap-3 p-6">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted">
-                  <Layers3 className="size-4" />
-                </span>
-                <span className="truncate font-medium">{item.name}</span>
-              </CardContent>
-            </Card>
-          </Link>
+          <ProjectTraceCard key={item.id} project={item} metrics={projectMetrics[item.id]} />
         ))}
+        {directory.data?.canManage ? (
+          <ButtonPrimitive
+            type="button"
+            onClick={() => setCreateProjectOpen(true)}
+            className="group flex min-h-[214px] w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border/80 bg-transparent p-6 text-center transition-all duration-200 outline-hidden hover:border-border-strong hover:bg-card/50 focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="flex size-10 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors duration-200 group-hover:border-border-strong group-hover:text-foreground">
+              <Plus className="size-4" />
+            </span>
+            <span className="grid gap-0.5">
+              <span className="text-sm font-medium text-foreground">New project</span>
+              <span className="text-xs text-muted-foreground">
+                Create a telemetry project &amp; ingestion key
+              </span>
+            </span>
+          </ButtonPrimitive>
+        ) : null}
       </div>
     );
   };
@@ -142,117 +165,29 @@ export function ProjectsView({
   return (
     <Page
       action={renderAction()}
-      className="mx-auto max-w-7xl"
+      className={section === "members" ? "mx-auto max-w-5xl" : undefined}
       title={section === "projects" ? "Projects" : "Members"}
       description={
         section === "projects"
-          ? "Choose a project to open its observability dashboard"
-          : "Manage the people who can access Anvia Lens"
+          ? "Live 24-hour trace activity across your workspace"
+          : "Manage workspace roles, access, and pending invitations"
       }
     >
       {managementError ? <ErrorAlert error={managementError} /> : null}
       {section === "projects" ? (
         renderProjectsList()
       ) : (
-        <Card className="gap-0 py-0">
-          <CardContent className="px-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Person</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Joined</TableHead>
-                  <TableHead>
-                    <span className="sr-only">Actions</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {directory.data?.members.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="size-8">
-                          <AvatarFallback>{item.name.slice(0, 1).toUpperCase()}</AvatarFallback>
-                        </Avatar>
-                        <span className="grid">
-                          <span className="font-medium">
-                            {item.name}
-                            {item.isCurrentUser ? " (you)" : ""}
-                          </span>
-                          <span className="text-xs text-muted-foreground">{item.email}</span>
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {directory.data?.canManage && item.role !== "owner" ? (
-                        <SelectField
-                          size="sm"
-                          value={item.role}
-                          disabled={updateRole.isPending}
-                          onValueChange={(value) =>
-                            updateRole.mutate({
-                              memberId: item.id,
-                              role: value as "admin" | "member",
-                            })
-                          }
-                          options={[
-                            { value: "member", label: "Member" },
-                            { value: "admin", label: "Admin" },
-                          ]}
-                        />
-                      ) : (
-                        <Badge variant="secondary">{item.role}</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>{new Date(item.createdAt).toLocaleDateString()}</TableCell>
-                    <TableCell>
-                      {directory.data?.canManage && item.role !== "owner" && !item.isCurrentUser ? (
-                        <WithTooltip label="Remove member" description="Revokes workspace access.">
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Remove ${item.name}`}
-                            onClick={() => setRemoveMemberId(item.id)}
-                          >
-                            <X />
-                          </Button>
-                        </WithTooltip>
-                      ) : null}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-          {directory.data?.canManage && pendingInvitations.length > 0 ? (
-            <CardFooter className="grid gap-2">
-              <p className="text-base font-medium">Pending invitations</p>
-              {pendingInvitations.map((item) => (
-                <div className="flex w-full items-center gap-3" key={item.id}>
-                  <span className="grid min-w-0 flex-1">
-                    <span className="truncate text-base">{item.email}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {item.role ?? "member"} · expires{" "}
-                      {new Date(item.expiresAt).toLocaleDateString()}
-                    </span>
-                  </span>
-                  <Button variant="outline" size="sm" onClick={() => void copyInvitation(item.id)}>
-                    <Copy /> Copy link
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={cancelInvitation.isPending}
-                    onClick={() => cancelInvitation.mutate(item.id)}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              ))}
-            </CardFooter>
-          ) : null}
-        </Card>
+        <MembersPanel
+          directory={directory.data}
+          isLoading={directory.isLoading}
+          isError={directory.isError}
+          isUpdatingRole={updateRole.isPending}
+          isCancelingInvitation={cancelInvitation.isPending}
+          onUpdateRole={(input) => updateRole.mutate(input)}
+          onRemoveMember={(memberId) => setRemoveMemberId(memberId)}
+          onCopyInvitation={(invitationId) => void copyInvitation(invitationId)}
+          onCancelInvitation={(invitationId) => cancelInvitation.mutate(invitationId)}
+        />
       )}
 
       <Dialog

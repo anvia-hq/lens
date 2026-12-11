@@ -14,6 +14,7 @@ import { evaluationRunActiveFilterCount, refreshMilliseconds, timeRangeForPreset
 import { savedFiltersSearch } from "../utils/saved-filters";
 import { useDataDeletions } from "./use-data-deletions";
 import { useObservabilityProject } from "./use-observability-project";
+import { useProjectRangeFallback } from "./use-project-range-fallback";
 import { isBoolean, useRefreshInterval, useStoredState } from "./use-stored-state";
 
 export function useEvaluationRuns() {
@@ -31,7 +32,7 @@ export function useEvaluationRuns() {
   const [searchDraft, setSearchDraft] = useState(filters.search ?? "");
   const [selectedRuns, setSelectedRuns] = useState<EvaluationRunSummary[]>([]);
   const deletions = useDataDeletions(project.id, "evaluation_run");
-  const setFilters = useCallback(
+  const navigateFilters = useCallback(
     (changes: Partial<EvaluationRunsSearch>, resetPage = true) => {
       void navigate({
         to: "/$projectId/evaluations/runs",
@@ -42,16 +43,6 @@ export function useEvaluationRuns() {
     },
     [filters, navigate, project.id],
   );
-  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
-  useEffect(() => {
-    if (searchDraft === (filters.search ?? "")) return;
-
-    const timeout = window.setTimeout(
-      () => setFilters({ search: searchDraft.trim() || undefined }),
-      300,
-    );
-    return () => window.clearTimeout(timeout);
-  }, [filters.search, searchDraft, setFilters]);
 
   const requestFilters = {
     suite: filters.suites,
@@ -99,6 +90,36 @@ export function useEvaluationRuns() {
     placeholderData: keepPreviousData,
     refetchInterval: refreshMilliseconds(refreshInterval),
   });
+  const activeFilterCount = evaluationRunActiveFilterCount(filters);
+  const { autoExpandedFrom, lastEventAt, markManualRangeChange } = useProjectRangeFallback({
+    scope: "evaluation-runs",
+    projectId: project.id,
+    range: filters.range,
+    isLoading: runs.isLoading || runs.isPlaceholderData,
+    isEmpty: runs.data !== undefined && runs.data.total === 0,
+    hasActiveFilters: activeFilterCount > 0,
+    onAutoExpand: (range) => navigateFilters({ range }),
+  });
+  const setFilters = useCallback(
+    (changes: Partial<EvaluationRunsSearch>, resetPage = true) => {
+      if (changes.range !== undefined) {
+        markManualRangeChange();
+      }
+
+      navigateFilters(changes, resetPage);
+    },
+    [markManualRangeChange, navigateFilters],
+  );
+  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
+  useEffect(() => {
+    if (searchDraft === (filters.search ?? "")) return;
+
+    const timeout = window.setTimeout(
+      () => setFilters({ search: searchDraft.trim() || undefined }),
+      300,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [filters.search, searchDraft, setFilters]);
   const overview = useQuery({
     queryKey: [
       "evaluation-overview",
@@ -168,13 +189,15 @@ export function useEvaluationRuns() {
     });
 
   return {
-    activeFilterCount: evaluationRunActiveFilterCount(filters),
+    activeFilterCount,
+    autoExpandedFrom,
     clearFilters,
     compareSelectedRuns,
     deletions,
     facets,
     filterPanelCollapsed,
     filters,
+    lastEventAt,
     mobileFiltersOpen,
     overview,
     overviewOpen,
