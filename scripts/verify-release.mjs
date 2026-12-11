@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +22,9 @@ if (recovery)
 
 const id = `lens-release-test-${process.pid}-${randomBytes(4).toString("hex")}`;
 const backup = await mkdtemp(path.join(tmpdir(), "lens-release-backup-"));
+const releaseOverride = path.join(backup, "docker-compose.release-override.yml");
+await writeFile(releaseOverride, 'services:\n  api:\n    ports: ["127.0.0.1::3001"]\n', "utf8");
+const releaseServices = ["postgres", "redis", "clickhouse", "migrate", "api", "worker", "web"];
 const env = {
   ...process.env,
   POSTGRES_PASSWORD: randomBytes(24).toString("hex"),
@@ -86,7 +89,9 @@ function compose(project, ...args) {
       "--env-file",
       "/dev/null",
       "-f",
-      "docker-compose.release-test.yml",
+      "docker-compose.yml",
+      "-f",
+      releaseOverride,
       "-p",
       project,
       ...args,
@@ -110,7 +115,9 @@ async function endpoint(project, service, port) {
       "--env-file",
       "/dev/null",
       "-f",
-      "docker-compose.release-test.yml",
+      "docker-compose.yml",
+      "-f",
+      releaseOverride,
       "-p",
       project,
       "port",
@@ -157,7 +164,9 @@ async function queue(project, code) {
       "--env-file",
       "/dev/null",
       "-f",
-      "docker-compose.release-test.yml",
+      "docker-compose.yml",
+      "-f",
+      releaseOverride,
       "-p",
       project,
       "exec",
@@ -286,7 +295,7 @@ for (const signal of ["SIGINT", "SIGTERM"])
 try {
   image(candidate);
   const fresh = `${id}-fresh`;
-  await compose(fresh, "up", "-d");
+  await compose(fresh, "up", "-d", ...releaseServices);
   const fixture = new Fixture(await ready(fresh));
   await fixture.initialize();
   const trace = await fixture.submit();
@@ -303,7 +312,7 @@ try {
   if (recovery) {
     image(previous, true);
     const source = `${id}-upgrade`;
-    await compose(source, "up", "-d");
+    await compose(source, "up", "-d", ...releaseServices);
     const historical = new Fixture(await ready(source));
     await historical.initialize();
     const oldTrace = await historical.submit();
@@ -334,7 +343,7 @@ try {
     }
     image(candidate);
     const upgradeStart = Date.now();
-    await compose(source, "up", "-d", "--force-recreate");
+    await compose(source, "up", "-d", "--force-recreate", ...releaseServices);
     historical.url = await ready(source);
     await historical.signIn();
     await historical.verify(oldTrace);
@@ -347,7 +356,7 @@ try {
     projects.delete(source);
     const restored = `${id}-restore`;
     const restoreStart = Date.now();
-    await compose(restored, "create");
+    await compose(restored, "create", ...releaseServices);
     for (const volume of ["postgres", "clickhouse", "redis"]) {
       await run([
         "run",
@@ -364,7 +373,7 @@ try {
         `cd /target && tar xzf /backup/${volume}.tgz`,
       ]);
     }
-    await compose(restored, "up", "-d");
+    await compose(restored, "up", "-d", ...releaseServices);
     historical.url = await ready(restored);
     await historical.signIn();
     await historical.verify(oldTrace);

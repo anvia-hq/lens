@@ -19,7 +19,7 @@ You need Node.js 24, pnpm 11.0.4, and Docker with Compose support.
 ```sh
 pnpm install --frozen-lockfile
 cp .env.dev.example .env
-docker compose -f docker-compose.dev.yml up -d postgres redis clickhouse mailpit
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis clickhouse mailpit
 pnpm db:migrate
 pnpm dev
 ```

@@ -205,19 +205,31 @@ describe("loadConfig", () => {
     expect(second).toBe(first);
   });
 
-  it("treats empty strings as unset for numeric and boolean variables", () => {
+  it("treats empty strings as unset for optional defaulted variables", () => {
     const config = loadConfig({
       API_PORT: "",
       MATERIALIZE_DELAY_MS: "",
       SMTP_PORT: "   ",
+      SMTP_FROM: "",
       PASSWORD_LOGIN_ENABLED: "",
       OIDC_ENABLED: "",
+      OIDC_PROVIDER_ID: "",
+      OIDC_DISPLAY_NAME: "   ",
+      OIDC_SCOPES: "",
+      OIDC_TOKEN_ENDPOINT_AUTH: "",
+      LOG_LEVEL: "",
     });
     expect(config.API_PORT).toBe(3001);
     expect(config.MATERIALIZE_DELAY_MS).toBe(1_500);
     expect(config.SMTP_PORT).toBe(587);
+    expect(config.SMTP_FROM).toBe("Anvia Lens <lens@localhost>");
     expect(config.PASSWORD_LOGIN_ENABLED).toBe(true);
     expect(config.OIDC_ENABLED).toBe(false);
+    expect(config.OIDC_PROVIDER_ID).toBe("oidc");
+    expect(config.OIDC_DISPLAY_NAME).toBe("Company SSO");
+    expect(config.OIDC_SCOPES).toEqual(["openid", "profile", "email"]);
+    expect(config.OIDC_TOKEN_ENDPOINT_AUTH).toBe("auto");
+    expect(config.LOG_LEVEL).toBe("info");
   });
 
   it.each([

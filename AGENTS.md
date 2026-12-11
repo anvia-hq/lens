@@ -68,15 +68,17 @@ pnpm audit:prod
 For local development, copy `.env.dev.example` to `.env`, then:
 
 ```sh
-docker compose -f docker-compose.dev.yml up -d postgres redis clickhouse mailpit
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis clickhouse mailpit
 pnpm db:migrate
 pnpm dev
 ```
 
 The development command starts API, worker, and web. Production
-`docker-compose.yml` uses published images; `docker-compose.dev.yml` builds from
-source. The `Dockerfile` has backend and web targets; migrations complete before
-API and worker start. `docker-compose.small.yml` supplies resource limits.
+`docker-compose.yml` uses published images; `docker-compose.dev.yml` is a
+Compose overlay (`-f docker-compose.yml -f docker-compose.dev.yml`) that builds
+from source, exposes local ports, and adds Mailpit. The `Dockerfile` has backend
+and web targets; migrations complete before API and worker start.
+`docker-compose.small.yml` supplies resource limits.
 
 ## Formatting And Style
 

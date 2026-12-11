@@ -36,7 +36,7 @@ as in the root README's [Local development](../../README.md#local-development) s
 
 ```sh
 cp .env.dev.example .env
-docker compose -f docker-compose.dev.yml up -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 ```
 
 Create a project key pair from the Lens **Connect** page, then configure this example package:

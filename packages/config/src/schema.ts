@@ -94,18 +94,30 @@ const envSchema = z
     BETTER_AUTH_SECRET: z.string().trim().min(32).default(DEVELOPMENT_BETTER_AUTH_SECRET),
     PASSWORD_LOGIN_ENABLED: enabledByDefaultBooleanString,
     OIDC_ENABLED: booleanString,
-    OIDC_PROVIDER_ID: z
-      .string()
-      .trim()
-      .regex(/^[a-zA-Z0-9_-]+$/)
-      .default("oidc"),
-    OIDC_DISPLAY_NAME: z.string().trim().min(1).max(100).default("Company SSO"),
+    OIDC_PROVIDER_ID: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .trim()
+        .regex(/^[a-zA-Z0-9_-]+$/)
+        .default("oidc"),
+    ),
+    OIDC_DISPLAY_NAME: z.preprocess(
+      emptyToUndefined,
+      z.string().trim().min(1).max(100).default("Company SSO"),
+    ),
     OIDC_DISCOVERY_URL: optionalString.pipe(httpUrl("OIDC_DISCOVERY_URL").optional()),
     OIDC_CLIENT_ID: optionalString,
     OIDC_CLIENT_SECRET: optionalString,
-    OIDC_SCOPES: caseSensitiveStringList.default(["openid", "profile", "email"]),
+    OIDC_SCOPES: z.preprocess(
+      emptyToUndefined,
+      caseSensitiveStringList.default(["openid", "profile", "email"]),
+    ),
     OIDC_REQUIRE_ISSUER_VALIDATION: booleanString,
-    OIDC_TOKEN_ENDPOINT_AUTH: z.enum(["auto", "basic", "post"]).default("auto"),
+    OIDC_TOKEN_ENDPOINT_AUTH: z.preprocess(
+      emptyToUndefined,
+      z.enum(["auto", "basic", "post"]).default("auto"),
+    ),
     OIDC_REQUIRE_VERIFIED_EMAIL: booleanString,
     OIDC_AUTO_PROVISION: booleanString,
     OIDC_ALLOWED_DOMAINS: domainList.default([]),
@@ -114,7 +126,7 @@ const envSchema = z
     LENS_ALERT_SECRET_KEY: optionalString,
     SMTP_HOST: optionalString,
     SMTP_PORT: portNumber(587),
-    SMTP_FROM: z.string().default("Anvia Lens <lens@localhost>"),
+    SMTP_FROM: z.preprocess(emptyToUndefined, z.string().default("Anvia Lens <lens@localhost>")),
     SMTP_SECURE: booleanString,
     SMTP_USER: optionalString,
     SMTP_PASSWORD: optionalString,
@@ -130,7 +142,10 @@ const envSchema = z
     QUEUE_RETAIN_COMPLETED_COUNT: positiveInteger(10_000),
     QUEUE_RETAIN_FAILED_AGE_SECONDS: positiveInteger(7 * 86_400),
     QUEUE_RETAIN_FAILED_COUNT: positiveInteger(10_000),
-    LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
+    LOG_LEVEL: z.preprocess(
+      emptyToUndefined,
+      z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
+    ),
   })
   .refine((value) => (value.SMTP_USER === undefined) === (value.SMTP_PASSWORD === undefined), {
     message: "SMTP_USER and SMTP_PASSWORD must be configured together",
