@@ -1,5 +1,9 @@
-import { type LensPostgres, member, organization, project } from "@lens/db";
-import { and, asc, eq } from "drizzle-orm";
+import type { LensPostgres, project } from "@lens/db";
+import {
+  findAppMembership,
+  findOrganizationMembership,
+  findProjectAccess,
+} from "../repository/access.js";
 
 export type ProjectAccess = {
   project: typeof project.$inferSelect;
@@ -19,23 +23,11 @@ export async function organizationMembership(
   organizationId: string,
   userId: string,
 ) {
-  const [row] = await db
-    .select()
-    .from(member)
-    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
-    .limit(1);
-  return row;
+  return findOrganizationMembership(db, organizationId, userId);
 }
 
 export async function appMembership(db: LensPostgres, userId: string) {
-  const [row] = await db
-    .select({ membership: member, organization })
-    .from(member)
-    .innerJoin(organization, eq(member.organizationId, organization.id))
-    .where(eq(member.userId, userId))
-    .orderBy(asc(member.createdAt))
-    .limit(1);
-  return row;
+  return findAppMembership(db, userId);
 }
 
 export async function requireProjectAccess(
@@ -46,11 +38,6 @@ export async function requireProjectAccess(
   if (!isUuid(projectId)) {
     return undefined;
   }
-  const [row] = await db
-    .select({ project, role: member.role })
-    .from(project)
-    .innerJoin(member, eq(project.organizationId, member.organizationId))
-    .where(and(eq(project.id, projectId), eq(member.userId, userId)))
-    .limit(1);
-  return row;
+
+  return findProjectAccess(db, projectId, userId);
 }

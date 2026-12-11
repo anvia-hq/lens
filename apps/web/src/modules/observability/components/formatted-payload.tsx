@@ -3,11 +3,13 @@ import { RoleBadge } from "./role-badge";
 
 export function FormattedPayload({ title, value }: { title: string; value: unknown }) {
   const rows = formattedPayloadRows(title, value);
+
   if (rows.length === 0) {
     return (
       <div className="rounded-lg border px-4 py-4 text-base text-muted-foreground">Empty value</div>
     );
   }
+
   return (
     <div className="grid gap-2">
       {rows.map((row) => (

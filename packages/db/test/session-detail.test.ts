@@ -86,8 +86,11 @@ describe("session queries", () => {
     const query = vi.fn(async ({ query: sql }: QueryOptions) => ({
       json: async () => {
         if (sql.includes("SELECT count() AS total")) return [{ total: "1" }];
+
         if (sql.includes("AS sessions LIMIT 1")) return [sessionRow()];
+
         if (sql.includes("SELECT * FROM trace_summaries")) return [traceRow()];
+
         if (sql.includes("SELECT trace_id, span_id")) {
           return [
             conversationRow({
@@ -104,6 +107,7 @@ describe("session queries", () => {
             }),
           ];
         }
+
         return [];
       },
     }));
@@ -162,7 +166,9 @@ describe("session queries", () => {
     const query = vi.fn(async ({ query: sql }: QueryOptions) => ({
       json: async () => {
         if (sql.includes("AS sessions LIMIT 1")) return [sessionRow({ trace_count: "101" })];
+
         if (sql.includes("SELECT * FROM trace_summaries")) return traceRows;
+
         return [];
       },
     }));

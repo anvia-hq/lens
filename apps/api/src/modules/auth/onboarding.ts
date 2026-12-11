@@ -84,6 +84,7 @@ export function invitationOnboarding(options: { passwordLoginEnabled: boolean })
               if (isUniqueViolation(error)) {
                 throw conflict("Anvia Lens has already been initialized", "already_initialized");
               }
+
               throw error;
             }
           })();
@@ -102,9 +103,11 @@ export function invitationOnboarding(options: { passwordLoginEnabled: boolean })
               code: "password_login_disabled",
             });
           }
+
           const result = await runWithTransaction(ctx.context.adapter, async () => {
             const orgAdapter = getOrgAdapter(ctx.context);
             const invitation = await orgAdapter.findInvitationById(ctx.body.invitationId);
+
             if (
               invitation === null ||
               invitation.status !== "pending" ||
@@ -141,9 +144,11 @@ export function invitationOnboarding(options: { passwordLoginEnabled: boolean })
               status: "accepted",
               fromStatus: "pending",
             });
+
             if (accepted === null) {
               throw conflict("This invitation has already been used", "invitation_used");
             }
+
             await orgAdapter.createMember({
               organizationId: invitation.organizationId,
               userId: createdUser.id,

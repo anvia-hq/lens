@@ -37,13 +37,17 @@ export function useDataDeletions(projectId: string, entityType: DataDeletionEnti
 
   useEffect(() => {
     const next = new Map(items.map((item) => [item.id, item.status]));
+
     if (observed.current === null) {
       observed.current = next;
       return;
     }
+
     for (const item of items) {
       const previous = observed.current.get(item.id);
+
       if (previous === undefined || previous === item.status) continue;
+
       if (item.status === "completed") {
         notify("Data deletion completed");
         void queryClient.invalidateQueries({
@@ -66,7 +70,13 @@ export function useDataDeletions(projectId: string, entityType: DataDeletionEnti
     onSuccess: (request) => {
       queryClient.setQueryData<DataDeletionRequestsResponse>(
         ["data-deletions", projectId],
-        (current) => ({ items: [request, ...(current?.items ?? [])].slice(0, 100) }),
+        (current) => {
+          const nextItems = [request];
+
+          if (current?.items) nextItems.push(...current.items);
+
+          return { items: nextItems.slice(0, 100) };
+        },
       );
       notify("Deletion queued", "info");
     },

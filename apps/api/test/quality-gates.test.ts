@@ -17,7 +17,9 @@ describe("quality gate evaluation", () => {
   it("fails when an evaluation threshold is missed", () => {
     const input = comparison();
     const metric = input.metrics[0]?.candidate;
+
     if (metric !== null && metric !== undefined) metric.passRate = 0.7;
+
     expect(evaluateQualityGate(gate(), input).verdict).toBe("fail");
   });
 

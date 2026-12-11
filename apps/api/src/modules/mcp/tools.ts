@@ -6,15 +6,14 @@ import {
   listAlertIncidents,
   listSessions,
   listTraces,
-  project,
   queryMetrics,
 } from "@lens/db";
 import { McpServer } from "@modelcontextprotocol/server";
-import { and, eq } from "drizzle-orm";
 import type { ApiMetrics } from "../../utils/metrics.js";
 import type { ApiDependencies } from "../../utils/types.js";
 import { loadAlertIncidentDetail } from "../alerts/services.js";
 import { jsonValue, PayloadBudget } from "./payload.js";
+import { findOrganizationProject, listActiveOrganizationProjects } from "./repository.js";
 import {
   getAlertInputSchema,
   getSessionInputSchema,
@@ -40,11 +39,31 @@ export type McpPrincipal = {
   allowRawPayloads: boolean;
 };
 
+export type McpToolsOverrides = {
+  getSession?: typeof getSession;
+  getSpan?: typeof getSpan;
+  getTrace?: typeof getTrace;
+  listAlertIncidents?: typeof listAlertIncidents;
+  listSessions?: typeof listSessions;
+  listTraces?: typeof listTraces;
+  queryMetrics?: typeof queryMetrics;
+  loadAlertIncidentDetail?: typeof loadAlertIncidentDetail;
+};
+
 export function createLensMcpServer(
   deps: ApiDependencies,
   metrics: ApiMetrics,
   principal: McpPrincipal,
+  overrides?: McpToolsOverrides,
 ): McpServer {
+  const fetchSession = overrides?.getSession ?? getSession;
+  const fetchSpan = overrides?.getSpan ?? getSpan;
+  const fetchTrace = overrides?.getTrace ?? getTrace;
+  const fetchAlertIncidents = overrides?.listAlertIncidents ?? listAlertIncidents;
+  const fetchSessions = overrides?.listSessions ?? listSessions;
+  const fetchTraces = overrides?.listTraces ?? listTraces;
+  const fetchMetrics = overrides?.queryMetrics ?? queryMetrics;
+  const fetchAlertDetail = overrides?.loadAlertIncidentDetail ?? loadAlertIncidentDetail;
   const server = new McpServer({ name: "anvia-lens", version: "1.0.0" });
   const annotations = {
     readOnlyHint: true,
@@ -66,13 +85,10 @@ export function createLensMcpServer(
     (raw) =>
       runTool(deps, metrics, principal, "list_projects", async () => {
         listProjectsInputSchema.parse(raw);
-        const rows = await deps.postgres.db
-          .select({ id: project.id, name: project.name, slug: project.slug })
-          .from(project)
-          .where(
-            and(eq(project.organizationId, principal.organizationId), eq(project.state, "active")),
-          )
-          .orderBy(project.name);
+        const rows = await listActiveOrganizationProjects(
+          deps.postgres.db,
+          principal.organizationId,
+        );
         return success(null, null, { projects: rows });
       }),
   );
@@ -94,7 +110,7 @@ export function createLensMcpServer(
         return success(
           project,
           projectUrl(deps, project, ""),
-          await queryMetrics(deps.clickhouse, project.id, input.range),
+          await fetchMetrics(deps.clickhouse, project.id, input.range),
         );
       }),
   );
@@ -115,7 +131,7 @@ export function createLensMcpServer(
         const project = await resolveProject(deps, principal, input.projectId);
         const range = normalizeRange(input.from, input.to);
         validateBounds(input);
-        const page = await listTraces(deps.clickhouse, project.id, {
+        const page = await fetchTraces(deps.clickhouse, project.id, {
           ...input,
           ...range,
         });
@@ -138,11 +154,13 @@ export function createLensMcpServer(
         const input = getTraceInputSchema.parse(raw);
         const project = await resolveProject(deps, principal, input.projectId);
         authorizePayload(principal, input.includePayload);
-        const trace = await getTrace(deps.clickhouse, project.id, input.traceId, {
+        const trace = await fetchTrace(deps.clickhouse, project.id, input.traceId, {
           spanLimit: MAX_TRACE_SPANS,
           includeEvaluationPayloads: input.includePayload,
         });
+
         if (trace === undefined) throw new ToolError("not_found", "Trace not found");
+
         const budget = new PayloadBudget();
         const spans = trace.spans.slice(0, MAX_TRACE_SPANS);
         const evaluations = trace.evaluations.slice(0, MAX_TRACE_EVALUATIONS).map((evaluation) => {
@@ -191,10 +209,12 @@ export function createLensMcpServer(
         const input = getSpanInputSchema.parse(raw);
         const project = await resolveProject(deps, principal, input.projectId);
         authorizePayload(principal, input.includePayload);
-        const span = await getSpan(deps.clickhouse, project.id, input.traceId, input.spanId, {
+        const span = await fetchSpan(deps.clickhouse, project.id, input.traceId, input.spanId, {
           includePayloads: input.includePayload,
         });
+
         if (span === undefined) throw new ToolError("not_found", "Span not found");
+
         const {
           resourceAttributes,
           spanAttributes,
@@ -215,6 +235,15 @@ export function createLensMcpServer(
               output: budget.include(output ?? null),
             }
           : undefined;
+        const data: Record<string, unknown> = {
+          ...operational,
+          payloadIncluded: input.includePayload,
+        };
+
+        if (payload) {
+          data.payload = payload;
+        }
+
         return success(
           project,
           projectUrl(
@@ -222,11 +251,7 @@ export function createLensMcpServer(
             project,
             `/traces/${encodeURIComponent(input.traceId)}?span=${encodeURIComponent(input.spanId)}`,
           ),
-          {
-            ...operational,
-            payloadIncluded: input.includePayload,
-            ...(payload ? { payload } : {}),
-          },
+          data,
         );
       }),
   );
@@ -247,7 +272,7 @@ export function createLensMcpServer(
         const project = await resolveProject(deps, principal, input.projectId);
         const range = normalizeRange(input.from, input.to);
         validateBounds(input);
-        const page = await listSessions(deps.clickhouse, project.id, {
+        const page = await fetchSessions(deps.clickhouse, project.id, {
           ...input,
           ...range,
         });
@@ -271,15 +296,19 @@ export function createLensMcpServer(
         const project = await resolveProject(deps, principal, input.projectId);
         authorizePayload(principal, input.includePayload);
         const cursor = input.cursor === undefined ? undefined : decodeCursor(input.cursor);
+
         if (input.cursor !== undefined && !validCursor(cursor)) {
           throw new ToolError("invalid_cursor", "Session cursor is invalid");
         }
-        const session = await getSession(deps.clickhouse, project.id, input.sessionId, {
+
+        const session = await fetchSession(deps.clickhouse, project.id, input.sessionId, {
           pageSize: input.pageSize,
           cursor,
           includeTurns: input.includePayload,
         });
+
         if (session === undefined) throw new ToolError("not_found", "Session not found");
+
         const budget = new PayloadBudget();
         const turns = input.includePayload
           ? session.turns.map((turn) => ({
@@ -321,7 +350,7 @@ export function createLensMcpServer(
       runTool(deps, metrics, principal, "list_alerts", async () => {
         const input = listAlertsInputSchema.parse(raw);
         const project = await resolveProject(deps, principal, input.projectId);
-        const page = await listAlertIncidents(deps.postgres.db, project.id, input);
+        const page = await fetchAlertIncidents(deps.postgres.db, project.id, input);
         return success(project, projectUrl(deps, project, "/alerts"), page);
       }),
   );
@@ -340,8 +369,10 @@ export function createLensMcpServer(
       runTool(deps, metrics, principal, "get_alert", async () => {
         const input = getAlertInputSchema.parse(raw);
         const project = await resolveProject(deps, principal, input.projectId);
-        const detail = await loadAlertIncidentDetail(deps, project.id, input.incidentId);
+        const detail = await fetchAlertDetail(deps, project.id, input.incidentId);
+
         if (detail === undefined) throw new ToolError("not_found", "Alert incident not found");
+
         return success(
           project,
           projectUrl(deps, project, `/alerts/${encodeURIComponent(input.incidentId)}`),
@@ -366,9 +397,11 @@ async function runTool(
     return await callback();
   } catch (error) {
     outcome = error instanceof ToolError ? error.code : "internal_error";
+
     if (!(error instanceof ToolError)) {
       deps.logger.error({ err: error, tokenId: principal.tokenId, tool: name }, "MCP tool failed");
     }
+
     const message = error instanceof ToolError ? error.message : "The Lens tool could not complete";
     return {
       content: [{ type: "text" as const, text: JSON.stringify({ error: outcome, message }) }],
@@ -395,14 +428,12 @@ async function resolveProject(
   principal: McpPrincipal,
   projectId: string,
 ): Promise<{ id: string; name: string; slug: string }> {
-  const [row] = await deps.postgres.db
-    .select({ id: project.id, name: project.name, slug: project.slug, state: project.state })
-    .from(project)
-    .where(and(eq(project.id, projectId), eq(project.organizationId, principal.organizationId)))
-    .limit(1);
+  const row = await findOrganizationProject(deps.postgres.db, projectId, principal.organizationId);
+
   if (row === undefined || row.state !== "active") {
     throw new ToolError("not_found", "Project not found");
   }
+
   return { id: row.id, name: row.name, slug: row.slug };
 }
 
@@ -417,12 +448,14 @@ function success(
     data: jsonValue(data),
   };
   const text = JSON.stringify(output);
+
   if (Buffer.byteLength(text) > MAX_RESULT_BYTES) {
     throw new ToolError(
       "result_too_large",
       "The result exceeds the MCP response limit; narrow the search or request a specific span",
     );
   }
+
   return { content: [{ type: "text" as const, text }], structuredContent: output };
 }
 
@@ -438,12 +471,15 @@ function authorizePayload(principal: McpPrincipal, requested: boolean): void {
 function normalizeRange(from: string | undefined, to: string | undefined) {
   const end = to === undefined ? new Date() : new Date(to);
   const start = from === undefined ? new Date(end.getTime() - DEFAULT_RANGE_MS) : new Date(from);
+
   if (start.getTime() > end.getTime()) {
     throw new ToolError("invalid_range", "from must not be after to");
   }
+
   if (end.getTime() - start.getTime() > MAX_RANGE_MS) {
     throw new ToolError("invalid_range", "MCP searches are limited to a 90-day interval");
   }
+
   return { from: start.toISOString(), to: end.toISOString() };
 }
 
@@ -455,6 +491,7 @@ function validateBounds(input: Record<string, unknown>): void {
   ] as const) {
     const min = input[minimum];
     const max = input[maximum];
+
     if (typeof min === "number" && typeof max === "number" && min > max) {
       throw new ToolError("invalid_range", `${minimum} must not exceed ${maximum}`);
     }

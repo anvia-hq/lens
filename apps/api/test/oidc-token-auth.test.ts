@@ -8,11 +8,20 @@ const discoveryUrl = "https://id.example.com/.well-known/openid-configuration";
 const tokenEndpoint = "https://id.example.com/oauth/token";
 
 function discoveryDocument(methods?: string[]) {
-  return {
+  const document: {
+    issuer: string;
+    token_endpoint: string;
+    token_endpoint_auth_methods_supported?: string[];
+  } = {
     issuer: "https://id.example.com",
     token_endpoint: tokenEndpoint,
-    ...(methods === undefined ? {} : { token_endpoint_auth_methods_supported: methods }),
   };
+
+  if (methods !== undefined) {
+    document.token_endpoint_auth_methods_supported = methods;
+  }
+
+  return document;
 }
 
 function jsonResponse(payload: unknown, status = 200) {
@@ -34,7 +43,9 @@ function tokenRequest(
   fetchMock: Mock<(url: string | URL | Request, init?: RequestInit) => Promise<Response>>,
 ) {
   const call = fetchMock.mock.calls.find(([url]) => String(url) !== discoveryUrl);
+
   if (call === undefined) throw new Error("token endpoint was not called");
+
   const [, init] = call;
   const headers = new Headers(init?.headers);
   const body = init?.body instanceof URLSearchParams ? init.body : new URLSearchParams();
@@ -156,6 +167,7 @@ describe("createOidcTokenExchange", () => {
     let healthy = false;
     const fetchMock = stubFetch((url) => {
       if (url !== discoveryUrl) return jsonResponse({ access_token: "at", token_type: "Bearer" });
+
       return healthy
         ? jsonResponse(discoveryDocument(["client_secret_basic"]))
         : jsonResponse({ error: "nope" }, 500);

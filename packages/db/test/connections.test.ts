@@ -1,31 +1,24 @@
 import { loadConfig } from "@lens/config";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const mocks = vi.hoisted(() => {
-  const end = vi.fn();
-  return {
-    createClient: vi.fn((options) => options),
-    drizzle: vi.fn(() => ({})),
-    end,
-    postgres: vi.fn(() => ({ end })),
-  };
-});
-
-vi.mock("@clickhouse/client", () => ({ createClient: mocks.createClient }));
-vi.mock("drizzle-orm/postgres-js", () => ({ drizzle: mocks.drizzle }));
-vi.mock("postgres", () => ({ default: mocks.postgres }));
-
-import { createClickHouse, createPostgres } from "../src/index.js";
+import { describe, expect, it, vi } from "vitest";
+import {
+  type CreateClickHouseDependencies,
+  createClickHouse,
+  type CreatePostgresDependencies,
+  createPostgres,
+} from "../src/index.js";
 
 describe("database connections", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
   it("applies configured PostgreSQL pool capacity", () => {
-    createPostgres(loadConfig({ POSTGRES_MAX_CONNECTIONS: "4" }));
+    const end = vi.fn();
+    const postgresSpy = vi.fn(() => ({ end }));
+    const drizzleSpy = vi.fn(() => ({}));
 
-    expect(mocks.postgres).toHaveBeenCalledWith(expect.any(String), {
+    createPostgres(loadConfig({ POSTGRES_MAX_CONNECTIONS: "4" }), {
+      postgres: postgresSpy as unknown as CreatePostgresDependencies["postgres"],
+      drizzle: drizzleSpy as unknown as CreatePostgresDependencies["drizzle"],
+    });
+
+    expect(postgresSpy).toHaveBeenCalledWith(expect.any(String), {
       max: 4,
       connect_timeout: 10,
       idle_timeout: 30,
@@ -33,6 +26,8 @@ describe("database connections", () => {
   });
 
   it("only applies enabled ClickHouse resource limits", () => {
+    const createClientSpy = vi.fn((options) => options);
+
     createClickHouse(
       loadConfig({
         CLICKHOUSE_MAX_THREADS: "2",
@@ -40,9 +35,12 @@ describe("database connections", () => {
         CLICKHOUSE_MAX_BYTES_BEFORE_EXTERNAL_GROUP_BY: "268435456",
         CLICKHOUSE_MAX_BYTES_BEFORE_EXTERNAL_SORT: "134217728",
       }),
+      {
+        createClient: createClientSpy as unknown as CreateClickHouseDependencies["createClient"],
+      },
     );
 
-    expect(mocks.createClient).toHaveBeenCalledWith(
+    expect(createClientSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         clickhouse_settings: expect.objectContaining({
           max_threads: 2,
@@ -55,9 +53,13 @@ describe("database connections", () => {
   });
 
   it("leaves ClickHouse limits unset by default", () => {
-    createClickHouse(loadConfig({}));
+    const createClientSpy = vi.fn((options) => options);
 
-    const options = mocks.createClient.mock.calls[0]?.[0];
+    createClickHouse(loadConfig({}), {
+      createClient: createClientSpy as unknown as CreateClickHouseDependencies["createClient"],
+    });
+
+    const options = createClientSpy.mock.calls[0]?.[0];
     expect(options?.clickhouse_settings).not.toHaveProperty("max_threads");
     expect(options?.clickhouse_settings).not.toHaveProperty("max_memory_usage");
   });

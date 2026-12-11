@@ -1,49 +1,60 @@
-// @vitest-environment happy-dom
-
 import { SidebarProvider } from "@lens/ui/components/sidebar";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ProjectContext } from "../modules/projects/hooks/use-project";
+import type { ProjectWithRole } from "../modules/projects/types";
+import { renderWithRouter } from "../testing/render-with-router";
 import { AppSidebar } from "./app-sidebar";
 import { githubPromoStorageKey } from "./github-star-banner";
 
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to }: { children?: ReactNode; to: string }) => (
-    <a data-route={to} href={to}>
-      {children}
-    </a>
-  ),
-  useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
-    select({ location: { pathname: "/project-alpha/prompts" } }),
-}));
+const project: ProjectWithRole = {
+  id: "project-alpha",
+  teamId: "anvia-lens",
+  name: "Alpha",
+  slug: "alpha",
+  state: "active",
+  settings: { retentionDays: 30 },
+  createdAt: "2026-08-06T00:00:00.000Z",
+  updatedAt: "2026-08-06T00:00:00.000Z",
+  role: "owner",
+};
 
-vi.mock("../lib/auth", () => ({
-  authClient: { signOut: vi.fn() },
-  signOutAndClearCache: vi.fn(),
-}));
-vi.mock("../modules/observability/hooks/use-alerts", () => ({
-  useActiveAlertCount: () => ({ data: { count: 0 } }),
-}));
-vi.mock("../modules/projects/hooks/use-project", () => ({
-  useProject: () => ({ project: { id: "project-alpha" } }),
-}));
+function renderSidebar() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
+  });
+  queryClient.setQueryData(["alert-active-count", project.id], { count: 0 });
+  return renderWithRouter(
+    <QueryClientProvider client={queryClient}>
+      <SidebarProvider>
+        <ProjectContext.Provider value={{ project, projects: [project] }}>
+          <AppSidebar user={{ name: "Ada", email: "ada@example.com" }} />
+        </ProjectContext.Provider>
+      </SidebarProvider>
+    </QueryClientProvider>,
+    { initialEntry: "/project-alpha/prompts" },
+  );
+}
 
 beforeEach(() => {
   window.localStorage.removeItem(githubPromoStorageKey);
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(JSON.stringify({ count: 0 }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("AppSidebar prompt management navigation", () => {
-  it("places prompts in its own section outside evaluations", () => {
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <SidebarProvider>
-          <AppSidebar user={{ name: "Ada", email: "ada@example.com" }} />
-        </SidebarProvider>
-      </QueryClientProvider>,
-    );
+  it("places prompts in its own section outside evaluations", async () => {
+    await renderSidebar();
 
     const observabilityGroup = screen
       .getByText("Observability")
@@ -59,23 +70,21 @@ describe("AppSidebar prompt management navigation", () => {
     expect(within(observabilityGroup as HTMLElement).getByText("Traces")).toBeTruthy();
     expect(within(observabilityGroup as HTMLElement).getByText("Runs")).toBeTruthy();
     expect(within(observabilityGroup as HTMLElement).getByText("Threads")).toBeTruthy();
-    expect(screen.getByText("Runs").closest("a")?.dataset.route).toBe("/$projectId/runs");
-    expect(screen.getByText("Threads").closest("a")?.dataset.route).toBe("/$projectId/threads");
+    expect(screen.getByText("Runs").closest("a")?.getAttribute("href")).toBe("/project-alpha/runs");
+    expect(screen.getByText("Threads").closest("a")?.getAttribute("href")).toBe(
+      "/project-alpha/threads",
+    );
     expect(within(evaluationGroup as HTMLElement).getByText("Experiments")).toBeTruthy();
     expect(within(evaluationGroup as HTMLElement).queryByText("Runs")).toBeNull();
     expect(within(promptGroup as HTMLElement).getByText("Prompts")).toBeTruthy();
     expect(within(evaluationGroup as HTMLElement).queryByText("Prompts")).toBeNull();
-    expect(screen.getByText("Prompts").closest("a")?.dataset.route).toBe("/$projectId/prompts");
+    expect(screen.getByText("Prompts").closest("a")?.getAttribute("href")).toBe(
+      "/project-alpha/prompts",
+    );
   });
 
-  it("lets the user dismiss the GitHub star promo and remembers the dismissal", () => {
-    const { unmount } = render(
-      <QueryClientProvider client={new QueryClient()}>
-        <SidebarProvider>
-          <AppSidebar user={{ name: "Ada", email: "ada@example.com" }} />
-        </SidebarProvider>
-      </QueryClientProvider>,
-    );
+  it("lets the user dismiss the GitHub star promo and remembers the dismissal", async () => {
+    const { unmount } = await renderSidebar();
 
     expect(screen.getByText("Enjoying Anvia Lens?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss GitHub star prompt" }));
@@ -83,13 +92,7 @@ describe("AppSidebar prompt management navigation", () => {
     expect(window.localStorage.getItem(githubPromoStorageKey)).toBe("true");
 
     unmount();
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <SidebarProvider>
-          <AppSidebar user={{ name: "Ada", email: "ada@example.com" }} />
-        </SidebarProvider>
-      </QueryClientProvider>,
-    );
+    await renderSidebar();
     expect(screen.queryByText("Enjoying Anvia Lens?")).toBeNull();
   });
 });

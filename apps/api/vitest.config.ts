@@ -1,15 +1,17 @@
 import { defineConfig } from "vitest/config";
+
+const exclude = ["**/node_modules/**", "**/.git/**"];
+
+if (process.env.LENS_INTEGRATION !== "1") {
+  exclude.push("test/integration/**");
+}
+
 export default defineConfig({
   test: {
-    exclude: [
-      "**/node_modules/**",
-      "**/.git/**",
-      ...(process.env.LENS_INTEGRATION === "1" ? [] : ["test/integration/**"]),
-    ],
+    exclude,
     coverage: {
       provider: "v8",
-      // These files contain parsing, security, ingestion, and gate-evaluation logic. Routers remain
-      // covered by request-level tests without treating framework registration as executable logic.
+
       include: [
         "src/modules/ingestion/body.ts",
         "src/modules/quality-gates/evaluate.ts",

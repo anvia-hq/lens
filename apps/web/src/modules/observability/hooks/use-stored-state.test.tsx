@@ -1,5 +1,3 @@
-// @vitest-environment happy-dom
-
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { isBoolean, isStringArray, useStoredState } from "./use-stored-state";

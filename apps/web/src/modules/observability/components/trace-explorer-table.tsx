@@ -156,33 +156,43 @@ export function TraceExplorerTable(props: {
         {props.actions}
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
-        {props.error ? (
-          <div className="p-4">
-            <ErrorAlert error={props.error} />
-          </div>
-        ) : props.loading ? (
-          <LoadingRows />
-        ) : props.data?.items.length ? (
-          <TraceDataTable
-            traces={props.data.items}
-            visibleColumns={props.filters.columns}
-            sort={props.filters.sort}
-            order={props.filters.order}
-            onSort={sort}
-            selectedTraceIds={props.selectedTraceIds}
-            onTraceSelectionChange={props.onTraceSelectionChange}
-            onVisibleSelectionChange={props.onVisibleSelectionChange}
-            onDelete={props.canManage ? (traceId) => props.onDelete?.([traceId]) : undefined}
-            activeTraceId={props.activeTraceId}
-            onPeekTrace={props.onPeekTrace}
-          />
-        ) : (
-          <EmptyState
-            icon={<Activity />}
-            title="No traces found"
-            text="Try another filter or send telemetry to this project."
-          />
-        )}
+        {(() => {
+          if (props.error) {
+            return (
+              <div className="p-4">
+                <ErrorAlert error={props.error} />
+              </div>
+            );
+          }
+
+          if (props.loading) return <LoadingRows />;
+
+          if (props.data?.items.length) {
+            return (
+              <TraceDataTable
+                traces={props.data.items}
+                visibleColumns={props.filters.columns}
+                sort={props.filters.sort}
+                order={props.filters.order}
+                onSort={sort}
+                selectedTraceIds={props.selectedTraceIds}
+                onTraceSelectionChange={props.onTraceSelectionChange}
+                onVisibleSelectionChange={props.onVisibleSelectionChange}
+                onDelete={props.canManage ? (traceId) => props.onDelete?.([traceId]) : undefined}
+                activeTraceId={props.activeTraceId}
+                onPeekTrace={props.onPeekTrace}
+              />
+            );
+          }
+
+          return (
+            <EmptyState
+              icon={<Activity />}
+              title="No traces found"
+              text="Try another filter or send telemetry to this project."
+            />
+          );
+        })()}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-2 text-base">
         <span className="text-muted-foreground">

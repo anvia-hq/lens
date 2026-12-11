@@ -26,6 +26,7 @@ import {
   DialogTitle,
 } from "@lens/ui/components/dialog";
 import { Field, FieldLabel } from "@lens/ui/components/field";
+import { Form } from "@lens/ui/components/form";
 import { Input } from "@lens/ui/components/input";
 import { SelectField } from "@lens/ui/components/select";
 import {
@@ -64,19 +65,34 @@ export function QualityGatesView({ state }: { state: QualityGatesState }) {
       }
     >
       {state.gates.error ? <ErrorAlert error={state.gates.error} /> : null}
-      {state.gates.isLoading ? (
-        <div className="overflow-hidden rounded-lg border">
-          <LoadingRows />
-        </div>
-      ) : gates.length > 0 ? (
-        <GateTable gates={gates} canManage={canManage} onEdit={setEditing} onDelete={setDeleting} />
-      ) : (
-        <EmptyState
-          icon={<Flask />}
-          title="No quality gates"
-          text="Create a gate to apply the same release checks when comparing runs."
-        />
-      )}
+      {(() => {
+        if (state.gates.isLoading) {
+          return (
+            <div className="overflow-hidden rounded-lg border">
+              <LoadingRows />
+            </div>
+          );
+        }
+
+        if (gates.length > 0) {
+          return (
+            <GateTable
+              gates={gates}
+              canManage={canManage}
+              onEdit={setEditing}
+              onDelete={setDeleting}
+            />
+          );
+        }
+
+        return (
+          <EmptyState
+            icon={<Flask />}
+            title="No quality gates"
+            text="Create a gate to apply the same release checks when comparing runs."
+          />
+        );
+      })()}
 
       <GateDialog
         item={editing}
@@ -224,11 +240,12 @@ function GateDialog(props: {
           </DialogDescription>
         </DialogHeader>
 
-        <form
+        <Form
           id="quality-gate-form"
           className="grid max-h-[68vh] gap-6 overflow-y-auto px-6 py-5"
           onSubmit={(event) => {
             event.preventDefault();
+
             if (valid && !props.saving) props.onSave(input);
           }}
         >
@@ -317,19 +334,25 @@ function GateDialog(props: {
               ))}
             </div>
           </section>
-        </form>
+        </Form>
 
         <DialogFooter className="m-0 rounded-none px-6 py-4">
           <DialogClose render={<Button type="button" variant="outline" disabled={props.saving} />}>
             Cancel
           </DialogClose>
           <Button form="quality-gate-form" type="submit" disabled={!valid || props.saving}>
-            {props.saving ? "Saving…" : props.item === "new" ? "Create gate" : "Save changes"}
+            {gateSubmitLabel(props.saving, props.item === "new")}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
+}
+
+function gateSubmitLabel(saving: boolean, isNew: boolean) {
+  if (saving) return "Saving…";
+
+  return isNew ? "Create gate" : "Save changes";
 }
 
 function SectionHeading(props: { title: string; description: string }) {
@@ -667,9 +690,11 @@ function ruleForType(type: QualityGateRule["type"]): QualityGateRule {
       evidence: defaultEvidence(),
     };
   }
+
   if (type === "operational_regression") {
     return { type, measure: "p95_latency_ms", maxIncreasePercent: 15 };
   }
+
   return defaultRule();
 }
 

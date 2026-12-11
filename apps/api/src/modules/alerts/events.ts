@@ -10,7 +10,6 @@ import {
 import type { LensQueues } from "@lens/queue";
 import type { Logger } from "pino";
 
-// Enqueue one delivery per configured channel when an incident is first opened.
 async function scheduleDispatch(
   db: LensPostgres,
   queues: LensQueues,
@@ -20,8 +19,11 @@ async function scheduleDispatch(
   channelIds: string[],
 ): Promise<void> {
   if (channelIds.length === 0) return;
+
   const channels = await listAlertChannelsByIds(db, projectId, channelIds);
+
   if (channels.length === 0) return;
+
   const deliveries = await createPendingDeliveries(db, projectId, incidentId, channels);
   await Promise.all(
     deliveries.map((delivery) =>
@@ -29,7 +31,7 @@ async function scheduleDispatch(
         .add(
           "dispatch-alert",
           { deliveryId: delivery.id },
-          { jobId: `alert-delivery-${delivery.id}` }, // BullMQ dedupes on jobId
+          { jobId: `alert-delivery-${delivery.id}` },
         )
         .catch((error: unknown) =>
           logger.warn({ err: error, deliveryId: delivery.id }, "failed to queue alert delivery"),
@@ -58,6 +60,7 @@ export async function recordHumanReviewAlert(
         summary: `Trace ${trace.name} failed human review`,
         evidence: { traceIds: [trace.traceId] },
       });
+
       if (opened.created && opened.incidentId) {
         await scheduleDispatch(
           postgres.db,
@@ -96,6 +99,7 @@ export async function recordQualityGateAlert(
           baselineRunId: result.baselineRunId,
         },
       });
+
       if (opened.created && opened.incidentId) {
         await scheduleDispatch(
           postgres.db,

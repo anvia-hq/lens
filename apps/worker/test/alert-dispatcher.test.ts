@@ -1,30 +1,21 @@
 import type { AlertDelivery, AlertIncident, DispatchAlertJob } from "@lens/contracts";
+import { AlertDeliveryError } from "@lens/notifications";
 import { type Job, UnrecoverableError } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type AlertDispatchDependencies,
+  createAlertDispatchProcessor,
+} from "../src/alert-dispatcher.js";
 
-const dbFunctions = vi.hoisted(() => ({
+const dbFunctions = {
   loadDeliveryForDispatch: vi.fn(),
   markDeliveryAttempt: vi.fn(),
   markDeliveryFinished: vi.fn(),
-}));
+};
 
-const queueFunctions = vi.hoisted(() => ({
+const queueFunctions = {
   deliverAlert: vi.fn(),
-}));
-
-vi.mock("@lens/db", async (importOriginal) => ({
-  ...(await importOriginal()),
-  ...dbFunctions,
-}));
-
-vi.mock("@lens/notifications", async (importOriginal) => ({
-  ...(await importOriginal()),
-  deliverAlert: queueFunctions.deliverAlert,
-}));
-
-import { AlertDeliveryError } from "@lens/notifications";
-import { createAlertDispatchProcessor } from "../src/alert-dispatcher.js";
-import type { ProcessorDependencies } from "../src/processors.js";
+};
 
 const projectId = "10000000-0000-4000-8000-000000000001";
 const incidentId = "20000000-0000-4000-8000-000000000002";
@@ -83,7 +74,8 @@ function deps() {
     appUrl: "http://localhost:3000",
     clickhouse: {},
     materializeDelayMs: 0,
-  } as unknown as ProcessorDependencies;
+    dispatchOps: { ...dbFunctions, ...queueFunctions },
+  } as unknown as AlertDispatchDependencies;
 }
 
 function job(attemptsMade = 0, attempts = 5) {

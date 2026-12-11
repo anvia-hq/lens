@@ -4,15 +4,36 @@ import { AlertDeliveryError, deliverAlert, renderAlertMessage } from "@lens/noti
 import { type Job, UnrecoverableError } from "bullmq";
 import type { ProcessorDependencies } from "./processors.js";
 
-export function createAlertDispatchProcessor(deps: ProcessorDependencies) {
+export type AlertDispatchOps = {
+  loadDeliveryForDispatch: typeof loadDeliveryForDispatch;
+  markDeliveryAttempt: typeof markDeliveryAttempt;
+  markDeliveryFinished: typeof markDeliveryFinished;
+  deliverAlert: typeof deliverAlert;
+};
+
+const defaultAlertDispatchOps: AlertDispatchOps = {
+  loadDeliveryForDispatch,
+  markDeliveryAttempt,
+  markDeliveryFinished,
+  deliverAlert,
+};
+
+export type AlertDispatchDependencies = ProcessorDependencies & {
+  dispatchOps?: Partial<AlertDispatchOps>;
+};
+
+export function createAlertDispatchProcessor(deps: AlertDispatchDependencies) {
+  const ops = { ...defaultAlertDispatchOps, ...deps.dispatchOps };
   return async (job: Job<DispatchAlertJob>) => {
     const { deliveryId } = dispatchAlertJobSchema.parse(job.data);
-    const payload = await loadDeliveryForDispatch(deps.postgres.db, deliveryId);
+    const payload = await ops.loadDeliveryForDispatch(deps.postgres.db, deliveryId);
+
     if (payload?.delivery.status !== "pending") return;
+
     const { delivery, channel, incident, projectName } = payload;
+
     if (!channel) {
-      // Channel deleted before the first attempt; nothing to deliver to.
-      await markDeliveryFinished(
+      await ops.markDeliveryFinished(
         deps.postgres.db,
         deliveryId,
         "failed",
@@ -21,6 +42,7 @@ export function createAlertDispatchProcessor(deps: ProcessorDependencies) {
       );
       return;
     }
+
     const message = renderAlertMessage({
       ruleName: incident.ruleName,
       kind: incident.kind,
@@ -31,7 +53,7 @@ export function createAlertDispatchProcessor(deps: ProcessorDependencies) {
       incidentUrl: new URL(`/${incident.projectId}/alerts/${incident.id}`, deps.appUrl).toString(),
     });
     try {
-      await deliverAlert(channel, message, {
+      await ops.deliverAlert(channel, message, {
         event: "alert.opened",
         projectId: incident.projectId,
         incident,
@@ -41,16 +63,16 @@ export function createAlertDispatchProcessor(deps: ProcessorDependencies) {
       const maxAttempts = job.opts.attempts ?? 1;
       const retryable = !(error instanceof AlertDeliveryError) || error.retryable;
       const detail = error instanceof Error ? error.message : String(error);
+
       if (retryable && attempts < maxAttempts) {
-        // Record progress on the row, then rethrow so BullMQ schedules the backoff retry.
-        await markDeliveryAttempt(deps.postgres.db, deliveryId, attempts, detail);
+        await ops.markDeliveryAttempt(deps.postgres.db, deliveryId, attempts, detail);
         throw error;
       }
-      // Record terminal failure on the delivery row and fail the BullMQ job without retrying.
-      await markDeliveryFinished(deps.postgres.db, deliveryId, "failed", attempts, detail);
+
+      await ops.markDeliveryFinished(deps.postgres.db, deliveryId, "failed", attempts, detail);
       throw new UnrecoverableError(detail);
     }
-    await markDeliveryFinished(
+    await ops.markDeliveryFinished(
       deps.postgres.db,
       deliveryId,
       "delivered",

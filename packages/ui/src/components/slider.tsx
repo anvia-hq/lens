@@ -2,6 +2,19 @@ import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 
 import { cn } from "@lens/ui/lib/utils";
 
+function resolveSliderValues(
+  value: SliderPrimitive.Root.Props["value"],
+  defaultValue: SliderPrimitive.Root.Props["defaultValue"],
+  min: number,
+  max: number,
+): readonly number[] {
+  if (Array.isArray(value)) return value;
+
+  if (Array.isArray(defaultValue)) return defaultValue;
+
+  return [min, max];
+}
+
 function Slider({
   className,
   defaultValue,
@@ -10,11 +23,7 @@ function Slider({
   max = 100,
   ...props
 }: SliderPrimitive.Root.Props) {
-  const _values = Array.isArray(value)
-    ? value
-    : Array.isArray(defaultValue)
-      ? defaultValue
-      : [min, max];
+  const _values = resolveSliderValues(value, defaultValue, min, max);
 
   return (
     <SliderPrimitive.Root
@@ -40,7 +49,7 @@ function Slider({
         {Array.from({ length: _values.length }, (_, index) => (
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
-            // Slider thumbs are positional controls; their order is their stable identity.
+
             key={index}
             className="relative block size-3 shrink-0 rounded-full border border-ring bg-control-thumb ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50"
           />

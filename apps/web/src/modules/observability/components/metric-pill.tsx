@@ -14,8 +14,9 @@ export function MetricPill(props: {
       <span className="max-w-44 truncate font-mono font-medium">{props.value}</span>
     </div>
   );
+
   if (props.hint === undefined) return pill;
-  // The value is often truncated, so the hint restates it in full next to what it measures.
+
   return (
     <WithTooltip description={props.hint} label={props.label} side="bottom">
       {pill}

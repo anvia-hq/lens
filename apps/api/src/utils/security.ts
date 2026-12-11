@@ -39,11 +39,17 @@ export function hashMcpToken(token: string, pepper: string): string {
 
 export function parseBasicAuthorization(value: string | undefined): BasicCredentials | undefined {
   const encoded = /^Basic\s+([A-Za-z0-9+/]+={0,2})$/i.exec(value ?? "")?.[1];
+
   if (encoded === undefined || encoded.length % 4 !== 0) return undefined;
+
   const decoded = Buffer.from(encoded, "base64").toString("utf8");
+
   if (Buffer.from(decoded, "utf8").toString("base64") !== encoded) return undefined;
+
   const separator = decoded.indexOf(":");
+
   if (separator <= 0 || separator === decoded.length - 1) return undefined;
+
   return {
     publicKey: decoded.slice(0, separator),
     secretKey: decoded.slice(separator + 1),

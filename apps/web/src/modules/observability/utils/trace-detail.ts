@@ -18,7 +18,7 @@ type FormattedRow = {
 };
 
 export const TRACE_LAYOUT_STORAGE_KEY = "trace-detail-layout";
-/** Pre-namespace key from an earlier release; read once so existing layouts survive the move. */
+
 const LEGACY_TRACE_LAYOUT_STORAGE_KEY = "lens-trace-detail-layout-v1";
 export const NAVIGATION_PANEL_ID = "trace-navigation";
 export const DETAIL_PANEL_ID = "trace-data";
@@ -44,15 +44,18 @@ export function buildSpanForest(spans: TraceSpanSummary[]): SpanTreeNode[] {
   const settled = new Set<string>();
   for (const span of unique) {
     if (settled.has(span.spanId)) continue;
+
     const path: string[] = [];
     const positions = new Map<string, number>();
     let current: string | null = span.spanId;
     while (current !== null && !settled.has(current)) {
       const cycleStart = positions.get(current);
+
       if (cycleStart !== undefined) {
         parents.set(path[cycleStart] ?? current, null);
         break;
       }
+
       positions.set(current, path.length);
       path.push(current);
       current = parents.get(current) ?? null;
@@ -63,9 +66,12 @@ export function buildSpanForest(spans: TraceSpanSummary[]): SpanTreeNode[] {
   const forest: SpanTreeNode[] = [];
   for (const span of unique) {
     const node = nodes.get(span.spanId);
+
     if (!node) continue;
+
     const parent = parents.get(span.spanId);
     const parentNode = parent ? nodes.get(parent) : undefined;
+
     if (parentNode) parentNode.children.push(node);
     else forest.push(node);
   }
@@ -74,6 +80,7 @@ export function buildSpanForest(spans: TraceSpanSummary[]): SpanTreeNode[] {
 
 export function buildTraceSpanForest(detail: TraceDetail): SpanTreeNode[] {
   const forest = buildSpanForest(detail.spans);
+
   if (
     detail.summary.status !== "running" ||
     forest.length === 0 ||
@@ -83,7 +90,9 @@ export function buildTraceSpanForest(detail: TraceDetail): SpanTreeNode[] {
   }
 
   const representative = forest[0]?.span;
+
   if (representative === undefined) return forest;
+
   const startedAtMs = Date.parse(detail.summary.startedAt);
   const endedAtMs = Date.parse(detail.summary.endedAt);
   const startTimeUnixNano = Number.isFinite(startedAtMs)
@@ -130,10 +139,10 @@ export function traceReviewDatasetCase(
   root: SpanDetail | undefined,
 ): ManagedDatasetCaseInput | undefined {
   if (!root || root.input === null) return undefined;
-  return {
+
+  const datasetCase: ManagedDatasetCaseInput = {
     id: detail.summary.traceId,
     input: root.input,
-    ...(root.output === null ? {} : { expected: root.output }),
     metadata: {
       sourceTraceId: detail.summary.traceId,
       reviewOutcome: review.outcome,
@@ -143,6 +152,10 @@ export function traceReviewDatasetCase(
       reviewedAt: review.ingestedAt,
     },
   };
+
+  if (root.output !== null) datasetCase.expected = root.output;
+
+  return datasetCase;
 }
 
 export function flattenSpanForest(
@@ -158,7 +171,9 @@ export function flattenSpanForest(
   }));
   while (stack.length > 0) {
     const item = stack.pop();
+
     if (!item) continue;
+
     rows.push({
       span: item.node.span,
       depth: item.depth,
@@ -167,10 +182,14 @@ export function flattenSpanForest(
       hasChildren: item.node.children.length > 0,
       provisional: item.node.provisional === true,
     });
+
     if (collapsed.has(item.node.span.spanId)) continue;
+
     for (let index = item.node.children.length - 1; index >= 0; index -= 1) {
       const child = item.node.children[index];
+
       if (!child) continue;
+
       const nextAncestors =
         item.depth === 0
           ? []
@@ -188,7 +207,9 @@ export function flattenSpanForest(
 
 export function searchTraceSpans(spans: TraceSpanSummary[], query: string): TraceSpanSummary[] {
   const normalized = query.trim().toLowerCase();
+
   if (normalized.length === 0) return [];
+
   return [...spans]
     .sort(compareSpans)
     .filter((span) =>
@@ -199,12 +220,24 @@ export function searchTraceSpans(spans: TraceSpanSummary[], query: string): Trac
 }
 
 export function traceTimelineBounds(detail: TraceDetail): { startMs: number; durationMs: number } {
-  const starts = detail.spans.map(spanStartMs).filter(Number.isFinite);
-  const ends = detail.spans.map(spanEndMs).filter(Number.isFinite);
+  const starts: number[] = [];
+  const ends: number[] = [];
+  for (const span of detail.spans) {
+    const start = spanStartMs(span);
+
+    if (Number.isFinite(start)) starts.push(start);
+
+    const end = spanEndMs(span);
+
+    if (Number.isFinite(end)) ends.push(end);
+  }
   const summaryStart = Date.parse(detail.summary.startedAt);
   const summaryEnd = Date.parse(detail.summary.endedAt);
+
   if (Number.isFinite(summaryStart)) starts.push(summaryStart);
+
   if (Number.isFinite(summaryEnd)) ends.push(summaryEnd);
+
   const startMs = starts.length > 0 ? Math.min(...starts) : 0;
   const endMs = ends.length > 0 ? Math.max(...ends) : startMs;
   return { startMs, durationMs: Math.max(1, endMs - startMs) };
@@ -246,37 +279,49 @@ export function jsonSyntaxTokens(json: string): Array<{
   for (const match of json.matchAll(pattern)) {
     const text = match[0];
     const index = match.index ?? 0;
+
     if (index > cursor) {
       tokens.push({ text: json.slice(cursor, index), type: "plain", start: cursor });
     }
+
     const following = json.slice(index + text.length).trimStart();
-    const type = text.startsWith('"')
-      ? following.startsWith(":")
-        ? "key"
-        : "string"
-      : text === "true" || text === "false"
-        ? "boolean"
-        : text === "null"
-          ? "null"
-          : "number";
+    const type = classifyJsonToken(text, following);
     tokens.push({ text, type, start: index });
     cursor = index + text.length;
   }
+
   if (cursor < json.length) {
     tokens.push({ text: json.slice(cursor), type: "plain", start: cursor });
   }
+
   return tokens;
+}
+
+function classifyJsonToken(
+  text: string,
+  following: string,
+): "key" | "string" | "number" | "boolean" | "null" {
+  if (text.startsWith('"')) return following.startsWith(":") ? "key" : "string";
+
+  if (text === "true" || text === "false") return "boolean";
+
+  if (text === "null") return "null";
+
+  return "number";
 }
 
 export function formattedPayloadRows(title: string, value: unknown): FormattedRow[] {
   if (value === null || value === undefined) return [];
+
   if (typeof value !== "object") {
     return [{ key: `scalar:${title}`, label: title, text: String(value) }];
   }
+
   if (Array.isArray(value)) return formattedArrayRows(value, title);
 
   const record = value as Record<string, unknown>;
   const rows: FormattedRow[] = [];
+
   if (typeof record.instructions === "string" && record.instructions.trim().length > 0) {
     rows.push({
       key: "instructions",
@@ -285,10 +330,13 @@ export function formattedPayloadRows(title: string, value: unknown): FormattedRo
       text: record.instructions,
     });
   }
+
   for (const key of ["messages", "chatHistory", "history", "prompt", "choice"] as const) {
     const nested = record[key];
+
     if (Array.isArray(nested)) rows.push(...formattedArrayRows(nested, labelText(key)));
   }
+
   if (rows.length > 0) return rows;
 
   return Object.entries(record).map(([key, item]) => ({
@@ -315,26 +363,45 @@ function formattedArrayRows(values: unknown[], parentLabel: string): FormattedRo
 
 function messageRole(value: unknown): string | undefined {
   if (!isRecord(value)) return undefined;
+
   if (typeof value.role === "string") return value.role.toLowerCase();
+
   if (value.type === "reasoning") return "reasoning";
+
   if (value.type === "tool_call" || value.type === "tool_result") return "tool";
+
   return undefined;
 }
 
 function payloadText(value: unknown): string {
   if (value === null) return "null";
+
   if (value === undefined) return "undefined";
+
   if (typeof value === "string") return value;
+
   if (typeof value === "number" || typeof value === "boolean") return String(value);
-  if (Array.isArray(value)) return value.map(payloadText).filter(Boolean).join("\n");
+
+  if (Array.isArray(value)) {
+    const parts: string[] = [];
+    for (const item of value) {
+      const text = payloadText(item);
+
+      if (text) parts.push(text);
+    }
+    return parts.join("\n");
+  }
+
   if (isRecord(value)) {
     for (const key of ["text", "content", "message", "value", "result"] as const) {
       if (key in value) {
         const text = payloadText(value[key]);
+
         if (text.length > 0 && text !== "undefined") return text;
       }
     }
   }
+
   return rawTraceJson(value);
 }
 
@@ -353,10 +420,13 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 function compareSpans(left: TraceSpanSummary, right: TraceSpanSummary): number {
   try {
     const difference = BigInt(left.startTimeUnixNano) - BigInt(right.startTimeUnixNano);
+
     if (difference < 0n) return -1;
+
     if (difference > 0n) return 1;
   } catch {
     const difference = spanStartMs(left) - spanStartMs(right);
+
     if (difference !== 0) return difference;
   }
   return left.spanId.localeCompare(right.spanId);
@@ -389,8 +459,10 @@ export function resolveSelectedSpan(
 ): TraceSpanSummary | undefined {
   if (selectedSpanId !== undefined) {
     const selected = spans.find((span) => span.spanId === selectedSpanId);
+
     if (selected !== undefined) return selected;
   }
+
   const forest = buildSpanForest(spans);
   return forest[0]?.span ?? [...spans].sort(compareSpans)[0];
 }
@@ -401,13 +473,6 @@ export function isTraceSpanView(value: unknown): value is TraceSpanView {
   return typeof value === "string" && (traceSpanViews as readonly string[]).includes(value);
 }
 
-/**
- * The span view the user last worked in.
- *
- * The URL stays authoritative while a specific view is in the address (so links are shareable), but
- * opening another trace, the peek drawer, or compare starts from this instead of always resetting to
- * the default. People who read traces in Timeline should not re-pick it on every visit.
- */
 export function readStoredTraceView(): TraceSpanView {
   return readStoredValue<TraceSpanView>(TRACE_VIEW_STORAGE_KEY, "trajectory", isTraceSpanView);
 }
@@ -420,12 +485,6 @@ export function writeStoredLayout(layout: Record<string, number>): void {
   writeStoredValue(TRACE_LAYOUT_STORAGE_KEY, layout);
 }
 
-/**
- * Panel widths for the trace split view, in percent per panel id.
- *
- * Stored through the shared `lens:ui:` namespace so sign-out clears it with every other UI
- * preference. A layout saved under the pre-namespace key is adopted on first read.
- */
 export function readStoredLayout(): Record<string, number> | undefined {
   const stored = readStoredValue<Record<string, number>>(
     TRACE_LAYOUT_STORAGE_KEY,
@@ -444,6 +503,7 @@ function readLegacyLayout(): Record<string, number> | undefined {
     const value = JSON.parse(
       window.localStorage.getItem(LEGACY_TRACE_LAYOUT_STORAGE_KEY) ?? "null",
     ) as Record<string, unknown> | null;
+
     if (
       typeof value === "object" &&
       value !== null &&
@@ -455,9 +515,7 @@ function readLegacyLayout(): Record<string, number> | undefined {
         [DETAIL_PANEL_ID]: value[DETAIL_PANEL_ID],
       };
     }
-  } catch {
-    // Invalid or unavailable storage falls back to the default layout.
-  }
+  } catch {}
   return undefined;
 }
 
@@ -467,8 +525,10 @@ export function toggleCollapsed(
   onChange: (value: Set<string>) => void,
 ) {
   const next = new Set(current);
+
   if (next.has(id)) next.delete(id);
   else next.add(id);
+
   onChange(next);
 }
 
@@ -493,13 +553,17 @@ export function formatNumber(value: number): string {
 
 export function formatDuration(value: number): string {
   if (value < 1) return `${Math.round(value * 1_000)}µs`;
+
   if (value < 1_000) return `${Math.round(value)}ms`;
+
   return `${(value / 1_000).toFixed(2)}s`;
 }
 
 export function formatCost(value: number | null): string {
   if (value === null) return "—";
+
   if (value > 0 && value < 0.0001) return "<$0.0001";
+
   return (value < 0.01 ? smallUsdFormat : standardUsdFormat).format(value);
 }
 

@@ -12,9 +12,11 @@ export function SpanInspectorState(props: {
   onRetry: () => void;
 }) {
   if (props.selectedSpanId === undefined) return <EmptyInspector />;
+
   if (props.span !== undefined) {
     return <SpanInspector span={props.span} />;
   }
+
   if (props.error) {
     return (
       <div className="grid h-full place-items-center p-6 text-center">
@@ -28,6 +30,7 @@ export function SpanInspectorState(props: {
       </div>
     );
   }
+
   if (props.loading) {
     return (
       <div className="grid h-full place-items-center text-base text-muted-foreground">
@@ -37,5 +40,6 @@ export function SpanInspectorState(props: {
       </div>
     );
   }
+
   return <EmptyInspector />;
 }

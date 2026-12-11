@@ -16,6 +16,7 @@ it("upgrades existing MCP tokens without crossing workspace boundaries", async (
     await admin.unsafe(`CREATE DATABASE "${database}"`);
     for (const file of (await readdir(migrations)).filter((name) => name.endsWith(".sql")).sort()) {
       if (file.startsWith("0017_")) break;
+
       await client.unsafe(await readFile(new URL(file, migrations), "utf8"));
     }
     await client`

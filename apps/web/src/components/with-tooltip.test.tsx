@@ -1,5 +1,4 @@
-// @vitest-environment happy-dom
-
+import { ButtonPrimitive } from "@lens/ui/components/button";
 import { TooltipProvider } from "@lens/ui/components/tooltip";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -18,25 +17,25 @@ describe("WithTooltip", () => {
   it("keeps the trigger's own accessible name and adds an explanation", async () => {
     renderHint(
       <WithTooltip delay={0} description="Opens the filter sidebar" label="Show filters">
-        <button aria-label="Show filters" type="button">
+        <ButtonPrimitive aria-label="Show filters" type="button">
           <span aria-hidden="true">icon</span>
-        </button>
+        </ButtonPrimitive>
       </WithTooltip>,
     );
 
     const trigger = screen.getByRole("button", { name: "Show filters" });
     trigger.focus();
     await waitFor(() => expect(hint()?.textContent).toContain("Opens the filter sidebar"));
-    // The label still comes from the trigger, not from the tooltip.
+
     expect(screen.getByRole("button", { name: "Show filters" })).toBe(trigger);
   });
 
   it("renders a disabled trigger untouched, because a hint could never open", () => {
     const { container } = renderHint(
       <WithTooltip label="Next trace">
-        <button aria-label="Next trace" disabled type="button">
+        <ButtonPrimitive aria-label="Next trace" disabled type="button">
           next
-        </button>
+        </ButtonPrimitive>
       </WithTooltip>,
     );
     expect(container.querySelector("button")?.disabled).toBe(true);
@@ -54,9 +53,9 @@ describe("WithTooltip", () => {
           </a>
         </WithTooltip>
         <WithTooltip label="Do it">
-          <button aria-label="Do it" type="button" onClick={onButtonClick}>
+          <ButtonPrimitive aria-label="Do it" type="button" onClick={onButtonClick}>
             go
-          </button>
+          </ButtonPrimitive>
         </WithTooltip>
       </>,
     );
@@ -70,9 +69,9 @@ describe("WithTooltip", () => {
   it("shows the keyboard hint next to the label", async () => {
     renderHint(
       <WithTooltip delay={0} label="Next trace" shortcut="↓">
-        <button aria-label="Next trace" type="button">
+        <ButtonPrimitive aria-label="Next trace" type="button">
           next
-        </button>
+        </ButtonPrimitive>
       </WithTooltip>,
     );
     screen.getByRole("button", { name: "Next trace" }).focus();

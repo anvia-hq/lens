@@ -1,3 +1,4 @@
+import { ButtonPrimitive } from "@lens/ui/components/button";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import { ChevronRight } from "@mynaui/icons-react";
@@ -9,13 +10,9 @@ import { looksLikeJsonPreview, MarkdownContent } from "./markdown-content";
 import { ObservationGlyph } from "./observation-glyph";
 import { RailRow } from "./trajectory-rail";
 
-/**
- * One execution step on the trajectory rail: glyph on the rail, name and model, a one-line
- * preview, and right-aligned token / duration columns so steps scan like a table.
- */
 export function TrajectoryStepRow(props: {
   step: TrajectoryStep;
-  /** Longest step duration in the turn; sizes the relative duration bar. */
+
   maxDurationMs: number;
   selected: boolean;
   last?: boolean;
@@ -37,7 +34,7 @@ export function TrajectoryStepRow(props: {
     >
       <div style={depth > 0 ? { paddingLeft: `${Math.min(depth, 4) * 0.75}rem` } : undefined}>
         <div className="flex h-5 min-w-0 items-center gap-2">
-          <button
+          <ButtonPrimitive
             type="button"
             className="min-w-0 truncate text-left text-sm font-medium outline-none focus-visible:underline"
             title={span.name}
@@ -47,7 +44,7 @@ export function TrajectoryStepRow(props: {
             }}
           >
             {span.name}
-          </button>
+          </ButtonPrimitive>
           {span.model && !span.name.includes(span.model) ? (
             <span className="min-w-0 truncate text-xs text-muted-foreground">{span.model}</span>
           ) : null}
@@ -76,7 +73,7 @@ export function TrajectoryStepRow(props: {
             <span className="w-12 text-right">{formatDuration(durationMs)}</span>
           </span>
           {expandable ? (
-            <button
+            <ButtonPrimitive
               type="button"
               aria-label={expanded ? `Collapse ${span.name}` : `Expand ${span.name}`}
               aria-expanded={expanded}
@@ -89,7 +86,7 @@ export function TrajectoryStepRow(props: {
               <ChevronRight
                 className={cn("size-3.5 transition-transform", expanded && "rotate-90")}
               />
-            </button>
+            </ButtonPrimitive>
           ) : (
             <span className="-mr-1 size-5 shrink-0" />
           )}
@@ -115,10 +112,10 @@ export function TrajectoryStepRow(props: {
 
 function StepPayload(props: { label: string; value: string }) {
   const structured = extractStructuredPreviewFields(props.value, 6);
-  return (
-    <div className="grid min-w-0 gap-1">
-      <span className="text-xs text-muted-foreground">{props.label}</span>
-      {structured ? (
+
+  function renderValue() {
+    if (structured) {
+      return (
         <dl className="m-0 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs">
           {structured.map((field) => (
             <div key={field.key} className="contents">
@@ -129,13 +126,24 @@ function StepPayload(props: { label: string; value: string }) {
             </div>
           ))}
         </dl>
-      ) : looksLikeJsonPreview(props.value) ? (
+      );
+    }
+
+    if (looksLikeJsonPreview(props.value)) {
+      return (
         <p className="m-0 line-clamp-4 min-w-0 font-mono text-xs break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
           {formatStepOneLine(props.value)}
         </p>
-      ) : (
-        <MarkdownContent compact content={props.value} />
-      )}
+      );
+    }
+
+    return <MarkdownContent compact content={props.value} />;
+  }
+
+  return (
+    <div className="grid min-w-0 gap-1">
+      <span className="text-xs text-muted-foreground">{props.label}</span>
+      {renderValue()}
     </div>
   );
 }

@@ -45,120 +45,154 @@ export function UserDetailView({ state }: { state: UserDetailState }) {
           <UserRangeSelector value={filters.range} onChange={(range) => setFilters({ range })} />
         </div>
       </div>
-      {user.error ? (
-        <div className="p-4 md:p-6">
-          <ErrorAlert error={user.error} />
-        </div>
-      ) : user.isLoading || summary === undefined ? (
-        <LoadingRows />
-      ) : (
-        <>
-          <div className="grid gap-3 border-b p-4 sm:grid-cols-2 lg:grid-cols-5 md:p-6">
-            <MetricCard label="Traces" value={formatNumber(summary.traceCount)} />
-            <MetricCard label="Sessions" value={formatNumber(summary.sessionCount)} />
-            <MetricCard
-              label="Errors"
-              value={`${formatNumber(summary.errorCount)} · ${formatPercent(summary.errorRate)}`}
-            />
-            <MetricCard
-              label="Tokens"
-              value={formatNumber(summary.totalTokens)}
-              detail={`${formatNumber(summary.inputTokens)} in · ${formatNumber(summary.outputTokens)} out`}
-            />
-            <MetricCard
-              label="Cost"
-              value={formatCost(summary.totalCost)}
-              detail={`${formatCost(summary.inputCost)} in · ${formatCost(summary.outputCost)} out`}
-            />
-          </div>
-          <Tabs
-            value={filters.tab}
-            onValueChange={(value) =>
-              setFilters({ tab: value as "traces" | "sessions", sort: "startedAt", order: "desc" })
-            }
-            className="min-h-[480px] flex-1 gap-0"
-          >
-            <div className="flex h-12 shrink-0 items-end border-b px-4 md:px-6">
-              <TabsList variant="line">
-                <TabsTrigger value="traces">Traces</TabsTrigger>
-                <TabsTrigger value="sessions">Sessions</TabsTrigger>
-              </TabsList>
+      {(() => {
+        if (user.error) {
+          return (
+            <div className="p-4 md:p-6">
+              <ErrorAlert error={user.error} />
             </div>
-            <TabsContent value="traces" className="flex min-h-0 flex-col">
-              {traces.error ? (
-                <div className="p-4">
-                  <ErrorAlert error={traces.error} />
-                </div>
-              ) : traces.isLoading ? (
-                <LoadingRows />
-              ) : traces.data?.items.length ? (
-                <TraceDataTable
-                  traces={traces.data.items}
-                  visibleColumns={defaultTraceColumns.filter((column) => column !== "userId")}
-                  sort={filters.sort as TraceSortField}
-                  order={filters.order}
-                  onSort={(sort) =>
-                    setFilters({
-                      sort,
-                      order: filters.sort === sort && filters.order === "desc" ? "asc" : "desc",
-                    })
-                  }
-                />
-              ) : (
-                <EmptyState
-                  icon={<Activity />}
-                  title="No traces in this range"
-                  text="Choose another time range to view this user’s traces."
-                />
-              )}
-              <DetailPagination
-                label="traces"
-                page={filters.page}
-                pageSize={filters.pageSize}
-                pageCount={traces.data?.pageCount ?? 0}
-                total={traces.data?.total}
-                onChange={(changes, reset) => setFilters(changes, reset)}
+          );
+        }
+
+        if (user.isLoading || summary === undefined) return <LoadingRows />;
+
+        return (
+          <>
+            <div className="grid gap-3 border-b p-4 sm:grid-cols-2 lg:grid-cols-5 md:p-6">
+              <MetricCard label="Traces" value={formatNumber(summary.traceCount)} />
+              <MetricCard label="Sessions" value={formatNumber(summary.sessionCount)} />
+              <MetricCard
+                label="Errors"
+                value={`${formatNumber(summary.errorCount)} · ${formatPercent(summary.errorRate)}`}
               />
-            </TabsContent>
-            <TabsContent value="sessions" className="flex min-h-0 flex-col">
-              {sessions.error ? (
-                <div className="p-4">
-                  <ErrorAlert error={sessions.error} />
-                </div>
-              ) : sessions.isLoading ? (
-                <LoadingRows />
-              ) : sessions.data?.items.length ? (
-                <SessionDataTable
-                  sessions={sessions.data.items}
-                  visibleColumns={defaultSessionColumns.filter((column) => column !== "userId")}
-                  sort={filters.sort as SessionSortField}
-                  order={filters.order}
-                  onSort={(sort) =>
-                    setFilters({
-                      sort,
-                      order: filters.sort === sort && filters.order === "desc" ? "asc" : "desc",
-                    })
-                  }
-                />
-              ) : (
-                <EmptyState
-                  icon={<MessagesSquare />}
-                  title="No sessions in this range"
-                  text="This user may only have traces without session IDs."
-                />
-              )}
-              <DetailPagination
-                label="sessions"
-                page={filters.page}
-                pageSize={filters.pageSize}
-                pageCount={sessions.data?.pageCount ?? 0}
-                total={sessions.data?.total}
-                onChange={(changes, reset) => setFilters(changes, reset)}
+              <MetricCard
+                label="Tokens"
+                value={formatNumber(summary.totalTokens)}
+                detail={`${formatNumber(summary.inputTokens)} in · ${formatNumber(summary.outputTokens)} out`}
               />
-            </TabsContent>
-          </Tabs>
-        </>
-      )}
+              <MetricCard
+                label="Cost"
+                value={formatCost(summary.totalCost)}
+                detail={`${formatCost(summary.inputCost)} in · ${formatCost(summary.outputCost)} out`}
+              />
+            </div>
+            <Tabs
+              value={filters.tab}
+              onValueChange={(value) =>
+                setFilters({
+                  tab: value as "traces" | "sessions",
+                  sort: "startedAt",
+                  order: "desc",
+                })
+              }
+              className="min-h-[480px] flex-1 gap-0"
+            >
+              <div className="flex h-12 shrink-0 items-end border-b px-4 md:px-6">
+                <TabsList variant="line">
+                  <TabsTrigger value="traces">Traces</TabsTrigger>
+                  <TabsTrigger value="sessions">Sessions</TabsTrigger>
+                </TabsList>
+              </div>
+              <TabsContent value="traces" className="flex min-h-0 flex-col">
+                {(() => {
+                  if (traces.error) {
+                    return (
+                      <div className="p-4">
+                        <ErrorAlert error={traces.error} />
+                      </div>
+                    );
+                  }
+
+                  if (traces.isLoading) return <LoadingRows />;
+
+                  if (traces.data?.items.length) {
+                    return (
+                      <TraceDataTable
+                        traces={traces.data.items}
+                        visibleColumns={defaultTraceColumns.filter((column) => column !== "userId")}
+                        sort={filters.sort as TraceSortField}
+                        order={filters.order}
+                        onSort={(sort) =>
+                          setFilters({
+                            sort,
+                            order:
+                              filters.sort === sort && filters.order === "desc" ? "asc" : "desc",
+                          })
+                        }
+                      />
+                    );
+                  }
+
+                  return (
+                    <EmptyState
+                      icon={<Activity />}
+                      title="No traces in this range"
+                      text="Choose another time range to view this user’s traces."
+                    />
+                  );
+                })()}
+                <DetailPagination
+                  label="traces"
+                  page={filters.page}
+                  pageSize={filters.pageSize}
+                  pageCount={traces.data?.pageCount ?? 0}
+                  total={traces.data?.total}
+                  onChange={(changes, reset) => setFilters(changes, reset)}
+                />
+              </TabsContent>
+              <TabsContent value="sessions" className="flex min-h-0 flex-col">
+                {(() => {
+                  if (sessions.error) {
+                    return (
+                      <div className="p-4">
+                        <ErrorAlert error={sessions.error} />
+                      </div>
+                    );
+                  }
+
+                  if (sessions.isLoading) return <LoadingRows />;
+
+                  if (sessions.data?.items.length) {
+                    return (
+                      <SessionDataTable
+                        sessions={sessions.data.items}
+                        visibleColumns={defaultSessionColumns.filter(
+                          (column) => column !== "userId",
+                        )}
+                        sort={filters.sort as SessionSortField}
+                        order={filters.order}
+                        onSort={(sort) =>
+                          setFilters({
+                            sort,
+                            order:
+                              filters.sort === sort && filters.order === "desc" ? "asc" : "desc",
+                          })
+                        }
+                      />
+                    );
+                  }
+
+                  return (
+                    <EmptyState
+                      icon={<MessagesSquare />}
+                      title="No sessions in this range"
+                      text="This user may only have traces without session IDs."
+                    />
+                  );
+                })()}
+                <DetailPagination
+                  label="sessions"
+                  page={filters.page}
+                  pageSize={filters.pageSize}
+                  pageCount={sessions.data?.pageCount ?? 0}
+                  total={sessions.data?.total}
+                  onChange={(changes, reset) => setFilters(changes, reset)}
+                />
+              </TabsContent>
+            </Tabs>
+          </>
+        );
+      })()}
     </main>
   );
 }

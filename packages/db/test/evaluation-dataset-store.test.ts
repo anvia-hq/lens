@@ -54,13 +54,20 @@ describe("evaluation dataset catalog", () => {
         query.includes("SELECT * FROM evaluation_runs"),
       );
       expect(runQueries).toHaveLength(1);
-      expect(runQueries[0]?.query_params).toEqual({
+      const expectedParams: Record<string, string> = {
         projectId,
         datasetName: "support-cases",
-        ...(selectedVersion === null ? {} : { datasetVersion: selectedVersion }),
-      });
+      };
+
+      if (selectedVersion !== null) {
+        expectedParams.datasetVersion = selectedVersion;
+      }
+
+      expect(runQueries[0]?.query_params).toEqual(expectedParams);
+
       if (selectedVersion === null)
         expect(runQueries[0]?.query).toContain("isNull(dataset_version)");
+
       expect(
         queries.filter(({ query }) => query.includes("SELECT project_id, id, run_id")),
       ).toHaveLength(2);
@@ -130,12 +137,17 @@ function fakeClient(options: {
           last_seen_at: "2026-08-07 00:01:00.000",
         }));
       }
+
       if (sql.includes("SELECT * FROM evaluation_runs")) return [runRow("run-1"), runRow("run-2")];
+
       if (sql.includes("SELECT run_id, count() AS results")) {
         return [aggregateRow("run-1"), aggregateRow("run-2")];
       }
+
       if (sql.includes("SELECT traces.run_id")) return [];
+
       if (sql.includes("SELECT count() AS total FROM evaluation_results")) return [{ total: "1" }];
+
       if (sql.includes("FROM evaluation_results FINAL")) {
         const runId = (params?.runIds as string[] | undefined)?.[0] ?? "run-1";
         return [
@@ -146,6 +158,7 @@ function fakeClient(options: {
           ),
         ];
       }
+
       return [];
     },
   }));

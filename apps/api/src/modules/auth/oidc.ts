@@ -1,15 +1,15 @@
-import { randomUUID } from "node:crypto";
 import type { LensConfig } from "@lens/config";
-import {
-  account,
-  invitation,
-  type LensPostgres,
-  member,
-  organization,
-  user as userTable,
-} from "@lens/db";
+import type { LensPostgres } from "@lens/db";
 import { APIError } from "better-auth/api";
-import { and, asc, eq, gt } from "drizzle-orm";
+import {
+  findFirstOrganization,
+  findOidcAccount,
+  findOldestUserMembership,
+  findPendingInvitationByEmail,
+  findUserEmailAndVerification,
+  findUserMembership,
+  provisionOidcMembership,
+} from "./repository.js";
 
 type OidcHookContext = { path?: string; request?: Request } | null;
 
@@ -21,17 +21,22 @@ type OidcAccess = {
 
 function isOidcCallback(context: OidcHookContext, providerId: string): boolean {
   const callbackPaths = [`/callback/${providerId}`, `/oauth2/callback/${providerId}`];
+
   if (context?.path !== undefined && callbackPaths.some((path) => context.path?.endsWith(path))) {
     return true;
   }
+
   if (context?.request === undefined) return false;
+
   const { pathname } = new URL(context.request.url);
   return callbackPaths.some((path) => pathname.endsWith(path));
 }
 
 export function oidcEmailDomain(email: string): string | undefined {
   const separator = email.lastIndexOf("@");
+
   if (separator <= 0 || separator === email.length - 1) return undefined;
+
   return email.slice(separator + 1).toLowerCase();
 }
 
@@ -45,18 +50,11 @@ export async function isRecoverableOidcUser(
   userId: string,
   providerId: string,
 ): Promise<boolean> {
-  const [existingMembership] = await db
-    .select({ id: member.id })
-    .from(member)
-    .where(eq(member.userId, userId))
-    .limit(1);
+  const existingMembership = await findUserMembership(db, userId);
+
   if (existingMembership !== undefined) return false;
 
-  const [oidcAccount] = await db
-    .select({ id: account.id })
-    .from(account)
-    .where(and(eq(account.userId, userId), eq(account.providerId, providerId)))
-    .limit(1);
+  const oidcAccount = await findOidcAccount(db, userId, providerId);
   return oidcAccount !== undefined;
 }
 
@@ -65,22 +63,7 @@ async function resolveOidcAccess(
   email: string,
   config: LensConfig,
 ): Promise<OidcAccess | undefined> {
-  const [pendingInvitation] = await db
-    .select({
-      id: invitation.id,
-      organizationId: invitation.organizationId,
-      role: invitation.role,
-    })
-    .from(invitation)
-    .where(
-      and(
-        eq(invitation.email, email.toLowerCase()),
-        eq(invitation.status, "pending"),
-        gt(invitation.expiresAt, new Date()),
-      ),
-    )
-    .orderBy(asc(invitation.createdAt))
-    .limit(1);
+  const pendingInvitation = await findPendingInvitationByEmail(db, email.toLowerCase());
 
   if (pendingInvitation !== undefined) {
     return {
@@ -94,11 +77,7 @@ async function resolveOidcAccess(
     return undefined;
   }
 
-  const [workspace] = await db
-    .select({ id: organization.id })
-    .from(organization)
-    .orderBy(asc(organization.createdAt))
-    .limit(1);
+  const workspace = await findFirstOrganization(db);
   return workspace === undefined ? undefined : { organizationId: workspace.id, role: "member" };
 }
 
@@ -109,9 +88,6 @@ const oidcDenied = () =>
   });
 
 function requiresVerifiedOidcEmail(config: LensConfig, access: OidcAccess): boolean {
-  // Domain auto-provisioning grants access from the email address itself, so it
-  // always demands a provider-verified address. Invitations and existing
-  // memberships carry admin intent and sign in even without email_verified.
   return config.OIDC_REQUIRE_VERIFIED_EMAIL || access.invitationId === undefined;
 }
 
@@ -129,11 +105,15 @@ export function oidcDatabaseHooks(db: LensPostgres, config: LensConfig) {
       create: {
         async before(user: { email: string; emailVerified: boolean }, context: OidcHookContext) {
           if (!isOidcCallback(context, config.OIDC_PROVIDER_ID)) return;
+
           const access = await resolveOidcAccess(db, user.email, config);
+
           if (access === undefined) throw oidcDenied();
+
           if (!user.emailVerified && requiresVerifiedOidcEmail(config, access)) {
             throw oidcEmailUnverified();
           }
+
           if (context !== null) approvedAccess.set(context, access);
         },
       },
@@ -146,69 +126,41 @@ export function oidcDatabaseHooks(db: LensPostgres, config: LensConfig) {
         ) {
           if (!isOidcCallback(context, config.OIDC_PROVIDER_ID)) return;
 
-          const [existingMembership] = await db
-            .select({ organizationId: member.organizationId })
-            .from(member)
-            .where(eq(member.userId, session.userId))
-            .orderBy(asc(member.createdAt))
-            .limit(1);
+          const existingMembership = await findOldestUserMembership(db, session.userId);
+
           if (existingMembership !== undefined) {
             if (context !== null) approvedAccess.delete(context);
+
             return {
               data: { ...session, activeOrganizationId: existingMembership.organizationId },
             };
           }
 
-          const [user] = await db
-            .select({ email: userTable.email, emailVerified: userTable.emailVerified })
-            .from(userTable)
-            .where(eq(userTable.id, session.userId))
-            .limit(1);
+          const user = await findUserEmailAndVerification(db, session.userId);
+
           if (user === undefined) throw oidcDenied();
 
           const access =
             (context === null ? undefined : approvedAccess.get(context)) ??
             (await resolveOidcAccess(db, user.email, config));
+
           if (access === undefined) throw oidcDenied();
+
           if (!user.emailVerified && requiresVerifiedOidcEmail(config, access)) {
             throw oidcEmailUnverified();
           }
 
-          const activeOrganizationId = await db.transaction(async (tx) => {
-            await tx
-              .insert(member)
-              .values({
-                id: randomUUID(),
-                organizationId: access.organizationId,
-                userId: session.userId,
-                role: access.role,
-                createdAt: new Date(),
-              })
-              .onConflictDoNothing();
-
-            const [provisionedMembership] = await tx
-              .select({ organizationId: member.organizationId })
-              .from(member)
-              .where(eq(member.userId, session.userId))
-              .orderBy(asc(member.createdAt))
-              .limit(1);
-            if (provisionedMembership === undefined) throw oidcDenied();
-
-            if (
-              access.invitationId !== undefined &&
-              provisionedMembership.organizationId === access.organizationId
-            ) {
-              await tx
-                .update(invitation)
-                .set({ status: "accepted" })
-                .where(
-                  and(eq(invitation.id, access.invitationId), eq(invitation.status, "pending")),
-                );
-            }
-            return provisionedMembership.organizationId;
+          const activeOrganizationId = await provisionOidcMembership(db, {
+            userId: session.userId,
+            organizationId: access.organizationId,
+            role: access.role,
+            invitationId: access.invitationId,
           });
 
+          if (activeOrganizationId === undefined) throw oidcDenied();
+
           if (context !== null) approvedAccess.delete(context);
+
           return { data: { ...session, activeOrganizationId } };
         },
       },

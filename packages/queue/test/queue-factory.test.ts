@@ -1,6 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import {
+  type CreateQueuesDependencies,
+  createQueues,
+  createRedisConnection,
+  queueNames,
+  type RedisClientConstructor,
+} from "../src/index";
 
-const mocks = vi.hoisted(() => {
+function createQueueTestDouble() {
   const redisInstances: Array<{ disconnect: ReturnType<typeof vi.fn> }> = [];
   const queueInstances: Array<{
     add: ReturnType<typeof vi.fn>;
@@ -14,7 +21,7 @@ const mocks = vi.hoisted(() => {
     upsertJobScheduler: ReturnType<typeof vi.fn>;
   }> = [];
 
-  class Redis {
+  class FakeRedis {
     disconnect = vi.fn();
 
     constructor(
@@ -25,7 +32,7 @@ const mocks = vi.hoisted(() => {
     }
   }
 
-  class Queue {
+  class FakeQueue {
     rawAdd = vi.fn().mockResolvedValue({ id: "job" });
     add = this.rawAdd;
     rawAddBulk = vi.fn().mockResolvedValue([]);
@@ -42,22 +49,19 @@ const mocks = vi.hoisted(() => {
     }
   }
 
-  return { Queue, Redis, queueInstances, redisInstances };
-});
+  const RedisClient = FakeRedis as unknown as RedisClientConstructor;
+  const deps: CreateQueuesDependencies = {
+    createRedisConnection: (url, options) => createRedisConnection(url, options, RedisClient),
+    Queue: FakeQueue as unknown as CreateQueuesDependencies["Queue"],
+  };
 
-vi.mock("ioredis", () => ({ default: mocks.Redis }));
-vi.mock("bullmq", () => ({ Queue: mocks.Queue }));
-
-import { createQueues, createRedisConnection, queueNames } from "../src/index";
+  return { RedisClient, deps, queueInstances, redisInstances };
+}
 
 describe("queue lifecycle", () => {
-  beforeEach(() => {
-    mocks.queueInstances.length = 0;
-    mocks.redisInstances.length = 0;
-  });
-
   it("creates Redis with worker-safe options", () => {
-    const redis = createRedisConnection("redis://cache:6379");
+    const { RedisClient } = createQueueTestDouble();
+    const redis = createRedisConnection("redis://cache:6379", undefined, RedisClient);
 
     expect(redis).toMatchObject({
       url: "redis://cache:6379",
@@ -66,11 +70,16 @@ describe("queue lifecycle", () => {
   });
 
   it("allows callers to bound health-only Redis commands", () => {
-    const redis = createRedisConnection("redis://cache:6379", {
-      commandTimeout: 2_000,
-      enableOfflineQueue: false,
-      maxRetriesPerRequest: 1,
-    });
+    const { RedisClient } = createQueueTestDouble();
+    const redis = createRedisConnection(
+      "redis://cache:6379",
+      {
+        commandTimeout: 2_000,
+        enableOfflineQueue: false,
+        maxRetriesPerRequest: 1,
+      },
+      RedisClient,
+    );
 
     expect(redis).toMatchObject({
       options: {
@@ -82,6 +91,7 @@ describe("queue lifecycle", () => {
   });
 
   it("creates and closes every queue before disconnecting Redis", async () => {
+    const { deps, queueInstances, redisInstances } = createQueueTestDouble();
     const queues = createQueues(
       "redis://cache:6379",
       {},
@@ -91,10 +101,11 @@ describe("queue lifecycle", () => {
         failedAgeSeconds: 86_400,
         failedCount: 750,
       },
+      deps,
     );
 
-    expect(mocks.queueInstances.map(({ name }) => name)).toEqual(Object.values(queueNames));
-    expect(mocks.queueInstances[0]?.options).toMatchObject({
+    expect(queueInstances.map(({ name }) => name)).toEqual(Object.values(queueNames));
+    expect(queueInstances[0]?.options).toMatchObject({
       defaultJobOptions: {
         attempts: 5,
         backoff: { type: "exponential", delay: 1_000 },
@@ -102,7 +113,7 @@ describe("queue lifecycle", () => {
         removeOnFail: { age: 86_400, count: 750 },
       },
     });
-    expect(mocks.queueInstances[6]?.options).toMatchObject({
+    expect(queueInstances[6]?.options).toMatchObject({
       defaultJobOptions: {
         backoff: { type: "alert-delivery", delay: 1_000 },
       },
@@ -110,24 +121,26 @@ describe("queue lifecycle", () => {
 
     await queues.close();
 
-    for (const queue of mocks.queueInstances) expect(queue.close).toHaveBeenCalledOnce();
-    expect(mocks.redisInstances[0]?.disconnect).toHaveBeenCalledOnce();
+    for (const queue of queueInstances) expect(queue.close).toHaveBeenCalledOnce();
+    expect(redisInstances[0]?.disconnect).toHaveBeenCalledOnce();
   });
 
   it("disconnects Redis when a queue fails to close", async () => {
-    const queues = createQueues("redis://cache:6379");
-    mocks.queueInstances[0]?.close.mockRejectedValueOnce(new Error("queue close failed"));
+    const { deps, queueInstances, redisInstances } = createQueueTestDouble();
+    const queues = createQueues("redis://cache:6379", undefined, undefined, deps);
+    queueInstances[0]?.close.mockRejectedValueOnce(new Error("queue close failed"));
 
     await expect(queues.close()).rejects.toThrow("One or more queues failed to close");
-    for (const queue of mocks.queueInstances) expect(queue.close).toHaveBeenCalledOnce();
-    expect(mocks.redisInstances[0]?.disconnect).toHaveBeenCalledOnce();
+    for (const queue of queueInstances) expect(queue.close).toHaveBeenCalledOnce();
+    expect(redisInstances[0]?.disconnect).toHaveBeenCalledOnce();
   });
 
   it("closes idempotently and validates retention options", async () => {
-    const queues = createQueues("redis://cache:6379");
+    const { deps, queueInstances, redisInstances } = createQueueTestDouble();
+    const queues = createQueues("redis://cache:6379", undefined, undefined, deps);
     await Promise.all([queues.close(), queues.close()]);
-    for (const queue of mocks.queueInstances) expect(queue.close).toHaveBeenCalledOnce();
-    expect(mocks.redisInstances[0]?.disconnect).toHaveBeenCalledOnce();
+    for (const queue of queueInstances) expect(queue.close).toHaveBeenCalledOnce();
+    expect(redisInstances[0]?.disconnect).toHaveBeenCalledOnce();
 
     expect(() => createQueues("redis://cache:6379", {}, { completedCount: -1 })).toThrow(
       "completedCount must be a non-negative safe integer",
@@ -135,11 +148,12 @@ describe("queue lifecycle", () => {
   });
 
   it("validates and versions jobs before they reach Redis", async () => {
-    const queues = createQueues("redis://cache:6379");
+    const { deps, queueInstances } = createQueueTestDouble();
+    const queues = createQueues("redis://cache:6379", undefined, undefined, deps);
     const projectId = "00000000-0000-4000-8000-000000000001";
 
     await queues.materialize.add("materialize", { projectId, traceId: "a".repeat(32) });
-    expect(mocks.queueInstances[2]?.rawAdd).toHaveBeenCalledWith(
+    expect(queueInstances[2]?.rawAdd).toHaveBeenCalledWith(
       "materialize",
       { schemaVersion: 1, projectId, traceId: "a".repeat(32) },
       undefined,
@@ -148,13 +162,13 @@ describe("queue lifecycle", () => {
     await expect(
       queues.materialize.add("materialize", { projectId, traceId: "short" }),
     ).rejects.toThrow();
-    expect(mocks.queueInstances[2]?.rawAdd).toHaveBeenCalledOnce();
+    expect(queueInstances[2]?.rawAdd).toHaveBeenCalledOnce();
 
     await queues.maintenance.addBulk([
       { name: "reconcile-retention", data: { projectId } },
       { name: "delete-project", data: { projectId } },
     ]);
-    expect(mocks.queueInstances[3]?.rawAddBulk).toHaveBeenCalledWith([
+    expect(queueInstances[3]?.rawAddBulk).toHaveBeenCalledWith([
       { name: "reconcile-retention", data: { schemaVersion: 1, projectId } },
       { name: "delete-project", data: { schemaVersion: 1, projectId } },
     ]);
@@ -164,7 +178,7 @@ describe("queue lifecycle", () => {
       { every: 60_000 },
       { name: "evaluate-alert-rules", data: {} },
     );
-    expect(mocks.queueInstances[5]?.rawUpsertJobScheduler).toHaveBeenCalledWith(
+    expect(queueInstances[5]?.rawUpsertJobScheduler).toHaveBeenCalledWith(
       "alerts-every-minute",
       { every: 60_000 },
       { name: "evaluate-alert-rules", data: { schemaVersion: 1 } },
@@ -173,6 +187,6 @@ describe("queue lifecycle", () => {
     await expect(queues.alerts.add("unknown" as "evaluate-alert-rules", {})).rejects.toThrow(
       'Unknown job name "unknown" for queue "alerts"',
     );
-    expect(mocks.queueInstances[5]?.rawAdd).not.toHaveBeenCalled();
+    expect(queueInstances[5]?.rawAdd).not.toHaveBeenCalled();
   });
 });

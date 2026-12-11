@@ -6,22 +6,17 @@ export {
   type SemanticStatusTone,
 } from "../../../components/semantic-status-badge";
 
+function statusBadgeMeta(status: TraceStatus) {
+  if (status === "running") return { label: "Running", tone: "warning" } as const;
+
+  if (status === "ok") return { label: "Success", tone: "success" } as const;
+
+  if (status === "error") return { label: "Error", tone: "error" } as const;
+
+  return { label: "Unset", tone: "neutral" } as const;
+}
+
 export function StatusBadge({ status }: { status: TraceStatus }) {
-  const label =
-    status === "running"
-      ? "Running"
-      : status === "ok"
-        ? "Success"
-        : status === "error"
-          ? "Error"
-          : "Unset";
-  const tone =
-    status === "running"
-      ? "warning"
-      : status === "ok"
-        ? "success"
-        : status === "error"
-          ? "error"
-          : "neutral";
+  const { label, tone } = statusBadgeMeta(status);
   return <SemanticStatusBadge tone={tone}>{label}</SemanticStatusBadge>;
 }

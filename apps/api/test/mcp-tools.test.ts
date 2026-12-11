@@ -6,7 +6,7 @@ import { createLensMcpServer, type McpPrincipal } from "../src/modules/mcp/tools
 import { createApiMetrics } from "../src/utils/metrics.js";
 import type { ApiDependencies } from "../src/utils/types.js";
 
-const db = vi.hoisted(() => ({
+const db = {
   getSession: vi.fn(),
   getSpan: vi.fn(),
   getTrace: vi.fn(),
@@ -14,15 +14,10 @@ const db = vi.hoisted(() => ({
   listSessions: vi.fn(),
   listTraces: vi.fn(),
   queryMetrics: vi.fn(),
+  loadAlertIncidentDetail: vi.fn(),
   projectRow: undefined as Record<string, unknown> | undefined,
   projectPredicate: undefined as SQL | undefined,
-}));
-
-vi.mock("@lens/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@lens/db")>()),
-  ...db,
-}));
-vi.mock("../src/modules/alerts/services.js", () => ({ loadAlertIncidentDetail: vi.fn() }));
+};
 
 const PROJECT = {
   id: "10000000-0000-4000-8000-000000000001",
@@ -321,7 +316,16 @@ describe("Lens MCP tools", () => {
 
 async function connect(principal: McpPrincipal) {
   const metrics = createApiMetrics();
-  const server = createLensMcpServer(deps, metrics, principal);
+  const server = createLensMcpServer(deps, metrics, principal, {
+    getSession: db.getSession as never,
+    getSpan: db.getSpan as never,
+    getTrace: db.getTrace as never,
+    listAlertIncidents: db.listAlertIncidents as never,
+    listSessions: db.listSessions as never,
+    listTraces: db.listTraces as never,
+    queryMetrics: db.queryMetrics as never,
+    loadAlertIncidentDetail: db.loadAlertIncidentDetail as never,
+  });
   const client = new Client({ name: "lens-test", version: "1.0.0" });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);

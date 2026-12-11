@@ -94,6 +94,7 @@ function normalizeLogRecord(context: RecordContext): NormalizedRecord {
       ? { kind: "rejected", error: normalized }
       : { kind: "run", value: normalized };
   }
+
   if (context.eventName !== EVALUATION_EVENT) return { kind: "ignored" };
 
   const normalized = normalizeEvaluationResult(context);
@@ -112,7 +113,9 @@ function optionalPositiveUint32(attributes: Record<string, JsonValue>, key: stri
 
 function normalizeEvaluationResult(context: RecordContext): EvaluationResult | string {
   const metricName = stringAttribute(context.attributes, "gen_ai.evaluation.name");
+
   if (metricName === null) return "Evaluation log is missing gen_ai.evaluation.name";
+
   if (metricName.length > MAX_IDENTIFIER_LENGTH) {
     return "Evaluation gen_ai.evaluation.name exceeds maximum length";
   }
@@ -122,6 +125,7 @@ function normalizeEvaluationResult(context: RecordContext): EvaluationResult | s
     context.record.observedTimeUnixNano,
     context.ingestion.now,
   );
+
   if (timestamp === undefined) return `Evaluation ${metricName} has an invalid timestamp`;
 
   const traceId = validTraceId(context.record.traceId)
@@ -136,26 +140,34 @@ function normalizeEvaluationResult(context: RecordContext): EvaluationResult | s
     "gen_ai.evaluation.score.value",
   ]);
   const suiteName = stringAttribute(context.attributes, "anvia.eval.suite.name") ?? "unspecified";
+
   if (suiteName.length > MAX_IDENTIFIER_LENGTH) {
     return `Evaluation ${metricName} has an invalid anvia.eval.suite.name`;
   }
+
   const caseId = stringAttribute(context.attributes, "anvia.eval.case.id");
+
   if (caseId !== null && caseId.length > MAX_IDENTIFIER_LENGTH) {
     return `Evaluation ${metricName} has an invalid anvia.eval.case.id`;
   }
+
   const trial = optionalPositiveUint32(context.attributes, "anvia.eval.trial");
   const trialCount = optionalPositiveUint32(context.attributes, "anvia.eval.trial_count");
   const cached = optionalBooleanAttribute(context.attributes, "anvia.eval.cached");
   const metricProvider = stringAttribute(context.attributes, "anvia.eval.metric.provider");
   const metricModel = stringAttribute(context.attributes, "anvia.eval.metric.model");
   const runId = stringAttribute(context.attributes, "anvia.eval.run.id");
+
   if (runId !== null && runId.length > MAX_IDENTIFIER_LENGTH) {
     return `Evaluation ${metricName} has an invalid anvia.eval.run.id`;
   }
+
   const responseId = stringAttribute(context.attributes, "gen_ai.response.id");
+
   if (responseId !== null && responseId.length > MAX_IDENTIFIER_LENGTH) {
     return `Evaluation ${metricName} has an invalid gen_ai.response.id`;
   }
+
   const id =
     stringAttribute(context.attributes, "anvia.eval.id") ??
     (trial !== null
@@ -178,6 +190,7 @@ function normalizeEvaluationResult(context: RecordContext): EvaluationResult | s
           caseId,
           metricName,
         ));
+
   if (id.length > MAX_IDENTIFIER_LENGTH) {
     return `Evaluation ${metricName} has an invalid anvia.eval.id`;
   }
@@ -221,12 +234,38 @@ function normalizeEvaluationResult(context: RecordContext): EvaluationResult | s
   };
 }
 
+function resolveRunStatus(
+  terminal: boolean,
+  rawStatus: string | null,
+): EvaluationRun["status"] | undefined {
+  if (!terminal) return "running";
+
+  if (rawStatus === "failed" || rawStatus === "completed") return rawStatus;
+
+  return undefined;
+}
+
+function resolveTerminalTimestamp(
+  timeUnixNano: string,
+  observedTimeUnixNano: string,
+  logTime: string,
+): bigint {
+  if (timeUnixNano !== "0") return BigInt(timeUnixNano);
+
+  if (observedTimeUnixNano !== "0") return BigInt(observedTimeUnixNano);
+
+  return BigInt(Date.parse(logTime)) * 1_000_000n;
+}
+
 function normalizeEvaluationRun(context: RecordContext): EvaluationRun | string {
   const id = stringAttribute(context.attributes, "anvia.eval.run.id");
+
   if (id === null || id.length > 128) {
     return "Evaluation run is missing a valid anvia.eval.run.id";
   }
+
   const suiteName = stringAttribute(context.attributes, "anvia.eval.suite.name");
+
   if (suiteName === null || suiteName.length > MAX_IDENTIFIER_LENGTH) {
     return `Evaluation run ${id} is missing a valid anvia.eval.suite.name`;
   }
@@ -236,31 +275,25 @@ function normalizeEvaluationRun(context: RecordContext): EvaluationRun | string 
     context.record.observedTimeUnixNano,
     context.ingestion.now,
   );
+
   if (logTime === undefined) return `Evaluation run ${id} has an invalid timestamp`;
 
   const terminal = context.eventName === "anvia.eval.run.finished";
   const rawStatus = stringAttribute(context.attributes, "anvia.eval.run.status");
-  const status = terminal
-    ? rawStatus === "failed" || rawStatus === "completed"
-      ? rawStatus
-      : undefined
-    : "running";
+  const status = resolveRunStatus(terminal, rawStatus);
+
   if (status === undefined) return `Evaluation run ${id} has an invalid terminal status`;
 
   let stateVersion: EvaluationRun["stateVersion"] = 1;
+
   if (terminal) {
     const { timeUnixNano, observedTimeUnixNano } = context.record;
-    const timestamp = BigInt(
-      timeUnixNano !== "0"
-        ? timeUnixNano
-        : observedTimeUnixNano !== "0"
-          ? observedTimeUnixNano
-          : BigInt(Date.parse(logTime)) * 1_000_000n,
-    );
+    const timestamp = resolveTerminalTimestamp(timeUnixNano, observedTimeUnixNano, logTime);
+
     if (timestamp < 0n || timestamp > 18_446_744_073_709_551_615n) {
       return `Evaluation run ${id} has an invalid timestamp`;
     }
-    // Preserve nanoseconds and replay ordering; reserve 1/2 for legacy starts/finishes.
+
     stateVersion = (timestamp > 2n ? timestamp : 3n).toString();
   }
 

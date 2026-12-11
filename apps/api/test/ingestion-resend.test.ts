@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createLogsIngestionRouter } from "../src/modules/ingestion/logs-router.js";
+import { createIngestionRouter } from "../src/modules/ingestion/router.js";
 import type { ApiMetrics } from "../src/utils/metrics.js";
 import type { ApiDependencies } from "../src/utils/types.js";
 
-const mocks = vi.hoisted(() => ({
+const mocks = {
   authenticateIngestionKey: vi.fn(),
   recordProjectKeyUsage: vi.fn(),
   withinFixedWindowRateLimit: vi.fn(),
@@ -11,27 +13,11 @@ const mocks = vi.hoisted(() => ({
   decodeOtlpRequest: vi.fn(),
   normalizeOtlpLogsRequest: vi.fn(),
   normalizeOtlpRequest: vi.fn(),
-}));
+};
 
-vi.mock("../src/modules/ingestion/services.js", () => ({
-  authenticateIngestionKey: mocks.authenticateIngestionKey,
-  recordProjectKeyUsage: mocks.recordProjectKeyUsage,
-}));
-vi.mock("../src/utils/rate-limit.js", () => ({
-  withinFixedWindowRateLimit: mocks.withinFixedWindowRateLimit,
-}));
-vi.mock("@lens/telemetry", () => ({
-  decodeOtlpLogsRequest: mocks.decodeOtlpLogsRequest,
-  decodeOtlpRequest: mocks.decodeOtlpRequest,
-  encodeOtlpLogsResponse: vi.fn(() => new Uint8Array()),
-  encodeOtlpResponse: vi.fn(() => new Uint8Array()),
-  normalizeOtlpLogsRequest: mocks.normalizeOtlpLogsRequest,
-  normalizeOtlpRequest: mocks.normalizeOtlpRequest,
-  parseOtlpContentType: vi.fn(() => "application/json"),
-}));
-
-import { createLogsIngestionRouter } from "../src/modules/ingestion/logs-router.js";
-import { createIngestionRouter } from "../src/modules/ingestion/router.js";
+const encodeOtlpLogsResponse = vi.fn(() => new Uint8Array());
+const encodeOtlpResponse = vi.fn(() => new Uint8Array());
+const parseOtlpContentType = vi.fn(() => "application/json" as const);
 
 const project = { id: "project-1", state: "active", retentionDays: "30" };
 const traceSpans = [{ traceId: "a".repeat(32) }];
@@ -78,6 +64,15 @@ function traceApp(queue: ReturnType<typeof traceQueue>) {
       logger: { warn: vi.fn() },
     } as unknown as ApiDependencies,
     metrics(),
+    {
+      authenticateIngestionKey: mocks.authenticateIngestionKey as never,
+      recordProjectKeyUsage: mocks.recordProjectKeyUsage as never,
+      withinFixedWindowRateLimit: mocks.withinFixedWindowRateLimit as never,
+      decodeOtlpRequest: mocks.decodeOtlpRequest as never,
+      encodeOtlpResponse: encodeOtlpResponse as never,
+      normalizeOtlpRequest: mocks.normalizeOtlpRequest as never,
+      parseOtlpContentType: parseOtlpContentType as never,
+    },
   );
 }
 
@@ -96,6 +91,15 @@ function logsApp(queue: ReturnType<typeof evaluationsQueue>) {
       logger: { warn: vi.fn() },
     } as unknown as ApiDependencies,
     metrics(),
+    {
+      authenticateIngestionKey: mocks.authenticateIngestionKey as never,
+      recordProjectKeyUsage: mocks.recordProjectKeyUsage as never,
+      withinFixedWindowRateLimit: mocks.withinFixedWindowRateLimit as never,
+      decodeOtlpLogsRequest: mocks.decodeOtlpLogsRequest as never,
+      encodeOtlpLogsResponse: encodeOtlpLogsResponse as never,
+      normalizeOtlpLogsRequest: mocks.normalizeOtlpLogsRequest as never,
+      parseOtlpContentType: parseOtlpContentType as never,
+    },
   );
 }
 

@@ -20,6 +20,7 @@ const TABLE_SEP_RE = /^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$/;
 
 export function MarkdownContent(props: { content: string; className?: string; compact?: boolean }) {
   const blocks = parseBlocks(props.content);
+
   if (blocks.length === 0) return null;
 
   return (
@@ -37,10 +38,13 @@ export function MarkdownContent(props: { content: string; className?: string; co
 
 export function looksLikeJsonPreview(text: string): boolean {
   const trimmed = text.trim();
+
   if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return false;
+
   if (trimmed.startsWith('{"') || trimmed.startsWith("[{") || trimmed.startsWith('["')) {
     return true;
   }
+
   try {
     const parsed = JSON.parse(trimmed);
     return typeof parsed === "object" && parsed !== null;
@@ -63,6 +67,7 @@ function parseBlocks(source: string): Block[] {
     }
 
     const fenceMatch = FENCE_RE.exec(line.trim());
+
     if (fenceMatch) {
       const language = fenceMatch[1] ?? "";
       const codeLines: string[] = [];
@@ -71,12 +76,15 @@ function parseBlocks(source: string): Block[] {
         codeLines.push(lines[index] ?? "");
         index += 1;
       }
+
       if (index < lines.length) index += 1;
+
       blocks.push({ type: "code", language, content: codeLines.join("\n") });
       continue;
     }
 
     const headingMatch = HEADING_RE.exec(line);
+
     if (headingMatch) {
       blocks.push({
         type: "heading",
@@ -97,7 +105,9 @@ function parseBlocks(source: string): Block[] {
       const quoteLines: string[] = [];
       while (index < lines.length) {
         const match = BLOCKQUOTE_RE.exec(lines[index] ?? "");
+
         if (!match) break;
+
         quoteLines.push(match[1] ?? "");
         index += 1;
       }
@@ -115,7 +125,9 @@ function parseBlocks(source: string): Block[] {
       const rows: string[][] = [];
       while (index < lines.length) {
         const rowLine = lines[index] ?? "";
+
         if (!rowLine.includes("|") || rowLine.trim() === "") break;
+
         rows.push(splitTableRow(rowLine));
         index += 1;
       }
@@ -125,6 +137,7 @@ function parseBlocks(source: string): Block[] {
 
     const unorderedMatch = UNORDERED_RE.exec(line);
     const orderedMatch = ORDERED_RE.exec(line);
+
     if (unorderedMatch || orderedMatch) {
       const ordered = Boolean(orderedMatch);
       const matcher = ordered ? ORDERED_RE : UNORDERED_RE;
@@ -132,17 +145,21 @@ function parseBlocks(source: string): Block[] {
       while (index < lines.length) {
         const current = lines[index] ?? "";
         const match = matcher.exec(current);
+
         if (match) {
           items.push(match[1] ?? "");
           index += 1;
           continue;
         }
+
         if (current.trim() === "" || isBlockStart(current, lines[index + 1])) break;
+
         if (items.length > 0 && /^\s{2,}/.test(current)) {
           items[items.length - 1] = `${items[items.length - 1]}\n${current.trim()}`;
           index += 1;
           continue;
         }
+
         break;
       }
       blocks.push({ type: "list", ordered, items });
@@ -153,7 +170,9 @@ function parseBlocks(source: string): Block[] {
     index += 1;
     while (index < lines.length) {
       const next = lines[index] ?? "";
+
       if (next.trim() === "" || isBlockStart(next, lines[index + 1])) break;
+
       paragraphLines.push(next);
       index += 1;
     }
@@ -184,10 +203,8 @@ function renderBlock(block: Block, key: number, compact: boolean): ReactNode {
   switch (block.type) {
     case "heading": {
       const sizeClass =
-        block.level <= 2
-          ? compact
-            ? "text-xs font-semibold text-foreground"
-            : "text-base font-semibold text-foreground"
+        block.level <= 2 && !compact
+          ? "text-base font-semibold text-foreground"
           : "text-xs font-semibold text-foreground";
       return (
         <p key={key} className={cn("m-0", sizeClass)}>
@@ -303,6 +320,7 @@ function renderInline(text: string): ReactNode {
   for (const match of text.matchAll(INLINE_TOKEN_RE)) {
     const token = match[0];
     const start = match.index ?? 0;
+
     if (start > lastIndex) {
       nodes.push(text.slice(lastIndex, start));
     }
@@ -320,6 +338,7 @@ function renderInline(text: string): ReactNode {
       const sep = token.indexOf("](");
       const label = token.slice(1, sep);
       const href = token.slice(sep + 2, -1);
+
       if (isSafeHref(href)) {
         nodes.push(
           <a

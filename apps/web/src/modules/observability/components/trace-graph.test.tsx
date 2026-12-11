@@ -1,17 +1,15 @@
-// @vitest-environment happy-dom
-
-import type { SpanDetail } from "@lens/contracts";
+import type { SpanDetail, TraceSpanSummary } from "@lens/contracts";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildExpandedTraceGraph } from "../utils/trace-graph";
 import type { TraceGraphLayout } from "../utils/trace-graph-layout";
-import { requestTraceGraphLayout } from "../utils/trace-graph-layout-client";
+import { terminateTraceGraphLayoutWorker } from "../utils/trace-graph-layout-client";
 import TraceGraph from "./trace-graph";
 
-vi.mock("../utils/trace-graph-layout-client", () => ({
-  TraceGraphLayoutCancelledError: class TraceGraphLayoutCancelledError extends Error {},
-  requestTraceGraphLayout: vi.fn(),
-}));
+type WorkerRequest = {
+  requestId: number;
+  spans: TraceSpanSummary[];
+};
 
 const layout: TraceGraphLayout = {
   width: 620,
@@ -25,13 +23,46 @@ const layout: TraceGraphLayout = {
   edges: [],
 };
 
+function buildSuccessMessage(request: WorkerRequest) {
+  const { spanToNodeId, ...graph } = buildExpandedTraceGraph(request.spans);
+  return {
+    requestId: request.requestId,
+    graph: {
+      ...graph,
+      spanToNodeEntries: [...spanToNodeId.entries()],
+    },
+    layout,
+  };
+}
+
+class FakeWorker {
+  static requestCount = 0;
+  static responder: (request: WorkerRequest) => unknown = buildSuccessMessage;
+  readonly listeners = new Map<string, Set<(event: unknown) => void>>();
+
+  addEventListener(type: string, listener: (event: unknown) => void) {
+    const set = this.listeners.get(type) ?? new Set();
+    set.add(listener);
+    this.listeners.set(type, set);
+  }
+
+  postMessage(message: WorkerRequest) {
+    FakeWorker.requestCount += 1;
+    const data = FakeWorker.responder(message);
+    queueMicrotask(() => {
+      for (const listener of this.listeners.get("message") ?? []) {
+        listener({ data });
+      }
+    });
+  }
+
+  terminate() {}
+}
+
 beforeEach(() => {
-  vi.mocked(requestTraceGraphLayout)
-    .mockReset()
-    .mockImplementation(async (spans) => ({
-      graph: buildExpandedTraceGraph(spans),
-      layout,
-    }));
+  FakeWorker.requestCount = 0;
+  FakeWorker.responder = buildSuccessMessage;
+  vi.stubGlobal("Worker", FakeWorker);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
     bottom: 500,
     height: 500,
@@ -53,6 +84,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  terminateTraceGraphLayoutWorker();
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -98,7 +130,10 @@ describe("trace graph canvas", () => {
   });
 
   it("shows a recoverable layout error", async () => {
-    vi.mocked(requestTraceGraphLayout).mockRejectedValueOnce(new Error("layout failed"));
+    FakeWorker.responder = (request) => ({
+      requestId: request.requestId,
+      error: "layout failed",
+    });
     render(
       <div className="h-[500px]">
         <TraceGraph
@@ -110,10 +145,7 @@ describe("trace graph canvas", () => {
     );
 
     expect(await screen.findByText("Unable to lay out graph")).toBeTruthy();
-    vi.mocked(requestTraceGraphLayout).mockImplementationOnce(async (spans) => ({
-      graph: buildExpandedTraceGraph(spans),
-      layout,
-    }));
+    FakeWorker.responder = buildSuccessMessage;
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("button", { name: "root, agent, ok" })).toBeTruthy();
   });
@@ -130,7 +162,7 @@ describe("trace graph canvas", () => {
     );
 
     expect(await screen.findByRole("button", { name: "root, agent, ok" })).toBeTruthy();
-    expect(requestTraceGraphLayout).toHaveBeenCalledTimes(1);
+    expect(FakeWorker.requestCount).toBe(1);
 
     rerender(
       <div className="h-[500px]">
@@ -143,7 +175,7 @@ describe("trace graph canvas", () => {
     );
 
     expect(await screen.findByRole("button", { name: "root, agent, error" })).toBeTruthy();
-    expect(requestTraceGraphLayout).toHaveBeenCalledTimes(1);
+    expect(FakeWorker.requestCount).toBe(1);
 
     rerender(
       <div className="h-[500px]">
@@ -158,7 +190,7 @@ describe("trace graph canvas", () => {
       </div>,
     );
 
-    await waitFor(() => expect(requestTraceGraphLayout).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(FakeWorker.requestCount).toBe(2));
   });
 });
 

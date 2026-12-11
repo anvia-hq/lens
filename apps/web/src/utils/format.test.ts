@@ -1,13 +1,11 @@
 import { toast } from "@lens/ui/components/toast";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { notify, slugify } from "../modules/projects/utils";
 import { shortId } from "./format";
 
-vi.mock("@lens/ui/components/toast", () => ({ toast: { add: vi.fn() } }));
-
 describe("web formatting utilities", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("shortens identifiers while retaining both ends", () => {
@@ -25,8 +23,9 @@ describe("web formatting utilities", () => {
   ] as const)(
     "sends %s notifications with the expected priority",
     (type, expectedType, priority) => {
+      const addSpy = vi.spyOn(toast, "add").mockImplementation(() => "");
       notify("Saved", type);
-      expect(toast.add).toHaveBeenCalledWith({ title: "Saved", type: expectedType, priority });
+      expect(addSpy).toHaveBeenCalledWith({ title: "Saved", type: expectedType, priority });
     },
   );
 });

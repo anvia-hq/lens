@@ -18,6 +18,12 @@ import { useObservabilityProject } from "../hooks/use-observability-project";
 import { defaultTraceColumns, type TraceColumnId } from "../types";
 import { dataTableFeatures, traceTableColumns } from "../utils/observability-view";
 
+function ariaSortValue(active: boolean, order?: "asc" | "desc") {
+  if (!active) return undefined;
+
+  return order === "asc" ? "ascending" : "descending";
+}
+
 export function TraceDataTable(props: {
   traces: TraceSummary[];
   visibleColumns?: TraceColumnId[];
@@ -78,12 +84,10 @@ export function TraceDataTable(props: {
               ) : null}
               {headerGroup.headers.map((header) => {
                 const sortField = header.column.id === "trace" ? "name" : header.column.id;
-                const ariaSort =
-                  props.onSort && props.sort === sortField
-                    ? props.order === "asc"
-                      ? "ascending"
-                      : "descending"
-                    : undefined;
+                const ariaSort = ariaSortValue(
+                  Boolean(props.onSort && props.sort === sortField),
+                  props.order,
+                );
                 return (
                   <TableHead key={header.id} aria-sort={ariaSort}>
                     {header.isPlaceholder ? null : <table.FlexRender header={header} />}

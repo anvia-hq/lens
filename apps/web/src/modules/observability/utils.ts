@@ -202,10 +202,18 @@ import {
   userColumnIds,
 } from "./types";
 
+function parseAlertsTab(value: unknown): AlertsSearch["tab"] {
+  if (value === "rules") return "rules";
+
+  if (value === "channels") return "channels";
+
+  return "incidents";
+}
+
 export function validateAlertsSearch(search: Record<string, unknown>): AlertsSearch {
   const kind = optionalSearchValue(search.kind);
   return {
-    tab: search.tab === "rules" ? "rules" : search.tab === "channels" ? "channels" : "incidents",
+    tab: parseAlertsTab(search.tab),
     status: search.status === "resolved" ? "resolved" : "active",
     kind: alertRuleKinds.includes(kind as AlertRuleKind) ? (kind as AlertRuleKind) : undefined,
     page: positiveInteger(search.page, 1),
@@ -465,10 +473,17 @@ export function validateTracesSearch(search: Record<string, unknown>): TracesSea
   };
 }
 
-// Resolve relative presets when a request starts, never when building a query key.
+function presetHours(range: MetricsRangePreset): number {
+  if (range === "24h") return 24;
+
+  if (range === "7d") return 24 * 7;
+
+  return 24 * 30;
+}
+
 export function timeRangeForPreset(range: MetricsRangePreset) {
   const now = Date.now();
-  const hours = range === "24h" ? 24 : range === "7d" ? 24 * 7 : 24 * 30;
+  const hours = presetHours(range);
   return {
     from: new Date(now - hours * 3_600_000).toISOString(),
     to: new Date(now).toISOString(),
@@ -495,14 +510,18 @@ export function validateUsersSearch(search: Record<string, unknown>): UsersSearc
 
 export function validateUserDetailSearch(search: Record<string, unknown>): UserDetailSearch {
   const tab = search.tab === "sessions" ? "sessions" : "traces";
-  const sort =
-    tab === "traces"
-      ? traceSortFields.includes(search.sort as TraceSortField)
-        ? (search.sort as TraceSortField)
-        : "startedAt"
-      : sessionSortFields.includes(search.sort as SessionSortField)
-        ? (search.sort as SessionSortField)
-        : "startedAt";
+  let sort: TraceSortField | SessionSortField;
+
+  if (tab === "traces") {
+    sort = traceSortFields.includes(search.sort as TraceSortField)
+      ? (search.sort as TraceSortField)
+      : "startedAt";
+  } else {
+    sort = sessionSortFields.includes(search.sort as SessionSortField)
+      ? (search.sort as SessionSortField)
+      : "startedAt";
+  }
+
   return {
     range: parseUserRange(search.range),
     tab,
@@ -626,11 +645,25 @@ export function refreshMilliseconds(interval: RefreshInterval): number | false {
   return interval === "Off" ? false : Number.parseInt(interval, 10) * 1_000;
 }
 
+const directionArrows = {
+  up: "↑",
+  down: "↓",
+  flat: "→",
+} as const;
+
+function deltaDirection(change: number): "up" | "down" | "flat" {
+  if (change > 0) return "up";
+
+  if (change < 0) return "down";
+
+  return "flat";
+}
+
 export function comparisonDelta(current: number, previous: number, mode: "relative" | "points") {
   if (mode === "points") {
     const change = (current - previous) * 100;
-    const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
-    const arrow = direction === "up" ? "↑" : direction === "down" ? "↓" : "→";
+    const direction = deltaDirection(change);
+    const arrow = directionArrows[direction];
     return {
       direction,
       label: `${arrow} ${Math.abs(change).toFixed(1)} pp`,
@@ -638,6 +671,7 @@ export function comparisonDelta(current: number, previous: number, mode: "relati
       hasPreviousPeriodComparison: true,
     } as const;
   }
+
   if (previous === 0 && current > 0) {
     return {
       direction: "up",
@@ -646,9 +680,10 @@ export function comparisonDelta(current: number, previous: number, mode: "relati
       hasPreviousPeriodComparison: false,
     } as const;
   }
+
   const change = previous === 0 ? 0 : (current - previous) / Math.abs(previous);
-  const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
-  const arrow = direction === "up" ? "↑" : direction === "down" ? "↓" : "→";
+  const direction = deltaDirection(change);
+  const arrow = directionArrows[direction];
   return {
     direction,
     label: `${arrow} ${Math.abs(change * 100).toFixed(1)}%`,
@@ -664,11 +699,13 @@ function parseMetricsRange(value: unknown): MetricsRangePreset {
 }
 
 function parseUserRange(value: unknown): UserRange {
-  return value === "all"
-    ? "all"
-    : metricsRangePresets.includes(value as MetricsRangePreset)
-      ? (value as MetricsRangePreset)
-      : "all";
+  if (value === "all") return "all";
+
+  if (metricsRangePresets.includes(value as MetricsRangePreset)) {
+    return value as MetricsRangePreset;
+  }
+
+  return "all";
 }
 
 function optionalSearchValue(value: unknown): string | undefined {
@@ -676,26 +713,37 @@ function optionalSearchValue(value: unknown): string | undefined {
 }
 
 function searchValues(value: unknown): string[] {
-  const values = Array.isArray(value) ? value : typeof value === "string" ? [value] : [];
-  return Array.from(
-    new Set(
-      values
-        .filter((item): item is string => typeof item === "string")
-        .map((item) => item.trim())
-        .filter(Boolean),
-    ),
-  ).slice(0, 50);
+  let values: unknown[] = [];
+
+  if (Array.isArray(value)) values = value;
+  else if (typeof value === "string") values = [value];
+
+  const result = new Set<string>();
+  for (const item of values) {
+    if (typeof item !== "string") continue;
+
+    const trimmed = item.trim();
+
+    if (trimmed) result.add(trimmed);
+  }
+  return Array.from(result).slice(0, 50);
+}
+
+function parseNumberInput(value: unknown): number {
+  if (typeof value === "number") return value;
+
+  if (typeof value === "string") return Number(value);
+
+  return Number.NaN;
 }
 
 function optionalNonNegativeNumber(value: unknown): number | undefined {
-  const parsed =
-    typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  const parsed = parseNumberInput(value);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
 }
 
 function positiveInteger(value: unknown, fallback: number): number {
-  const parsed =
-    typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  const parsed = parseNumberInput(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
@@ -705,46 +753,59 @@ function isTraceSortField(value: unknown): value is TraceSortField {
 
 function validRunColumns(value: unknown): RunColumnId[] {
   const selected = new Set(searchValues(value));
+
   if (selected.size === 0) return defaultRunColumns;
+
   selected.add("name");
   return runColumnIds.filter((column) => selected.has(column));
 }
 
 function validTraceColumns(value: unknown): TraceColumnId[] {
   const selected = new Set(searchValues(value));
+
   if (selected.size === 0) return defaultTraceColumns;
+
   selected.add("trace");
   return traceColumnIds.filter((column) => selected.has(column));
 }
 
 function validSessionColumns(value: unknown): SessionColumnId[] {
   const selected = new Set(searchValues(value));
+
   if (selected.size === 0) return defaultSessionColumns;
+
   selected.add("session");
   return sessionColumnIds.filter((column) => selected.has(column));
 }
 
 function validEvaluationRunColumns(value: unknown): EvaluationRunColumnId[] {
   const selected = new Set(searchValues(value));
+
   if (selected.size === 0) return defaultEvaluationRunColumns;
+
   selected.add("suite");
   return evaluationRunColumnIds.filter((column) => selected.has(column));
 }
 
 function validEvaluationResultColumns(value: unknown): EvaluationResultColumnId[] {
   const selected = new Set(searchValues(value));
+
   if (selected.size === 0) return defaultEvaluationResultColumns;
+
   if (selected.delete("suiteCase")) {
     selected.add("suite");
     selected.add("case");
   }
+
   selected.add("suite");
   return evaluationResultColumnIds.filter((column) => selected.has(column));
 }
 
 function validUserColumns(value: unknown): UserColumnId[] {
   const selected = new Set(searchValues(value));
+
   if (selected.size === 0) return defaultUserColumns;
+
   selected.add("userId");
   return userColumnIds.filter((column) => selected.has(column));
 }

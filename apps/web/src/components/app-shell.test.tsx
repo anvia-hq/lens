@@ -1,37 +1,10 @@
-// @vitest-environment happy-dom
-
-import { cleanup, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectWithRole } from "../modules/projects/types";
+import { renderWithRouter } from "../testing/render-with-router";
 import { AuthenticatedApp } from "./app-shell";
-
-const mocks = vi.hoisted(() => ({ pathname: "/project-alpha" }));
-
-vi.mock("@tanstack/react-router", () => ({
-  Outlet: () => <div>Route content</div>,
-  useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
-    select({ location: { pathname: mocks.pathname } }),
-}));
-
-vi.mock("../modules/projects/hooks/use-projects", () => ({
-  useProjects: () => ({
-    project,
-    projects: [project],
-    projectsQuery: { isLoading: false, isError: false },
-  }),
-}));
-
-vi.mock("./app-header", () => ({ AppHeader: () => <div>App header</div> }));
-vi.mock("./app-sidebar", () => ({ AppSidebar: () => <div>App sidebar</div> }));
-vi.mock("./mode-toggle", () => ({ ModeToggle: () => <button type="button">Theme toggle</button> }));
-vi.mock("./project-rail", () => ({
-  ProjectRail: ({ logoOnly }: { logoOnly?: boolean }) => (
-    <div>{logoOnly ? "Logo rail" : "Project rail"}</div>
-  ),
-}));
-vi.mock("./workspace-sidebar", () => ({
-  WorkspaceSidebar: () => <div>Workspace sidebar</div>,
-}));
+import { ThemeProvider } from "./theme-provider";
 
 const project: ProjectWithRole = {
   id: "project-alpha",
@@ -45,7 +18,31 @@ const project: ProjectWithRole = {
   role: "owner",
 };
 
-afterEach(cleanup);
+function jsonResponse(body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function renderShell(pathname: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
+  });
+  queryClient.setQueryData(["projects"], { items: [project] });
+  queryClient.setQueryData(["alert-active-count", project.id], { count: 0 });
+  return renderWithRouter(
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthenticatedApp user={{ name: "Alex", email: "alex@example.com" }} />
+      </QueryClientProvider>
+    </ThemeProvider>,
+    {
+      initialEntry: pathname,
+      routeContent: () => <div>Route content</div>,
+    },
+  );
+}
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -56,40 +53,61 @@ beforeEach(() => {
       removeEventListener: vi.fn(),
     }),
   );
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = String(input);
+
+    if (url.endsWith("/api/v1/projects")) return jsonResponse({ items: [project] });
+
+    if (url.endsWith("/alerts/active-count")) return jsonResponse({ count: 0 });
+
+    return jsonResponse({});
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("AuthenticatedApp shell", () => {
-  it("shows the project rail before the project sidebar on project pages", () => {
-    mocks.pathname = "/project-alpha";
-    const { container } = render(
-      <AuthenticatedApp user={{ name: "Alex", email: "alex@example.com" }} />,
-    );
+  it("shows the project rail before the project sidebar on project pages", async () => {
+    await renderShell("/project-alpha");
 
-    expect(screen.getByText("Project rail")).toBeTruthy();
-    expect(screen.getByText("App sidebar")).toBeTruthy();
-    expect(container.textContent?.indexOf("Project rail")).toBeLessThan(
-      container.textContent?.indexOf("App sidebar") ?? -1,
-    );
+    const projectRail = screen.getByRole("complementary", { name: "Projects" });
+    const appSidebar = screen.getByText("Observability").closest('[data-slot="sidebar"]');
+
+    expect(screen.getByRole("link", { name: "Switch to Alpha" })).toBeTruthy();
+    expect(appSidebar).not.toBeNull();
+    expect(
+      Boolean(
+        projectRail.compareDocumentPosition(appSidebar as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
+    expect(screen.getByText("Route content")).toBeTruthy();
   });
 
-  it("adds a logo-only rail without replacing the workspace sidebar on the projects page", () => {
-    mocks.pathname = "/";
-    render(<AuthenticatedApp user={{ name: "Alex", email: "alex@example.com" }} />);
+  it("adds a logo-only rail without replacing the workspace sidebar on the projects page", async () => {
+    await renderShell("/");
 
-    expect(screen.getByText("Logo rail")).toBeTruthy();
-    expect(screen.getByText("Workspace sidebar")).toBeTruthy();
-    expect(screen.getByText("Theme toggle")).toBeTruthy();
+    expect(screen.getByRole("complementary", { name: "Projects" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Switch to Alpha" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Members" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Cost Settings" })).toBeTruthy();
+    expect(screen.queryByText("Observability")).toBeNull();
+    expect(screen.getByRole("button", { name: /theme\. Switch to .* theme/i })).toBeTruthy();
   });
 
   it.each(["/members", "/cost-settings", "/system", "/mcp"])(
     "keeps workspace navigation on %s",
-    (pathname) => {
-      mocks.pathname = pathname;
-      render(<AuthenticatedApp user={{ name: "Alex", email: "alex@example.com" }} />);
+    async (pathname) => {
+      await renderShell(pathname);
 
-      expect(screen.getByText("Workspace sidebar")).toBeTruthy();
-      expect(screen.getByText("Logo rail")).toBeTruthy();
-      expect(screen.getByText("Theme toggle")).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Members" })).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Cost Settings" })).toBeTruthy();
+      expect(screen.getByRole("complementary", { name: "Projects" })).toBeTruthy();
+      expect(screen.queryByRole("link", { name: "Switch to Alpha" })).toBeNull();
+      expect(screen.getByRole("button", { name: /theme\. Switch to .* theme/i })).toBeTruthy();
     },
   );
 });

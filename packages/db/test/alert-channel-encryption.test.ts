@@ -28,8 +28,6 @@ const ring = parseAlertSecretKey(RAW_KEY);
 const projectId = "10000000-0000-4000-8000-000000000001";
 const channelId = "40000000-0000-4000-8000-000000000004";
 
-// Universal drizzle-builder stub: every method returns the same thenable chain,
-// so `await db.select().from().where()` (and any builder tail) resolves rows.
 function mockDb(rows: unknown[] | (() => unknown[])) {
   const builder = {} as Record<string, ReturnType<typeof vi.fn>>;
   // oxlint-disable-next-line no-thenable -- the stub must be thenable like real drizzle builders
@@ -282,7 +280,7 @@ describe("alert channel migration and rotation", () => {
       { url: "https://example.com/hook", secret: "s3cret-value-16chars" },
       oldRing,
     );
-    // New key carries a new id; the old key stays available for decryption.
+
     const rotated = parseAlertSecretKey(
       `v3:${Buffer.alloc(32, 11).toString("base64")},${OTHER_RAW_KEY}`,
     );

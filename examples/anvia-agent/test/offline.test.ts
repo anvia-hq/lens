@@ -6,8 +6,6 @@ import { type CompletionModel, Usage } from "@anvia/core/completion";
 import { agentEvalTarget, contains, runEvalSuite } from "@anvia/core/evals";
 import { LensClient } from "@anvia/lens";
 
-// Only synthetic data and loopback HTTP are used. This exercises the installed SDKs,
-// including their real OTLP exporters, without a provider, credentials, or Lens server.
 test(
   "exports Agent traces and correlated evaluation lifecycle/results",
   { timeout: 15_000 },
@@ -70,8 +68,7 @@ test(
           primaryTrace: "lens",
         },
       });
-      // Durable runs supply their own trace ID. The exporter must create a real root,
-      // not a child of the legacy, never-exported 0000000000000001 placeholder.
+
       const suppliedTraceId = "1234567890abcdef1234567890abcdef";
       const response = await agent.generate({
         prompt: "What is the refund window?",

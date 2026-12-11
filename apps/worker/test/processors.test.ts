@@ -3,8 +3,19 @@ import type { LensQueues } from "@lens/queue";
 import type { Job } from "bullmq";
 import type { Logger } from "pino";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createCostsProcessor,
+  createEvaluationProcessor,
+  createIngestTraceProcessor,
+  createMaintenanceProcessor,
+  createMaterializeTraceProcessor,
+  type ProcessorDependencies,
+  type ProcessorStore,
+  reconcileTerminalJobFailure,
+} from "../src/processors.js";
+import { evaluationResult, normalizedSpan } from "./helpers/telemetry.js";
 
-const dbFunctions = vi.hoisted(() => ({
+const dbFunctions = {
   withActiveProjectWrite: vi.fn(),
   applyModelPrices: vi.fn((spans) => spans),
   deleteProjectTelemetry: vi.fn(),
@@ -15,24 +26,7 @@ const dbFunctions = vi.hoisted(() => ({
   materializeTrace: vi.fn(),
   recalculateModelCosts: vi.fn(),
   reconcileProjectRetention: vi.fn(),
-}));
-
-vi.mock("@lens/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@lens/db")>()),
-  ...dbFunctions,
-}));
-
-import {
-  createCostsProcessor,
-  createEvaluationProcessor,
-  createIngestTraceProcessor,
-  createMaintenanceProcessor,
-  createMaterializeTraceProcessor,
-  type ProcessorDependencies,
-  reconcileTerminalJobFailure,
-} from "../src/processors.js";
-
-import { evaluationResult, normalizedSpan } from "./helpers/telemetry.js";
+};
 
 const projectId = "10000000-0000-4000-8000-000000000001";
 const organizationId = "20000000-0000-4000-8000-000000000001";
@@ -554,6 +548,7 @@ function dependencies() {
     logger,
     materializeDelayMs: 1_500,
     appUrl: "http://localhost:3000",
+    store: dbFunctions as unknown as ProcessorStore,
   };
   deps.postgres.db.transaction = vi.fn(async (callback) => callback(deps.postgres.db as never));
   return { deps, deleteWhere, logger, materializeAdd, select, update, updates };

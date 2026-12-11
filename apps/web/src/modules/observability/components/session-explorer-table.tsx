@@ -145,31 +145,43 @@ export function SessionExplorerTable(props: {
         {props.actions}
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
-        {props.error ? (
-          <div className="p-4">
-            <ErrorAlert error={props.error} />
-          </div>
-        ) : props.loading ? (
-          <LoadingRows />
-        ) : props.data?.items.length ? (
-          <SessionDataTable
-            sessions={props.data.items}
-            visibleColumns={props.filters.columns}
-            sort={props.filters.sort}
-            order={props.filters.order}
-            onSort={sort}
-            selectedSessionIds={props.selectedSessionIds}
-            onSelectionChange={props.onSelectionChange}
-            onVisibleSelectionChange={props.onVisibleSelectionChange}
-            onDelete={props.canManage ? (sessionId) => props.onDelete?.([sessionId]) : undefined}
-          />
-        ) : (
-          <EmptyState
-            icon={<MessagesSquare />}
-            title="No threads found"
-            text="Try another filter or send traces containing a session or thread ID."
-          />
-        )}
+        {(() => {
+          if (props.error) {
+            return (
+              <div className="p-4">
+                <ErrorAlert error={props.error} />
+              </div>
+            );
+          }
+
+          if (props.loading) return <LoadingRows />;
+
+          if (props.data?.items.length) {
+            return (
+              <SessionDataTable
+                sessions={props.data.items}
+                visibleColumns={props.filters.columns}
+                sort={props.filters.sort}
+                order={props.filters.order}
+                onSort={sort}
+                selectedSessionIds={props.selectedSessionIds}
+                onSelectionChange={props.onSelectionChange}
+                onVisibleSelectionChange={props.onVisibleSelectionChange}
+                onDelete={
+                  props.canManage ? (sessionId) => props.onDelete?.([sessionId]) : undefined
+                }
+              />
+            );
+          }
+
+          return (
+            <EmptyState
+              icon={<MessagesSquare />}
+              title="No threads found"
+              text="Try another filter or send traces containing a session or thread ID."
+            />
+          );
+        })()}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-2 text-base">
         <span className="text-muted-foreground">

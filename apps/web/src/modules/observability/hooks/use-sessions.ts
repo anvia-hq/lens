@@ -37,6 +37,7 @@ export function useSessions() {
   useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
   useEffect(() => {
     if (searchDraft === (filters.search ?? "")) return;
+
     const timeout = window.setTimeout(
       () => setFilters({ search: searchDraft.trim() || undefined }),
       300,
@@ -117,6 +118,7 @@ export function useSessions() {
   const toggleSessionSelection = (sessionId: string, selected: boolean) => {
     setSelectedSessionIds((current) => {
       if (!selected) return current.filter((item) => item !== sessionId);
+
       return current.includes(sessionId) || current.length >= 100
         ? current
         : [...current, sessionId];
@@ -125,9 +127,11 @@ export function useSessions() {
   const toggleVisibleSessionSelection = (sessionIds: string[], selected: boolean) => {
     setSelectedSessionIds((current) => {
       if (!selected) return current.filter((item) => !sessionIds.includes(item));
+
       const next = new Set(current);
       for (const id of sessionIds) {
         if (next.size >= 100) break;
+
         next.add(id);
       }
       return [...next];

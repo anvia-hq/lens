@@ -85,11 +85,14 @@ export function normalizeTraceGraphLayout(result: ElkGraphResult): TraceGraphLay
     })),
     edges: (result.edges ?? []).map((edge) => ({
       id: edge.id,
-      paths: (edge.sections ?? []).map((section) => [
-        section.startPoint,
-        ...(section.bendPoints ?? []),
-        section.endPoint,
-      ]),
+      paths: (edge.sections ?? []).map((section) => {
+        const points: TraceGraphPoint[] = [section.startPoint];
+
+        if (section.bendPoints) points.push(...section.bendPoints);
+
+        points.push(section.endPoint);
+        return points;
+      }),
     })),
   };
 }

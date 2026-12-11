@@ -29,10 +29,13 @@ function TraceDetailPage() {
     selectSpan,
     trace,
   } = useTraceDetail();
+
   if (trace.isLoading)
     return <FullPageMessage icon={<Activity />} text="Loading trace" contained />;
+
   if (detail === undefined)
     return <FullPageMessage icon={<AlertCircle />} text="Trace not found" contained />;
+
   return (
     <TraceDetailExplorer
       key={detail.summary.traceId}

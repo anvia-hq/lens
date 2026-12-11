@@ -11,25 +11,8 @@ import type { ApiDependencies, AppEnv } from "../src/utils/types.js";
 const PROJECT_ID = "11111111-2222-4333-8444-555555555555";
 const PROMPT_ID = "99999999-0000-4000-8000-000000000001";
 const VERSION_ID = "99999999-0000-4000-8000-000000000002";
-const access = vi.hoisted(() => ({ role: "owner" }));
-
-vi.mock("../src/utils/access.js", () => ({
-  requireProjectAccess: vi.fn(async (_db: unknown, projectId: string) =>
-    projectId === "11111111-2222-4333-8444-555555555555"
-      ? { project: { id: projectId, state: "active" }, role: access.role }
-      : undefined,
-  ),
-  canManage: (role: string) => role === "owner" || role === "admin",
-}));
-
+const access = { role: "owner" };
 const recordUsage = vi.fn();
-vi.mock("../src/modules/ingestion/services.js", () => ({
-  authenticateIngestionKey: vi.fn(async () => ({
-    apiKeyId: "key-1",
-    project: { id: "11111111-2222-4333-8444-555555555555", state: "active" },
-  })),
-  recordProjectKeyUsage: (...args: unknown[]) => recordUsage(...args),
-}));
 
 beforeEach(() => {
   access.role = "owner";
@@ -40,8 +23,11 @@ describe("prompts router", () => {
   it("creates a prompt with version 1, labels, and label events", async () => {
     const { app, inserts } = promptApp((table) => {
       if (table === prompt) return [promptRow()];
+
       if (table === promptVersion) return [versionRow(1)];
+
       if (table === promptLabel) return [labelJoinRow(1)];
+
       return [];
     });
     const response = await app.request(`/${PROJECT_ID}/prompts`, {
@@ -141,7 +127,9 @@ describe("prompts router", () => {
   ])("commits valid content with its change message: %j", async (content) => {
     const { app, inserts } = promptApp((table) => {
       if (table === prompt) return [promptRow()];
+
       if (table === promptVersion) return [{ ...versionRow(2), value: 1 }];
+
       return [];
     });
     const response = await app.request(`/${PROJECT_ID}/prompts/${PROMPT_ID}/versions`, {
@@ -186,7 +174,9 @@ describe("prompts router", () => {
   it("returns label deployment history", async () => {
     const { app } = promptApp((table) => {
       if (table === prompt) return [promptRow()];
+
       if (table === promptLabelEvent) return [eventRow()];
+
       return [];
     });
     const response = await app.request(
@@ -268,8 +258,10 @@ describe("public prompts router", () => {
     const messages = [{ role: "system", content: "Help {{name}}", name: "helper" }];
     const { app, conditions } = promptApp((table) => {
       if (table === prompt) return [promptRow()];
+
       if (table === promptVersion)
         return [{ ...versionRow(5), type: "chat", template: null, messages }];
+
       return [];
     });
     const response = await app.request(
@@ -299,8 +291,11 @@ describe("public prompts router", () => {
   it("resolves the production deployment with the immutable version", async () => {
     const { app } = promptApp((table) => {
       if (table === prompt) return [promptRow()];
+
       if (table === promptVersion) return [versionRow(5)];
+
       if (table === promptLabel) return [{ label: "production" }];
+
       return [];
     });
     const response = await app.request("/api/public/prompts/support-reply", {
@@ -452,8 +447,26 @@ function promptApp(route: Route) {
     c.set("session", { user: { id: "user-1" } } as never);
     await next();
   });
-  app.route("/", createPromptsRouter(deps));
-  app.route("/api/public/prompts", createPublicPromptsRouter(deps));
+  app.route(
+    "/",
+    createPromptsRouter(deps, {
+      requireProjectAccess: vi.fn(async (_db: unknown, projectId: string) =>
+        projectId === PROJECT_ID
+          ? { project: { id: projectId, state: "active" }, role: access.role }
+          : undefined,
+      ) as never,
+    }),
+  );
+  app.route(
+    "/api/public/prompts",
+    createPublicPromptsRouter(deps, {
+      authenticateIngestionKey: vi.fn(async () => ({
+        apiKeyId: "key-1",
+        project: { id: PROJECT_ID, state: "active" },
+      })) as never,
+      recordProjectKeyUsage: ((...args: unknown[]) => recordUsage(...args)) as never,
+    }),
+  );
   return { app, conditions, inserts: () => inserted };
 }
 

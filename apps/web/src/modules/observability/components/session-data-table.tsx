@@ -17,6 +17,14 @@ import { useObservabilityProject } from "../hooks/use-observability-project";
 import type { SessionColumnId } from "../types";
 import { dataTableFeatures, sessionTableColumns } from "../utils/observability-view";
 
+function ariaSortDirection(direction: false | "asc" | "desc") {
+  if (direction === "asc") return "ascending";
+
+  if (direction === "desc") return "descending";
+
+  return undefined;
+}
+
 export function SessionDataTable(props: {
   sessions: SessionSummary[];
   visibleColumns: SessionColumnId[];
@@ -68,16 +76,7 @@ export function SessionDataTable(props: {
               {headerGroup.headers.map((header) => {
                 const direction = header.column.getIsSorted();
                 return (
-                  <TableHead
-                    key={header.id}
-                    aria-sort={
-                      direction === "asc"
-                        ? "ascending"
-                        : direction === "desc"
-                          ? "descending"
-                          : undefined
-                    }
-                  >
+                  <TableHead key={header.id} aria-sort={ariaSortDirection(direction)}>
                     {header.isPlaceholder ? null : <table.FlexRender header={header} />}
                   </TableHead>
                 );

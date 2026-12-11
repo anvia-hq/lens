@@ -1,4 +1,5 @@
 import { Input } from "@lens/ui/components/input";
+import { LabelPrimitive } from "@lens/ui/components/label";
 import { useId } from "react";
 
 export function CommittedFilterInput(props: {
@@ -10,7 +11,7 @@ export function CommittedFilterInput(props: {
   const id = useId();
   return (
     <div className="grid gap-1.5 text-sm font-medium">
-      <label htmlFor={id}>{props.label}</label>
+      <LabelPrimitive htmlFor={id}>{props.label}</LabelPrimitive>
       <Input
         className="text-sm"
         id={id}

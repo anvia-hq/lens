@@ -1,9 +1,30 @@
 import { Badge } from "@lens/ui/components/badge";
+import { ButtonPrimitive } from "@lens/ui/components/button";
 import { cn } from "@lens/ui/lib/utils";
 import { ChevronRight } from "@mynaui/icons-react";
 import type { FlatSpanNode } from "../types";
 import { formatCost, formatDuration, formatNumber, spanDurationMs } from "../utils/trace-detail";
 import { TreeIndent } from "./tree-indent";
+
+function renderTreeStatusBadge(provisional: boolean, status: string) {
+  if (provisional) {
+    return (
+      <Badge className="my-auto mr-1 h-4 shrink-0 px-1 text-xs leading-none" variant="secondary">
+        RUNNING
+      </Badge>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <Badge className="my-auto mr-1 h-4 shrink-0 px-1 text-xs leading-none" variant="destructive">
+        ERROR
+      </Badge>
+    );
+  }
+
+  return null;
+}
 
 export function SpanTreeRow(props: {
   row: FlatSpanNode;
@@ -26,7 +47,7 @@ export function SpanTreeRow(props: {
       role="treeitem"
       tabIndex={-1}
     >
-      <button
+      <ButtonPrimitive
         className="flex min-w-0 flex-1 items-stretch text-left disabled:cursor-default"
         disabled={props.row.provisional}
         title={
@@ -48,24 +69,10 @@ export function SpanTreeRow(props: {
             {span.totalCost !== null ? <span>{formatCost(span.totalCost)}</span> : null}
           </span>
         </span>
-        {props.row.provisional ? (
-          <Badge
-            className="my-auto mr-1 h-4 shrink-0 px-1 text-xs leading-none"
-            variant="secondary"
-          >
-            RUNNING
-          </Badge>
-        ) : span.status === "error" ? (
-          <Badge
-            className="my-auto mr-1 h-4 shrink-0 px-1 text-xs leading-none"
-            variant="destructive"
-          >
-            ERROR
-          </Badge>
-        ) : null}
-      </button>
+        {renderTreeStatusBadge(props.row.provisional, span.status)}
+      </ButtonPrimitive>
       {props.row.hasChildren ? (
-        <button
+        <ButtonPrimitive
           aria-expanded={!props.collapsed}
           aria-label={props.collapsed ? `Expand ${span.name}` : `Collapse ${span.name}`}
           className="m-1 grid size-7 shrink-0 place-items-center rounded-md hover:bg-control-hover"
@@ -75,7 +82,7 @@ export function SpanTreeRow(props: {
           <ChevronRight
             className={cn("size-3.5 transition-transform", !props.collapsed && "rotate-90")}
           />
-        </button>
+        </ButtonPrimitive>
       ) : null}
     </div>
   );

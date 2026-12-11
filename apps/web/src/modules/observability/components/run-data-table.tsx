@@ -13,6 +13,12 @@ import { useObservabilityProject } from "../hooks/use-observability-project";
 import { defaultRunColumns, type RunColumnId } from "../types";
 import { dataTableFeatures, runTableColumns } from "../utils/observability-view";
 
+function ariaSortValue(active: boolean, order?: "asc" | "desc") {
+  if (!active) return undefined;
+
+  return order === "asc" ? "ascending" : "descending";
+}
+
 export function RunDataTable(props: {
   runs: RunListItem[];
   visibleColumns?: RunColumnId[];
@@ -48,12 +54,10 @@ export function RunDataTable(props: {
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id}>
               {headerGroup.headers.map((header) => {
-                const ariaSort =
-                  props.onSort && props.sort === header.column.id
-                    ? props.order === "asc"
-                      ? "ascending"
-                      : "descending"
-                    : undefined;
+                const ariaSort = ariaSortValue(
+                  Boolean(props.onSort && props.sort === header.column.id),
+                  props.order,
+                );
                 return (
                   <TableHead key={header.id} aria-sort={ariaSort}>
                     {header.isPlaceholder ? null : <table.FlexRender header={header} />}

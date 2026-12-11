@@ -7,6 +7,10 @@ import { cn } from "@lens/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import { useMemo } from "react";
 
+function FieldSetPrimitive(props: React.ComponentProps<"fieldset">) {
+  return <fieldset {...props} />;
+}
+
 function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
   return (
     <fieldset
@@ -72,7 +76,6 @@ function Field({
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
   return (
-    // Field can group non-form content; fieldset would impose form semantics.
     <div
       role="group"
       data-slot="field"
@@ -223,5 +226,6 @@ export {
   FieldLegend,
   FieldSeparator,
   FieldSet,
+  FieldSetPrimitive,
   FieldTitle,
 };

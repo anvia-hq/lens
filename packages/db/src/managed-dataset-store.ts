@@ -27,7 +27,9 @@ export async function listManagedDatasets(
         : and(eq(managedDataset.projectId, projectId), isNull(managedDataset.archivedAt)),
     )
     .orderBy(asc(managedDataset.name));
+
   if (rows.length === 0) return [];
+
   const datasetIds = rows.map((row) => row.id);
   const allVersions = await db
     .select({ version: managedDatasetVersion, caseCount: count(managedDatasetCase.id) })
@@ -51,7 +53,9 @@ export async function getManagedDataset(
   datasetId: string,
 ): Promise<ManagedDatasetDetail | undefined> {
   const row = await datasetRow(db, projectId, datasetId);
+
   if (row === undefined) return undefined;
+
   const versions = await versionRows(db, datasetId);
   const summary = summaryFromRows(row, versions);
   return { ...summary, versions };
@@ -74,7 +78,9 @@ export async function createManagedDataset(
         metadata: input.metadata ?? {},
       })
       .returning({ id: managedDataset.id });
+
     if (dataset === undefined) throw new Error("Managed dataset was not created");
+
     await tx.insert(managedDatasetVersion).values({
       datasetId: dataset.id,
       version: "v1",
@@ -83,7 +89,9 @@ export async function createManagedDataset(
     return dataset.id;
   });
   const created = await getManagedDataset(db, projectId, datasetId);
+
   if (created === undefined) throw new Error("Managed dataset was not found after creation");
+
   return created;
 }
 
@@ -106,12 +114,16 @@ export async function createManagedDatasetWithCases(
         metadata: input.metadata ?? {},
       })
       .returning({ id: managedDataset.id });
+
     if (dataset === undefined) throw new Error("Managed dataset was not created");
+
     const [draft] = await tx
       .insert(managedDatasetVersion)
       .values({ datasetId: dataset.id, version, createdBy: userId })
       .returning({ id: managedDatasetVersion.id });
+
     if (draft === undefined) throw new Error("Managed dataset draft was not created");
+
     if (items.length > 0) {
       await insertCasesChunked(
         tx as LensPostgres,
@@ -123,10 +135,13 @@ export async function createManagedDatasetWithCases(
         })),
       );
     }
+
     return dataset.id;
   });
   const created = await getManagedDataset(db, projectId, datasetId);
+
   if (created === undefined) throw new Error("Managed dataset was not found after creation");
+
   return created;
 }
 
@@ -171,13 +186,17 @@ export async function createManagedDatasetVersion(
   version: string,
 ): Promise<ManagedDatasetVersionDetail | undefined> {
   const exists = await datasetRow(db, projectId, datasetId);
+
   if (exists === undefined || exists.archivedAt !== null) return undefined;
+
   const versionId = await db.transaction(async (tx) => {
     const [created] = await tx
       .insert(managedDatasetVersion)
       .values({ datasetId, version, createdBy: userId })
       .returning({ id: managedDatasetVersion.id });
+
     if (created === undefined) throw new Error("Managed dataset version was not created");
+
     const [latest] = await tx
       .select({ id: managedDatasetVersion.id })
       .from(managedDatasetVersion)
@@ -189,6 +208,7 @@ export async function createManagedDatasetVersion(
       )
       .orderBy(desc(managedDatasetVersion.publishedAt))
       .limit(1);
+
     if (latest !== undefined) {
       const items = await tx
         .select({
@@ -199,6 +219,7 @@ export async function createManagedDatasetVersion(
         .from(managedDatasetCase)
         .where(eq(managedDatasetCase.versionId, latest.id))
         .orderBy(asc(managedDatasetCase.position));
+
       if (items.length > 0) {
         await insertCasesChunked(
           tx as LensPostgres,
@@ -211,6 +232,7 @@ export async function createManagedDatasetVersion(
         );
       }
     }
+
     return created.id;
   });
   return getManagedDatasetVersion(db, projectId, datasetId, versionId);
@@ -234,7 +256,9 @@ export async function getManagedDatasetVersion(
       ),
     )
     .limit(1);
+
   if (row === undefined) return undefined;
+
   const items = await listManagedDatasetCases(db, versionId);
   return {
     ...versionFromRow(row.version, items.length),
@@ -255,9 +279,11 @@ export async function getPublishedManagedDataset(
     eq(sql`lower(${managedDataset.name})`, name.toLowerCase()),
     eq(managedDatasetVersion.status, "published"),
   ];
+
   if (version !== undefined) {
     filters.push(eq(sql`lower(${managedDatasetVersion.version})`, version.toLowerCase()));
   }
+
   const [row] = await db
     .select({ dataset: managedDataset, version: managedDatasetVersion })
     .from(managedDatasetVersion)
@@ -265,7 +291,9 @@ export async function getPublishedManagedDataset(
     .where(and(...filters))
     .orderBy(desc(managedDatasetVersion.publishedAt))
     .limit(1);
+
   if (row === undefined) return undefined;
+
   const items = await listManagedDatasetCases(db, row.version.id);
   return {
     ...versionFromRow(row.version, items.length),
@@ -274,7 +302,6 @@ export async function getPublishedManagedDataset(
   };
 }
 
-/** Hydrate one run-inspection page without loading the published dataset's other payloads. */
 export async function getPublishedManagedDatasetCases(
   db: LensPostgres,
   projectId: string,
@@ -283,8 +310,11 @@ export async function getPublishedManagedDatasetCases(
   caseIds: string[],
 ): Promise<ManagedDatasetCaseInput[]> {
   const ids = [...new Set(caseIds)];
+
   if (ids.length === 0) return [];
+
   if (ids.length > 100) throw new RangeError("Dataset case inspection is limited to 100 case IDs");
+
   const rows = await db
     .select({ item: managedDatasetCase.item })
     .from(managedDatasetCase)
@@ -313,7 +343,9 @@ export async function upsertManagedDatasetCase(
 ): Promise<ManagedDatasetVersionDetail | undefined> {
   const updated = await db.transaction(async (tx) => {
     const version = await lockEditableVersion(tx as LensPostgres, projectId, datasetId, versionId);
+
     if (version === undefined) return false;
+
     const [existing] = await tx
       .select({ id: managedDatasetCase.id })
       .from(managedDatasetCase)
@@ -324,6 +356,7 @@ export async function upsertManagedDatasetCase(
         ),
       )
       .limit(1);
+
     if (existing === undefined) {
       const [last] = await tx
         .select({ position: managedDatasetCase.position })
@@ -343,10 +376,13 @@ export async function upsertManagedDatasetCase(
         .set({ caseId: item.id, item, updatedAt: new Date() })
         .where(eq(managedDatasetCase.id, existing.id));
     }
+
     await touchVersion(tx as LensPostgres, datasetId, versionId);
     return true;
   });
+
   if (!updated) return undefined;
+
   return getManagedDatasetVersion(db, projectId, datasetId, versionId);
 }
 
@@ -359,7 +395,9 @@ export async function importManagedDatasetCases(
 ): Promise<ManagedDatasetVersionDetail | undefined> {
   const updated = await db.transaction(async (tx) => {
     const version = await lockEditableVersion(tx as LensPostgres, projectId, datasetId, versionId);
+
     if (version === undefined) return false;
+
     const existing = await tx
       .select({
         id: managedDatasetCase.id,
@@ -381,10 +419,13 @@ export async function importManagedDatasetCases(
     for (const item of items) {
       const normalizedKey = item.id.toLowerCase();
       const row = byCase.get(normalizedKey);
+
       if (row === undefined) {
         const queuedIndex = seenNew.get(normalizedKey);
+
         if (queuedIndex !== undefined) {
           const queued = toInsert[queuedIndex];
+
           if (queued !== undefined) {
             queued.caseId = item.id;
             queued.item = item;
@@ -406,13 +447,17 @@ export async function importManagedDatasetCases(
           .where(eq(managedDatasetCase.id, row.id));
       }
     }
+
     if (toInsert.length > 0) {
       await insertCasesChunked(tx as LensPostgres, toInsert);
     }
+
     await touchVersion(tx as LensPostgres, datasetId, versionId);
     return true;
   });
+
   if (!updated) return undefined;
+
   return getManagedDatasetVersion(db, projectId, datasetId, versionId);
 }
 
@@ -425,7 +470,9 @@ export async function deleteManagedDatasetCase(
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const version = await lockEditableVersion(tx as LensPostgres, projectId, datasetId, versionId);
+
     if (version === undefined) return false;
+
     const rows = await tx
       .delete(managedDatasetCase)
       .where(
@@ -435,7 +482,9 @@ export async function deleteManagedDatasetCase(
         ),
       )
       .returning({ id: managedDatasetCase.id });
+
     if (rows.length > 0) await touchVersion(tx as LensPostgres, datasetId, versionId);
+
     return rows.length > 0;
   });
 }
@@ -448,12 +497,16 @@ export async function publishManagedDatasetVersion(
 ): Promise<ManagedDatasetVersionDetail | "empty" | undefined> {
   const result = await db.transaction(async (tx) => {
     const version = await lockEditableVersion(tx as LensPostgres, projectId, datasetId, versionId);
+
     if (version === undefined) return "missing" as const;
+
     const [caseCount] = await tx
       .select({ value: count() })
       .from(managedDatasetCase)
       .where(eq(managedDatasetCase.versionId, versionId));
+
     if (Number(caseCount?.value ?? 0) === 0) return "empty" as const;
+
     const now = new Date();
     await tx
       .update(managedDatasetVersion)
@@ -468,8 +521,11 @@ export async function publishManagedDatasetVersion(
     await tx.update(managedDataset).set({ updatedAt: now }).where(eq(managedDataset.id, datasetId));
     return "published" as const;
   });
+
   if (result === "missing") return undefined;
+
   if (result === "empty") return "empty";
+
   return getManagedDatasetVersion(db, projectId, datasetId, versionId);
 }
 

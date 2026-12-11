@@ -5,18 +5,24 @@ import { ModeToggle } from "./mode-toggle";
 import { ProjectRail } from "./project-rail";
 import { WorkspaceSidebar } from "./workspace-sidebar";
 
+function getPageTitle(pathname: string): string {
+  switch (pathname) {
+    case "/members":
+      return "Members";
+    case "/cost-settings":
+      return "Cost Settings";
+    case "/system":
+      return "System Health";
+    case "/mcp":
+      return "MCP Access";
+    default:
+      return "Projects";
+  }
+}
+
 export function ProjectSelectorShell({ user }: { user: AuthenticatedUser }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const title =
-    pathname === "/members"
-      ? "Members"
-      : pathname === "/cost-settings"
-        ? "Cost Settings"
-        : pathname === "/system"
-          ? "System Health"
-          : pathname === "/mcp"
-            ? "MCP Access"
-            : "Projects";
+  const title = getPageTitle(pathname);
   return (
     <SidebarProvider className="h-svh min-h-0 overflow-hidden">
       <ProjectRail logoOnly />

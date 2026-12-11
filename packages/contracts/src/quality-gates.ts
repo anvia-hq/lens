@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-// Optional to preserve existing policies; enabling evidence requires all limits explicitly.
 const qualityGateEvidenceSchema = z.object({
   minimumValidCases: z.number().int().min(1).max(1_000_000),
   maxInvalidRate: z.number().finite().min(0).max(1),
@@ -32,16 +31,14 @@ export const qualityGateRuleSchema = z
     }),
   ])
   .superRefine((rule, context) => {
-    const value =
-      rule.type === "evaluation_threshold"
-        ? rule.value
-        : rule.type === "evaluation_regression"
-          ? rule.maxAbsoluteChange
-          : undefined;
-    if (rule.type !== "operational_regression" && rule.measure === "pass_rate") {
-      if (value === undefined || value < 0 || value > 1) {
-        context.addIssue({ code: "custom", message: "Pass-rate values must be between 0 and 1" });
-      }
+    if (rule.type === "operational_regression" || rule.measure !== "pass_rate") {
+      return;
+    }
+
+    const value = rule.type === "evaluation_threshold" ? rule.value : rule.maxAbsoluteChange;
+
+    if (value < 0 || value > 1) {
+      context.addIssue({ code: "custom", message: "Pass-rate values must be between 0 and 1" });
     }
   });
 export type QualityGateRule = z.infer<typeof qualityGateRuleSchema>;

@@ -1,5 +1,4 @@
-// @vitest-environment happy-dom
-
+import { ButtonPrimitive } from "@lens/ui/components/button";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useTheme } from "../hooks/use-theme";
@@ -10,9 +9,9 @@ function ThemeHarness() {
   return (
     <div>
       <span>{theme}</span>
-      <button type="button" onClick={() => setTheme("dark")}>
+      <ButtonPrimitive type="button" onClick={() => setTheme("dark")}>
         Dark
-      </button>
+      </ButtonPrimitive>
     </div>
   );
 }

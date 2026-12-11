@@ -28,7 +28,6 @@ function ButtonGroup({
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof buttonGroupVariants>) {
   return (
-    // This can group non-form buttons; fieldset would change its semantics and styling.
     <div
       role="group"
       data-slot="button-group"

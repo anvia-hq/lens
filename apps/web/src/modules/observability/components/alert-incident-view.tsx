@@ -73,15 +73,19 @@ export function AlertIncidentView({ state }: { state: AlertIncidentState }) {
   const detail = state.detail.data;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [promoting, setPromoting] = useState(false);
+
   if (state.detail.isLoading)
     return <FullPageMessage icon={<Bell />} text="Loading incident" contained />;
+
   if (state.detail.error)
     return (
       <div className="p-6">
         <ErrorAlert error={state.detail.error} />
       </div>
     );
+
   if (!detail) return <FullPageMessage icon={<Bell />} text="Incident not found" contained />;
+
   const canManage = state.project.role === "owner" || state.project.role === "admin";
   const active = detail.incident.status !== "resolved";
   const selectable = detail.evidenceTraces.filter((item) => item.trace !== null);
@@ -203,7 +207,9 @@ export function ContributorAnalysis({
   projectId: string;
 }) {
   const analysis = detail.contributorAnalysis;
+
   if (!analysis) return null;
+
   const empty = {
     telemetry_expired: {
       title: "Contributor telemetry expired",
@@ -218,6 +224,58 @@ export function ContributorAnalysis({
       text: "The incident remains available. Refresh the page to retry this analysis.",
     },
   } as const;
+  function renderContent(current: NonNullable<AlertIncidentDetail["contributorAnalysis"]>) {
+    if (current.hints.length) {
+      return (
+        <div className="divide-y rounded-lg border">
+          {current.hints.map((hint) => (
+            <div
+              className="flex flex-wrap items-center justify-between gap-4 p-4"
+              key={`${hint.dimension}-${hint.value}`}
+            >
+              <div className="grid min-w-0 gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline">{contributorDimensionLabels[hint.dimension]}</Badge>
+                  <span className="truncate font-medium">{hint.value}</span>
+                  {hint.isNew ? <Badge variant="secondary">New in breach</Badge> : null}
+                </div>
+                <p className="text-base">
+                  {hint.metric === "errorRate" ? "Error rate" : "P95 duration"} ·{" "}
+                  {hint.isNew ? "overall baseline" : "baseline"}{" "}
+                  <span className="font-medium">
+                    {formatContributorValue(hint, hint.baseline.value)}
+                  </span>
+                  {" → breach "}
+                  <span className="font-medium">
+                    {formatContributorValue(hint, hint.breach.value)}
+                  </span>
+                  <span className="ml-2 text-destructive">{formatContributorDelta(hint)}</span>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {hint.baseline.sampleCount.toLocaleString()} baseline samples ·{" "}
+                  {hint.breach.sampleCount.toLocaleString()} breach samples
+                </p>
+              </div>
+              <ContributorTraceAction hint={hint} projectId={projectId} />
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (current.unavailableReason) {
+      return (
+        <EmptyState
+          icon={<Activity />}
+          title={empty[current.unavailableReason].title}
+          text={empty[current.unavailableReason].text}
+        />
+      );
+    }
+
+    return null;
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -228,49 +286,7 @@ export function ContributorAnalysis({
           deterministic investigation hints, not proof of causation.
         </p>
       </CardHeader>
-      <CardContent>
-        {analysis.hints.length ? (
-          <div className="divide-y rounded-lg border">
-            {analysis.hints.map((hint) => (
-              <div
-                className="flex flex-wrap items-center justify-between gap-4 p-4"
-                key={`${hint.dimension}-${hint.value}`}
-              >
-                <div className="grid min-w-0 gap-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline">{contributorDimensionLabels[hint.dimension]}</Badge>
-                    <span className="truncate font-medium">{hint.value}</span>
-                    {hint.isNew ? <Badge variant="secondary">New in breach</Badge> : null}
-                  </div>
-                  <p className="text-base">
-                    {hint.metric === "errorRate" ? "Error rate" : "P95 duration"} ·{" "}
-                    {hint.isNew ? "overall baseline" : "baseline"}{" "}
-                    <span className="font-medium">
-                      {formatContributorValue(hint, hint.baseline.value)}
-                    </span>
-                    {" → breach "}
-                    <span className="font-medium">
-                      {formatContributorValue(hint, hint.breach.value)}
-                    </span>
-                    <span className="ml-2 text-destructive">{formatContributorDelta(hint)}</span>
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {hint.baseline.sampleCount.toLocaleString()} baseline samples ·{" "}
-                    {hint.breach.sampleCount.toLocaleString()} breach samples
-                  </p>
-                </div>
-                <ContributorTraceAction hint={hint} projectId={projectId} />
-              </div>
-            ))}
-          </div>
-        ) : analysis.unavailableReason ? (
-          <EmptyState
-            icon={<Activity />}
-            title={empty[analysis.unavailableReason].title}
-            text={empty[analysis.unavailableReason].text}
-          />
-        ) : null}
-      </CardContent>
+      <CardContent>{renderContent(analysis)}</CardContent>
     </Card>
   );
 }
@@ -299,7 +315,9 @@ function ContributorTraceAction({
       </Button>
     );
   }
+
   if (!hint.breachTraceId) return null;
+
   return (
     <Button
       size="sm"
@@ -319,7 +337,9 @@ function ContributorTraceAction({
 
 function SignalChart({ detail }: { detail: AlertIncidentDetail }) {
   const signal = detail.signal;
+
   if (!signal) return null;
+
   const hasData = signal.points.some((point) => point.value !== null);
   const percentage = detail.incident.kind !== "trace_p95_latency_ms";
   const breach = nearestPoint(
@@ -418,8 +438,10 @@ function EvidenceTable(props: {
   onSelect: (value: Set<string>) => void;
 }) {
   const evidence = props.detail.evidenceTraces;
+
   if (!evidence.length) {
     const gate = props.detail.incident.evidence;
+
     if (gate.qualityGateId && gate.candidateRunId && gate.baselineRunId) {
       return (
         <Button
@@ -440,6 +462,7 @@ function EvidenceTable(props: {
         </Button>
       );
     }
+
     return (
       <EmptyState
         icon={<Bell />}
@@ -448,13 +471,16 @@ function EvidenceTable(props: {
       />
     );
   }
+
   const retained = evidence.filter((item) => item.trace !== null);
   const allSelected =
     retained.length > 0 && retained.every((item) => props.selected.has(item.traceId));
   const toggle = (traceId: string, checked: boolean) => {
     const next = new Set(props.selected);
+
     if (checked) next.add(traceId);
     else next.delete(traceId);
+
     props.onSelect(next);
   };
   return (
@@ -579,11 +605,16 @@ function RuleCard({ detail }: { detail: AlertIncidentDetail }) {
 }
 
 function deliveryStatusVariant(status: AlertDeliveryStatus) {
-  return status === "delivered" ? "default" : status === "failed" ? "destructive" : "secondary";
+  if (status === "delivered") return "default";
+
+  if (status === "failed") return "destructive";
+
+  return "secondary";
 }
 
 function DeliveriesCard({ deliveries }: { deliveries: AlertDelivery[] }) {
   if (deliveries.length === 0) return null;
+
   return (
     <Card>
       <CardHeader>
@@ -617,34 +648,32 @@ function DeliveriesCard({ deliveries }: { deliveries: AlertDelivery[] }) {
 function LifecycleCard({ incident }: { incident: AlertIncident }) {
   const events = [
     { label: "Triggered", time: incident.firstTriggeredAt, detail: "Incident opened" },
-    ...(incident.lastTriggeredAt !== incident.firstTriggeredAt
-      ? [
-          {
-            label: "Last seen",
-            time: incident.lastTriggeredAt,
-            detail: "Signal was still breached",
-          },
-        ]
-      : []),
-    ...(incident.acknowledgedAt
-      ? [
-          {
-            label: "Acknowledged",
-            time: incident.acknowledgedAt,
-            detail: incident.acknowledgedBy?.name ?? "Unknown member",
-          },
-        ]
-      : []),
-    ...(incident.resolvedAt
-      ? [
-          {
-            label: "Resolved",
-            time: incident.resolvedAt,
-            detail: incident.resolvedBy?.name ?? resolutionLabel(incident.resolution),
-          },
-        ]
-      : []),
   ];
+
+  if (incident.lastTriggeredAt !== incident.firstTriggeredAt) {
+    events.push({
+      label: "Last seen",
+      time: incident.lastTriggeredAt,
+      detail: "Signal was still breached",
+    });
+  }
+
+  if (incident.acknowledgedAt) {
+    events.push({
+      label: "Acknowledged",
+      time: incident.acknowledgedAt,
+      detail: incident.acknowledgedBy?.name ?? "Unknown member",
+    });
+  }
+
+  if (incident.resolvedAt) {
+    events.push({
+      label: "Resolved",
+      time: incident.resolvedAt,
+      detail: incident.resolvedBy?.name ?? resolutionLabel(incident.resolution),
+    });
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -712,6 +741,7 @@ function PromoteEvidenceDialog(props: {
             return { traceId, span };
           } catch (cause) {
             if (!(cause instanceof ApiError) || cause.status !== 404) throw cause;
+
             return { traceId, span: null };
           }
         }),
@@ -728,13 +758,16 @@ function PromoteEvidenceDialog(props: {
       initializedRef.current = false;
       return;
     }
+
     setDatasetId((current) => current || datasetDrafts[0]?.id || "");
   }, [datasetDrafts, props.open]);
   useEffect(() => {
     if (!props.open || initializedRef.current || !details.data) return;
+
     initializedRef.current = true;
     const next = details.data.flatMap(({ traceId, span }) => {
       if (!span || span.input === null) return [];
+
       return [
         {
           traceId,
@@ -773,6 +806,7 @@ function PromoteEvidenceDialog(props: {
   const submit = () => {
     try {
       if (!selectedDataset?.draft) throw new Error("Choose a dataset with an open draft");
+
       promote.mutate(incidentPromotionItems(drafts, props.incident));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Invalid JSON");
@@ -890,19 +924,38 @@ export function incidentPromotionItems(
   incident: Pick<AlertIncident, "id" | "kind" | "ruleName">,
 ): ManagedDatasetCaseInput[] {
   const parsed = managedDatasetCaseImportSchema.safeParse({
-    items: drafts.map((draft) => ({
-      id: draft.id,
-      input: JSON.parse(draft.input),
-      ...(draft.expected.trim() ? { expected: JSON.parse(draft.expected) } : {}),
-      metadata: {
-        sourceIncidentId: incident.id,
-        sourceTraceId: draft.traceId,
-        alertKind: incident.kind,
-        alertRuleName: incident.ruleName,
-      },
-    })),
+    items: drafts.map((draft) => {
+      const item: {
+        id: string;
+        input: unknown;
+        expected?: unknown;
+        metadata: {
+          sourceIncidentId: string;
+          sourceTraceId: string;
+          alertKind: AlertIncident["kind"];
+          alertRuleName: string;
+        };
+      } = {
+        id: draft.id,
+        input: JSON.parse(draft.input),
+        metadata: {
+          sourceIncidentId: incident.id,
+          sourceTraceId: draft.traceId,
+          alertKind: incident.kind,
+          alertRuleName: incident.ruleName,
+        },
+      };
+
+      if (draft.expected.trim()) {
+        item.expected = JSON.parse(draft.expected);
+      }
+
+      return item;
+    }),
   });
+
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Invalid cases");
+
   return parsed.data.items;
 }
 
@@ -928,36 +981,36 @@ function Fact({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+function incidentStatusVariant(status: AlertIncident["status"]) {
+  if (status === "open") return "destructive";
+
+  if (status === "acknowledged") return "secondary";
+
+  return "outline";
+}
+
 function IncidentStatus({ incident }: { incident: AlertIncident }) {
-  return (
-    <Badge
-      variant={
-        incident.status === "open"
-          ? "destructive"
-          : incident.status === "acknowledged"
-            ? "secondary"
-            : "outline"
-      }
-    >
-      {incident.status}
-    </Badge>
-  );
+  return <Badge variant={incidentStatusVariant(incident.status)}>{incident.status}</Badge>;
 }
 function incidentValue(incident: AlertIncident) {
   if (incident.observedValue === null) return "Event alert";
+
   return incident.kind === "trace_p95_latency_ms"
     ? `${Math.round(incident.observedValue)} ms / ${Math.round(incident.threshold ?? 0)} ms`
     : `${(incident.observedValue * 100).toFixed(1)}% / ${((incident.threshold ?? 0) * 100).toFixed(1)}%`;
 }
 function ruleCondition(rule: AlertRuleInput) {
   if (rule.kind === "failed_human_review") return "Any failed review";
+
   if (rule.kind === "failed_quality_gate") return `Gate ${rule.qualityGateId}`;
+
   const threshold =
     rule.kind === "trace_p95_latency_ms" ? `${rule.threshold} ms` : `${rule.threshold * 100}%`;
   return `${threshold} over ${rule.windowMinutes} minutes · minimum ${rule.minimumSamples} samples`;
 }
 function ruleScope(rule: AlertRuleInput) {
   if (rule.kind === "failed_quality_gate") return "Selected quality gate";
+
   const values = [
     rule.environment,
     rule.serviceName,
@@ -997,6 +1050,7 @@ function formatContributorValue(hint: AlertContributorHint, value: number) {
 }
 function formatContributorDelta(hint: AlertContributorHint) {
   if (hint.metric === "errorRate") return `+${(hint.delta * 100).toFixed(1)} pp`;
+
   return `+${formatDuration(hint.delta)} (+${Math.round((hint.percentChange ?? 0) * 100)}%)`;
 }
 function nearestPoint(points: string[], target: string) {

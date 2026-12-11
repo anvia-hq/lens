@@ -15,8 +15,6 @@ import {
 } from "../../src/processors.js";
 import { normalizedSpan } from "../helpers/telemetry.js";
 
-// Real Redis transitions and ClickHouse INSERT SELECT; only the completion
-// boundary is held so a late insert deterministically follows the first read.
 describe("materialization convergence across workers", () => {
   const config = loadConfig();
   const postgres = createPostgres(config);
@@ -148,7 +146,9 @@ describe("materialization convergence across workers", () => {
       const result = await command(params);
       entered.resolve();
       await resume.promise;
+
       if (fail) throw new Error("controlled materialization failure");
+
       return result;
     });
     return { entered: entered.promise, release: resume.resolve };
@@ -256,7 +256,7 @@ describe("materialization convergence across workers", () => {
     const span = await setup();
     const hold = holdFirstRead(true);
     await ingest(span);
-    // First call is held; exhaust the original job on its second attempt.
+
     vi.mocked(clickhouse.command).mockRejectedValueOnce(new Error("exhausted"));
     await startWorkers();
     await hold.entered;

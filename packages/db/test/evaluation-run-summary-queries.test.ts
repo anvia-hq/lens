@@ -23,13 +23,18 @@ describe("evaluation run summary query bounds", () => {
     const query = vi.fn(async ({ query: sql }: QueryOptions) => ({
       json: async () => (sql.includes("count() AS total") ? [{ total: "101" }] : []),
     }));
-    const page = await listEvaluationRuns(clickHouseClient({ query }), projectId, {
-      ...(sort === undefined ? {} : { sort }),
+    const listOptions: Parameters<typeof listEvaluationRuns>[2] = {
       order: "asc",
       page: 2,
       pageSize: 25,
       suites: ["support"],
-    });
+    };
+
+    if (sort !== undefined) {
+      listOptions.sort = sort;
+    }
+
+    const page = await listEvaluationRuns(clickHouseClient({ query }), projectId, listOptions);
     const sql = query.mock.calls[0]![0].query.replace(/\s+/g, " ");
     const runSelection = sql.slice(0, sql.indexOf(", aggregates AS"));
     expect(runSelection).toContain("suite_name IN {suites:Array(String)}");
@@ -76,6 +81,7 @@ describe("evaluation run summary query bounds", () => {
     const query = vi.fn(async ({ query: sql, query_params: params }: QueryOptions) => ({
       json: async () => {
         if (sql.includes("SELECT * FROM evaluation_runs")) return [runRow(params.runId)];
+
         if (sql.includes("FROM trace_summaries")) {
           return [
             {
@@ -87,6 +93,7 @@ describe("evaluation run summary query bounds", () => {
             },
           ];
         }
+
         return [];
       },
     }));
@@ -97,9 +104,9 @@ describe("evaluation run summary query bounds", () => {
       "baseline",
       { signal },
     );
-    const operational = query.mock.calls
-      .map(([options]) => options)
-      .filter(({ query: sql }) => sql.includes("FROM trace_summaries"));
+    const operational = query.mock.calls.flatMap(([options]) =>
+      options.query.includes("FROM trace_summaries") ? [options] : [],
+    );
     expect(operational).toHaveLength(2);
     expect(operational.map(({ query_params }) => query_params)).toEqual([
       { projectId, runIds: ["candidate"] },

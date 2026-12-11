@@ -25,6 +25,7 @@ function decodeEvent(reader: ProtobufReader): OtlpEvent {
   };
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) event.timeUnixNano = unixNano(reader, wire, "Span.Event.time_unix_nano");
     else if (field === 2) {
       expectWire(wire, 2, "Span.Event.name");
@@ -54,6 +55,7 @@ function decodeLink(reader: ProtobufReader): OtlpLink {
   };
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       expectWire(wire, 2, "Span.Link.trace_id");
       link.traceId = hex(reader.data());
@@ -82,6 +84,7 @@ function decodeStatus(reader: ProtobufReader): OtlpSpan["status"] {
   const status = { code: 0, message: "" };
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 2) {
       expectWire(wire, 2, "Status.message");
       status.message = reader.string();
@@ -111,6 +114,7 @@ function decodeSpan(reader: ProtobufReader): OtlpSpan {
   };
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       expectWire(wire, 2, "Span.trace_id");
       span.traceId = hex(reader.data());
@@ -159,6 +163,7 @@ function decodeScopeSpans(reader: ProtobufReader): OtlpScopeSpans {
   };
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       expectWire(wire, 2, "ScopeSpans.scope");
       scopeSpans.scope = reader.message(decodeScope);
@@ -181,6 +186,7 @@ function decodeResourceSpans(reader: ProtobufReader): OtlpResourceSpans {
   };
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       expectWire(wire, 2, "ResourceSpans.resource");
       resourceSpans.resource = reader.message(decodeResource);
@@ -200,6 +206,7 @@ export function decodeProtobufRequest(bytes: Uint8Array): OtlpExportRequest {
   const reader = new ProtobufReader(bytes);
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       expectWire(wire, 2, "ExportTraceServiceRequest.resource_spans");
       request.resourceSpans.push(reader.message(decodeResourceSpans));

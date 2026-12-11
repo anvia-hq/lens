@@ -98,6 +98,7 @@ export async function insertSpans(
   spans: NormalizedSpan[],
 ): Promise<void> {
   if (spans.length === 0) return;
+
   await client.insert({
     table: "spans",
     format: "JSONEachRow",
@@ -154,9 +155,7 @@ export async function materializeTrace(
 ): Promise<void> {
   const order = "tuple(span.start_time, span.span_id)";
   const hasRoot = "countIf(span.parent_span_id = '') > 0";
-  // Each Anvia run attempt (a durable retry, recovery, or resumed interaction) adds a root to the
-  // same trace. The latest attempt decides, and a suspended one is still waiting for input even
-  // though every span it exported has ended.
+
   const runRoot = "span.parent_span_id = '' AND span.run_status != ''";
   const latestRun = (expression: string) => `argMaxIf(${expression}, ${order}, ${runRoot})`;
   const status =
@@ -336,6 +335,7 @@ export async function listTracesByIds(
   traceIds: string[],
 ): Promise<TraceListItem[]> {
   if (traceIds.length === 0) return [];
+
   const result = await client.query({
     query: `SELECT * FROM trace_summaries FINAL
             WHERE project_id = {projectId:UUID} AND trace_id IN {traceIds:Array(String)}`,
@@ -445,14 +445,17 @@ function traceWhere(
 ): { filters: string[]; params: Record<string, string | number | string[]> } {
   const filters = ["project_id = {projectId:UUID}"];
   const params: Record<string, string | number | string[]> = { projectId };
+
   if (options.from !== undefined) {
     filters.push("started_at >= {from:DateTime64(3)}");
     params.from = clickHouseDateTimeParam(options.from);
   }
+
   if (options.to !== undefined) {
     filters.push("started_at <= {to:DateTime64(3)}");
     params.to = clickHouseDateTimeParam(options.to);
   }
+
   for (const [field, column, facet] of [
     ["statuses", "status", "status"],
     ["services", "service_name", "service"],
@@ -464,21 +467,25 @@ function traceWhere(
     ["serviceVersions", "service_version", "serviceVersion"],
   ] as const) {
     const value = options[field];
+
     if (value !== undefined && value.length > 0 && omit !== facet) {
       filters.push(`${column} IN {${field}:Array(String)}`);
       params[field] = value;
     }
   }
+
   if (options.tags !== undefined && options.tags.length > 0 && omit !== "tag") {
     filters.push("hasAny(tags, {tags:Array(String)})");
     params.tags = options.tags;
   }
+
   for (const [field, column] of [
     ["userId", "user_id"],
     ["sessionId", "session_id"],
     ["traceId", "trace_id"],
   ] as const) {
     const value = options[field];
+
     if (value !== undefined) {
       filters.push(
         `positionCaseInsensitive(ifNull(toString(${column}), ''), {${field}:String}) > 0`,
@@ -486,24 +493,29 @@ function traceWhere(
       params[field] = value;
     }
   }
+
   if (options.exactUserId !== undefined) {
     filters.push("user_id = {exactUserId:String}");
     params.exactUserId = options.exactUserId;
   }
+
   if (options.sessionIdExact !== undefined) {
     filters.push("session_id = {sessionIdExact:String}");
     params.sessionIdExact = options.sessionIdExact;
   }
+
   if (options.search !== undefined) {
     filters.push(
       "(positionCaseInsensitive(name, {search:String}) > 0 OR positionCaseInsensitive(trace_id, {search:String}) > 0)",
     );
     params.search = options.search;
   }
+
   if (options.review !== undefined) {
     const reviewed = `SELECT trace_id FROM evaluation_results FINAL
                       WHERE project_id = {projectId:UUID} AND source = 'human'
                         AND metric_name = 'human-review'`;
+
     if (options.review === "unreviewed") {
       filters.push(`trace_id NOT IN (${reviewed})`);
     } else {
@@ -511,6 +523,7 @@ function traceWhere(
       params.reviewOutcome = options.review;
     }
   }
+
   for (const [field, column, operator] of [
     ["minDurationMs", "duration_ms", ">="],
     ["maxDurationMs", "duration_ms", "<="],
@@ -520,6 +533,7 @@ function traceWhere(
     ["maxTotalCost", "total_cost", "<="],
   ] as const) {
     const value = options[field];
+
     if (value !== undefined) {
       filters.push(`${column} ${operator} {${field}:Float64}`);
       params[field] = value;
@@ -543,7 +557,9 @@ export async function getTrace(
   });
   const summaries = await summaryResult.json<SummaryRow>();
   const summary = summaries[0];
+
   if (summary === undefined) return undefined;
+
   const [spans, evaluations] = await Promise.all([
     readTraceSpanSummaryRows(client, projectId, traceId, options.spanLimit),
     listEvaluationsForTrace(
@@ -617,9 +633,11 @@ export async function reconcileProjectRetention(
   retentionDays: number | null,
 ): Promise<void> {
   const days = retentionDays === null ? null : Math.max(1, Math.trunc(retentionDays));
+
   if (days !== null && !Number.isSafeInteger(days)) {
     throw new RangeError("Retention days must be a finite integer");
   }
+
   const params = days === null ? { projectId } : { projectId, days };
   const expression =
     days === null
@@ -685,6 +703,12 @@ async function readTraceSpanSummaryRows(
 ): Promise<TraceSpanSummaryRow[]> {
   const limit =
     spanLimit === undefined ? undefined : Math.max(1, Math.min(1_000, Math.trunc(spanLimit)));
+  const queryParams: Record<string, string | number> = { projectId, traceId };
+
+  if (limit !== undefined) {
+    queryParams.spanLimit = limit;
+  }
+
   const result = await client.query({
     query: `SELECT trace_id, span_id, parent_span_id, name, observation_kind, status,
                    status_message, start_time, end_time, toString(duration_nano) AS duration_nano,
@@ -696,7 +720,7 @@ async function readTraceSpanSummaryRows(
             FROM spans FINAL
             WHERE project_id = {projectId:UUID} AND trace_id = {traceId:String}
             ORDER BY start_time ASC, span_id ASC${limit === undefined ? "" : "\n            LIMIT {spanLimit:UInt16}"}`,
-    query_params: { projectId, traceId, ...(limit === undefined ? {} : { spanLimit: limit }) },
+    query_params: queryParams,
     format: "JSONEachRow",
   });
   return result.json<TraceSpanSummaryRow>();
@@ -777,6 +801,7 @@ function spanFromRow(row: SpanRow): SpanDetail {
 
 function parseNullableJson(value: string | null): JsonValue | null {
   if (value === null) return null;
+
   try {
     return JSON.parse(value) as JsonValue;
   } catch {

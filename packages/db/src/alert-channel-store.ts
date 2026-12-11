@@ -64,23 +64,21 @@ function storedChannelFromRow(
   return { ...channel, ...target };
 }
 
-/**
- * Secrets are encrypted field-by-field so non-secret routing fields
- * (`chatId`, `url`) stay readable. Write paths must call this; delivery read
- * paths go through {@link storedChannelFromRow}, which decrypts.
- */
 export function encryptStoredConfig(
   config: AlertChannelConfig,
   keyring: AlertSecretKeyring = loadAlertSecretKeyring(),
 ): AlertChannelConfig {
   if ("webhookUrl" in config) return { webhookUrl: encryptAlertSecret(config.webhookUrl, keyring) };
+
   if ("botToken" in config) {
     return {
       botToken: encryptAlertSecret(config.botToken, keyring),
       chatId: config.chatId,
     };
   }
+
   if (config.secret === undefined) return { url: config.url };
+
   return { url: config.url, secret: encryptAlertSecret(config.secret, keyring) };
 }
 
@@ -91,32 +89,41 @@ function decryptStoredConfig(
 ): AlertChannelConfig {
   if (type === "slack" || type === "discord") {
     const value = (config as { webhookUrl?: unknown }).webhookUrl;
+
     if (!isEncryptedAlertSecret(value)) {
       throw new Error(
         "Alert channel secret is stored in plaintext. Run the alert channel encryption migration before delivering.",
       );
     }
+
     return { webhookUrl: decryptAlertSecret(value, keyring) };
   }
+
   if (type === "telegram") {
     const value = (config as { botToken?: unknown; chatId?: unknown }).botToken;
+
     if (!isEncryptedAlertSecret(value)) {
       throw new Error(
         "Alert channel secret is stored in plaintext. Run the alert channel encryption migration before delivering.",
       );
     }
+
     return {
       botToken: decryptAlertSecret(value, keyring),
       chatId: (config as { chatId: string }).chatId,
     };
   }
+
   const secret = (config as { url: string; secret?: unknown }).secret;
+
   if (secret === undefined) return { url: (config as { url: string }).url };
+
   if (!isEncryptedAlertSecret(secret)) {
     throw new Error(
       "Alert channel secret is stored in plaintext. Run the alert channel encryption migration before delivering.",
     );
   }
+
   return { url: (config as { url: string }).url, secret: decryptAlertSecret(secret, keyring) };
 }
 
@@ -137,7 +144,9 @@ function deliveryFromRow(row: AlertDeliveryRow): AlertDelivery {
 
 export function channelConfigFromInput(input: AlertChannelInput): AlertChannelConfig {
   if (input.type === "slack" || input.type === "discord") return { webhookUrl: input.webhookUrl };
+
   if (input.type === "telegram") return { botToken: input.botToken, chatId: input.chatId };
+
   return input.secret === undefined ? { url: input.url } : { url: input.url, secret: input.secret };
 }
 
@@ -192,7 +201,9 @@ export async function createAlertChannel(
       createdBy,
     })
     .returning(publicColumns);
+
   if (row === undefined) throw new Error("Alert channel was not created");
+
   return channelFromRow(row);
 }
 
@@ -226,8 +237,9 @@ export async function deleteAlertChannel(
       .delete(alertChannel)
       .where(and(eq(alertChannel.projectId, projectId), eq(alertChannel.id, channelId)))
       .returning({ id: alertChannel.id });
+
     if (rows.length === 0) return false;
-    // Detach from rules so stored rules never reference a dead channel id.
+
     await tx
       .update(alertRule)
       .set({ channelIds: sql`array_remove(${alertRule.channelIds}, ${channelId})` })
@@ -245,6 +257,7 @@ export async function listAlertChannelsByIds(
   keyring: AlertSecretKeyring = loadAlertSecretKeyring(),
 ): Promise<StoredAlertChannel[]> {
   if (ids.length === 0) return [];
+
   const rows = await db
     .select()
     .from(alertChannel)
@@ -259,6 +272,7 @@ export async function createPendingDeliveries(
   channels: StoredAlertChannel[],
 ): Promise<AlertDelivery[]> {
   if (channels.length === 0) return [];
+
   const rows = await db.transaction(async (tx) => {
     const inserted = await tx
       .insert(alertDelivery)
@@ -267,11 +281,12 @@ export async function createPendingDeliveries(
           projectId,
           incidentId,
           channelId: channel.id,
-          channelName: channel.name, // snapshot: survives channel rename/deletion
+          channelName: channel.name,
           channelType: channel.type,
         })),
       )
       .returning();
+
     if (inserted.length > 0) {
       await tx.insert(jobOutbox).values(
         inserted.map((row) =>
@@ -283,6 +298,7 @@ export async function createPendingDeliveries(
         ),
       );
     }
+
     return inserted;
   });
   const byChannel = new Map(rows.map((row) => [row.channelId, row]));
@@ -330,7 +346,9 @@ export async function loadDeliveryForDispatch(
     .innerJoin(project, eq(project.id, alertDelivery.projectId))
     .where(eq(alertDelivery.id, deliveryId))
     .limit(1);
+
   if (row === undefined) return undefined;
+
   return {
     delivery: deliveryFromRow(row.delivery),
     channel: row.channel === null ? null : storedChannelFromRow(row.channel, keyring),
@@ -355,13 +373,20 @@ export async function markDeliveryFinished(
   attempts: number,
   error: string | null,
 ): Promise<void> {
-  await db
-    .update(alertDelivery)
-    .set({
-      status,
-      attempts,
-      error,
-      ...(status === "delivered" ? { deliveredAt: new Date() } : {}),
-    })
-    .where(eq(alertDelivery.id, deliveryId));
+  const updates: {
+    status: "delivered" | "failed";
+    attempts: number;
+    error: string | null;
+    deliveredAt?: Date;
+  } = {
+    status,
+    attempts,
+    error,
+  };
+
+  if (status === "delivered") {
+    updates.deliveredAt = new Date();
+  }
+
+  await db.update(alertDelivery).set(updates).where(eq(alertDelivery.id, deliveryId));
 }

@@ -13,6 +13,7 @@ export class SnapshotCache {
 
   collect(): Promise<void> {
     if (this.collecting !== undefined) return this.collecting;
+
     this.collecting = this.source
       .snapshot()
       .then((snapshot) => {

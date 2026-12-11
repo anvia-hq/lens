@@ -1,16 +1,5 @@
 import { z } from "zod";
 
-/**
- * Shared zod building blocks for query-string validation.
- *
- * zValidator("query") hands schemas `string` for keys occurring once and
- * `string[]` for repeated keys, while the parsers these schemas replaced read
- * via `c.req.query(key)`, which returns the first occurrence. The `firstValue`
- * wrapper keeps that behavior. Declare object fields in the same order the
- * checks used to run: the first zod issue is the error clients see.
- */
-
-/** Lowercased type shape hono's superRefine context satisfies. */
 interface IssueContext {
   addIssue: (issue: { code: "custom"; message: string }) => void;
 }
@@ -24,12 +13,10 @@ function emptyToUndefined(value: string | undefined): string | undefined {
   return value === undefined || value.length === 0 ? undefined : value;
 }
 
-/** Pass the first occurrence of a repeated key to the wrapped schema. */
 export function firstValue<S extends z.ZodType>(schema: S) {
   return z.preprocess((value) => (Array.isArray(value) ? value[0] : value), schema);
 }
 
-/** Optional ISO date string; empty values are treated as absent. */
 export function isoDate(key: "from" | "to") {
   return z.preprocess(
     (value) => emptyToUndefined(singleText(value)),
@@ -42,7 +29,6 @@ export function isoDate(key: "from" | "to") {
   );
 }
 
-/** Trimmed free-text filter capped at `max` characters; empty values are absent. */
 export function clippedText(key: string, max = 256) {
   return z.preprocess(
     (value) => emptyToUndefined(singleText(value)?.trim()),
@@ -53,7 +39,6 @@ export function clippedText(key: string, max = 256) {
   );
 }
 
-/** Trimmed enum value; empty values are absent. */
 export function trimmedEnum<const E extends readonly [string, ...string[]]>(
   values: E,
   message: string,
@@ -64,7 +49,6 @@ export function trimmedEnum<const E extends readonly [string, ...string[]]>(
   );
 }
 
-/** Non-negative finite number; empty values are treated as absent. */
 export function nonNegativeNumber(key: string) {
   const message = `${key} must be a non-negative number`;
   return z.preprocess(
@@ -76,11 +60,6 @@ export function nonNegativeNumber(key: string) {
   );
 }
 
-/**
- * Repeated multi-value filter: trimmed, empties dropped, capped at 50 entries,
- * then deduplicated — matching `c.req.queries(key)` parsers. With `allowed`,
- * entries must be members and the output narrows to the literal union.
- */
 export function valueList<const E extends readonly string[]>(
   queryKey: string,
   options?: { allowed?: E; allowedMessage?: string },
@@ -90,9 +69,14 @@ export function valueList<const E extends readonly string[]>(
   return z.preprocess(
     (value) => {
       if (value === undefined) return undefined;
-      const list = (Array.isArray(value) ? value : [value])
-        .map((entry) => entry.trim())
-        .filter(Boolean);
+
+      const raw = Array.isArray(value) ? value : [value];
+      const list: string[] = [];
+      for (const entry of raw) {
+        const trimmed = entry.trim();
+
+        if (trimmed) list.push(trimmed);
+      }
       return list.length > 0 ? list : undefined;
     },
     z
@@ -142,7 +126,6 @@ export function orderField() {
   );
 }
 
-/** Cross-field check: `from` must not parse after `to`. */
 export function fromBeforeTo(value: { from?: string; to?: string }, ctx: IssueContext) {
   if (
     value.from !== undefined &&
@@ -153,12 +136,12 @@ export function fromBeforeTo(value: { from?: string; to?: string }, ctx: IssueCo
   }
 }
 
-/** Cross-field checks: each `min` key must not exceed its `max` counterpart. */
 export function orderedPairs<K extends string>(pairs: readonly (readonly [K, K])[]) {
   return (value: { [P in K]?: number | undefined }, ctx: IssueContext) => {
     for (const [min, max] of pairs) {
       const low = value[min];
       const high = value[max];
+
       if (low !== undefined && high !== undefined && low > high) {
         ctx.addIssue({ code: "custom", message: `${min} must not exceed ${max}` });
       }
@@ -166,7 +149,25 @@ export function orderedPairs<K extends string>(pairs: readonly (readonly [K, K])
   };
 }
 
-/** Drop keys whose value is `undefined`, mirroring the old conditional filters. */
 export function stripUndefined<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T;
+}
+
+export function decodeCursor(cursor: string): { startedAt: string; traceId: string } | undefined {
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+
+    if (
+      !Array.isArray(parsed) ||
+      parsed.length !== 2 ||
+      typeof parsed[0] !== "string" ||
+      typeof parsed[1] !== "string"
+    ) {
+      return undefined;
+    }
+
+    return { startedAt: parsed[0], traceId: parsed[1] };
+  } catch {
+    return undefined;
+  }
 }

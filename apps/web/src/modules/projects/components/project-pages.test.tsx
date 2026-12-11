@@ -1,16 +1,10 @@
-// @vitest-environment happy-dom
-
-import { cleanup, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderWithRouter } from "../../../testing/render-with-router";
 import type { ConnectState } from "../hooks/use-connect";
 import type { ProjectSettingsState } from "../hooks/use-project-settings";
 import { ConnectContent } from "./connect-content";
 import { ProjectSettings } from "./project-settings";
-
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
-}));
 
 const project = {
   id: "project-alpha",
@@ -27,8 +21,8 @@ const project = {
 afterEach(cleanup);
 
 describe("simple project pages", () => {
-  it("keeps Connect focused on credentials and instrumentation", () => {
-    render(
+  it("keeps Connect focused on credentials and instrumentation", async () => {
+    await renderWithRouter(
       <ConnectContent
         state={
           {
@@ -43,6 +37,7 @@ describe("simple project pages", () => {
           } as unknown as ConnectState
         }
       />,
+      { initialEntry: "/project-alpha/connect" },
     );
 
     expect(screen.getByText("1. Add your credentials")).toBeTruthy();
@@ -53,8 +48,8 @@ describe("simple project pages", () => {
     );
   });
 
-  it("keeps Settings focused on keys and retention", () => {
-    render(
+  it("keeps Settings focused on keys and retention", async () => {
+    await renderWithRouter(
       <ProjectSettings
         state={
           {
@@ -73,6 +68,7 @@ describe("simple project pages", () => {
           } as unknown as ProjectSettingsState
         }
       />,
+      { initialEntry: "/project-alpha/settings" },
     );
 
     expect(screen.getByText("Ingestion keys")).toBeTruthy();

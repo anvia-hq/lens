@@ -35,12 +35,11 @@ export async function recordIngestionRejection(
   now = new Date(),
 ): Promise<void> {
   if (count <= 0) return;
+
   try {
     const redisKey = key(now, reason, 0);
     await redis.multi().incrby(redisKey, count).expire(redisKey, counterTtlSeconds).exec();
-  } catch {
-    // Ingestion must not fail because health counters are unavailable.
-  }
+  } catch {}
 }
 
 export async function readIngestionRejections(
@@ -57,6 +56,7 @@ export async function readIngestionRejections(
   const counters: Array<{ reason: string; count: number }> = [];
   for (const [index, reason] of reasons.entries()) {
     const count = Number(today[index] ?? 0) + Number(yesterday[index] ?? 0);
+
     if (Number.isFinite(count) && count > 0) counters.push({ reason, count });
   }
   return counters.sort(

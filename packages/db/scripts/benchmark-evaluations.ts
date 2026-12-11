@@ -1,4 +1,3 @@
-/** Synthetic-only benchmark: creates and drops its own database, never touches existing tables. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
@@ -10,7 +9,9 @@ import {
 } from "../src/evaluation-run-store.js";
 
 const url = process.env.CLICKHOUSE_URL;
+
 if (!url) throw new Error("Set CLICKHOUSE_URL to an isolated test ClickHouse instance");
+
 const connection = {
   url,
   username: process.env.CLICKHOUSE_USERNAME ?? "lens",
@@ -37,10 +38,11 @@ try {
   const folder = new URL("../migrations/clickhouse/", import.meta.url);
   for (const filename of (await readdir(folder)).filter((name) => name.endsWith(".sql")).sort()) {
     const sql = await readFile(new URL(filename, folder), "utf8");
-    for (const statement of sql
-      .split(/;\s*(?:\n|$)/)
-      .map((value) => value.trim())
-      .filter(Boolean)) {
+    for (const rawStatement of sql.split(/;\s*(?:\n|$)/)) {
+      const statement = rawStatement.trim();
+
+      if (!statement) continue;
+
       await setup.command({ query: statement });
     }
   }
@@ -76,7 +78,8 @@ try {
           const originalQuery = client.query.bind(client);
           const measured = new Proxy(client, {
             get(target, property) {
-              if (property !== "query") return Reflect.get(target, property);
+              if (property !== "query") return target[property as keyof ClickHouseClient];
+
               return async (params: Parameters<ClickHouseClient["query"]>[0]) => {
                 queries += 1;
                 active += 1;
@@ -96,24 +99,30 @@ try {
             peakRss = Math.max(peakRss, process.memoryUsage().rss);
           }, 5);
           const started = performance.now();
-          const result =
-            operation === "detail"
-              ? await getEvaluationRunDetail(measured, projectId, `candidate-${size}`)
-              : operation === "comparison"
-                ? await compareEvaluationRuns(
-                    measured,
-                    projectId,
-                    `candidate-${size}`,
-                    `baseline-${size}`,
-                  )
-                : await compareEvaluationRunAggregates(
-                    measured,
-                    projectId,
-                    `candidate-${size}`,
-                    `baseline-${size}`,
-                  );
+          const runOperation = () => {
+            switch (operation) {
+              case "detail":
+                return getEvaluationRunDetail(measured, projectId, `candidate-${size}`);
+              case "comparison":
+                return compareEvaluationRuns(
+                  measured,
+                  projectId,
+                  `candidate-${size}`,
+                  `baseline-${size}`,
+                );
+              case "gate":
+                return compareEvaluationRunAggregates(
+                  measured,
+                  projectId,
+                  `candidate-${size}`,
+                  `baseline-${size}`,
+                );
+            }
+          };
+          const result = await runOperation();
           clearInterval(sampler);
           assert(result);
+
           if ("caseChanges" in result) {
             assert.equal(result.caseChangeCounts.regressed, size / 2);
             assert.equal(result.caseChanges.length, 100);
@@ -122,6 +131,7 @@ try {
             assert.equal(result.results.length, 100);
             assert.equal(result.run.results, size);
           }
+
           const latencyMs = performance.now() - started;
           await setup.command({ query: "SYSTEM FLUSH LOGS" });
           const memory = await setup.query({
@@ -150,7 +160,8 @@ try {
         const originalQuery = client.query.bind(client);
         const cancellable = new Proxy(client, {
           get(target, property) {
-            if (property !== "query") return Reflect.get(target, property);
+            if (property !== "query") return target[property as keyof ClickHouseClient];
+
             return (params: Parameters<ClickHouseClient["query"]>[0]) => {
               if (params.query.includes("WITH per_run AS")) {
                 cancelTimer = setTimeout(() => {
@@ -158,6 +169,7 @@ try {
                   controller.abort();
                 }, 5);
               }
+
               return originalQuery(params);
             };
           },

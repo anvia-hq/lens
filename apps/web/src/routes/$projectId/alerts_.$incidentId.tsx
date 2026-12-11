@@ -11,8 +11,10 @@ export const Route = createFileRoute("/$projectId/alerts_/$incidentId")({
 function AlertIncidentPage() {
   const { incidentId } = Route.useParams();
   const state = useAlertIncident(incidentId);
+
   if (state.detail.isLoading) {
     return <FullPageMessage icon={<Bell />} text="Loading incident" contained />;
   }
+
   return <AlertIncidentView state={state} />;
 }

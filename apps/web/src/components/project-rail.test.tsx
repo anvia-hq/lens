@@ -1,23 +1,10 @@
-// @vitest-environment happy-dom
-
 import { TooltipProvider } from "@lens/ui/components/tooltip";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { ComponentProps } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import { ProjectContext } from "../modules/projects/hooks/use-project";
 import type { ProjectWithRole } from "../modules/projects/types";
+import { renderWithRouter } from "../testing/render-with-router";
 import { ProjectRail } from "./project-rail";
-
-type MockLinkProps = ComponentProps<"a"> & {
-  params?: { projectId: string };
-  search?: Record<string, never>;
-  to: string;
-};
-
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ params, search: _search, to, ...props }: MockLinkProps) =>
-    to === "/" ? <a href="/" {...props} /> : <a href={`/${params?.projectId}`} {...props} />,
-}));
 
 afterEach(cleanup);
 
@@ -46,15 +33,20 @@ const projects: ProjectWithRole[] = [
   },
 ];
 
+function renderRail(logoOnly = false) {
+  return renderWithRouter(
+    <TooltipProvider>
+      <ProjectContext.Provider value={{ project: projects[0] as ProjectWithRole, projects }}>
+        <ProjectRail logoOnly={logoOnly} />
+      </ProjectContext.Provider>
+    </TooltipProvider>,
+    { initialEntry: "/project-alpha" },
+  );
+}
+
 describe("ProjectRail", () => {
-  it("renders accessible project links and marks the active project", () => {
-    render(
-      <TooltipProvider>
-        <ProjectContext.Provider value={{ project: projects[0] as ProjectWithRole, projects }}>
-          <ProjectRail />
-        </ProjectContext.Provider>
-      </TooltipProvider>,
-    );
+  it("renders accessible project links and marks the active project", async () => {
+    await renderRail();
 
     const alpha = screen.getByRole("link", { name: "Switch to Alpha" });
     const beta = screen.getByRole("link", { name: "Switch to Beta" });
@@ -67,26 +59,14 @@ describe("ProjectRail", () => {
     expect(screen.getByText("B")).toBeTruthy();
   });
 
-  it("keeps long project lists in an independently scrollable navigation area", () => {
-    const { container } = render(
-      <TooltipProvider>
-        <ProjectContext.Provider value={{ project: projects[0] as ProjectWithRole, projects }}>
-          <ProjectRail />
-        </ProjectContext.Provider>
-      </TooltipProvider>,
-    );
+  it("keeps long project lists in an independently scrollable navigation area", async () => {
+    const { container } = await renderRail();
 
     expect(container.querySelector("nav")?.classList.contains("overflow-y-auto")).toBe(true);
   });
 
-  it("can render only the logo for workspace pages", () => {
-    render(
-      <TooltipProvider>
-        <ProjectContext.Provider value={{ project: projects[0] as ProjectWithRole, projects }}>
-          <ProjectRail logoOnly />
-        </ProjectContext.Provider>
-      </TooltipProvider>,
-    );
+  it("can render only the logo for workspace pages", async () => {
+    await renderRail(true);
 
     expect(screen.getByRole("link", { name: "Projects" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Switch to Alpha" })).toBeNull();
@@ -94,13 +74,7 @@ describe("ProjectRail", () => {
   });
 
   it("shows the full project name in a tooltip", async () => {
-    render(
-      <TooltipProvider>
-        <ProjectContext.Provider value={{ project: projects[0] as ProjectWithRole, projects }}>
-          <ProjectRail />
-        </ProjectContext.Provider>
-      </TooltipProvider>,
-    );
+    await renderRail();
 
     fireEvent.mouseEnter(screen.getByRole("link", { name: "Switch to Beta" }));
     expect(await screen.findByText("Beta")).toBeTruthy();

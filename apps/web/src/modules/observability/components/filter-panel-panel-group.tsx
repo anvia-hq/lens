@@ -11,14 +11,7 @@ import { Filter as SlidersHorizontal } from "@mynaui/icons-react";
 import type { ReactNode } from "react";
 import { usePanelLayout } from "../hooks/use-panel-layout";
 
-/**
- * The filters-sidebar layout shared by Traces, Runs, Threads, Experiments and Results.
- *
- * Keeping one implementation means the collapsed rail, its tooltip, the persisted drag width and
- * the mobile sheet cannot drift apart across the five pages that use it.
- */
 export function FilterPanelPanelGroup(props: {
-  /** Storage suffix, e.g. `traces`; also used to build unique panel ids. */
   storageKey: string;
   activeFilterCount: number;
   filterPanelCollapsed: boolean;

@@ -1,13 +1,14 @@
 import type { MetricsRangePreset } from "@lens/contracts";
 import { metricsRangePresets } from "@lens/contracts";
 import { Button } from "@lens/ui/components/button";
+import { FieldSetPrimitive } from "@lens/ui/components/field";
 
 export function RangeSelector(props: {
   value: MetricsRangePreset;
   onChange: (range: MetricsRangePreset) => void;
 }) {
   return (
-    <fieldset
+    <FieldSetPrimitive
       className="flex h-8 rounded-md border bg-background p-px"
       aria-label="Overview time range"
     >
@@ -24,6 +25,6 @@ export function RangeSelector(props: {
           {range}
         </Button>
       ))}
-    </fieldset>
+    </FieldSetPrimitive>
   );
 }

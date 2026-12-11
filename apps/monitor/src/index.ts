@@ -28,6 +28,7 @@ collectionTimer.unref();
 const server = createServer((request, response) => {
   void handleRequest(request, response).catch((error: unknown) => {
     logError("Monitor request failed", error);
+
     if (!response.headersSent) {
       response
         .writeHead(500, { "Content-Type": "application/json; charset=utf-8" })
@@ -44,25 +45,32 @@ server.keepAliveTimeout = 5_000;
 async function handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
   response.setHeader("Content-Type", "application/json; charset=utf-8");
   response.setHeader("Cache-Control", "no-store");
+
   if (request.method === "GET" && request.url === "/health/live") {
     response.writeHead(200).end(JSON.stringify({ status: "live" }));
     return;
   }
+
   if (request.method === "GET" && request.url === "/snapshot") {
     if (snapshots.latest() === undefined) await snapshots.collect();
+
     const snapshot = snapshots.latest();
+
     if (snapshot === undefined) {
       if (snapshots.error() !== undefined) {
         logError("Host metrics collection failed", snapshots.error());
       }
+
       response
         .writeHead(503)
         .end(JSON.stringify({ status: "unavailable", message: "Host metrics are unavailable" }));
     } else {
       response.writeHead(200).end(JSON.stringify(snapshot));
     }
+
     return;
   }
+
   response.writeHead(404).end(JSON.stringify({ status: "not_found" }));
 }
 
@@ -74,6 +82,7 @@ let shuttingDown = false;
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
     if (shuttingDown) return;
+
     shuttingDown = true;
     clearInterval(collectionTimer);
     const timer = setTimeout(() => {

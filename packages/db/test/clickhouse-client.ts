@@ -5,5 +5,6 @@ export function clickHouseClient(methods: {
   insert?: unknown;
   query?: unknown;
 }): ClickHouseClient {
-  return methods as unknown as ClickHouseClient;
+  const client: unknown = methods;
+  return client as ClickHouseClient;
 }

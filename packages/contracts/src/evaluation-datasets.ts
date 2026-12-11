@@ -34,7 +34,7 @@ export type EvaluationDatasetCase = {
 export type EvaluationDatasetDetail = {
   name: string;
   selectedVersion: EvaluationDatasetVersionSummary;
-  /** Catalog metadata; payload-derived analysis is available on selectedVersion only. */
+
   versions: Omit<EvaluationDatasetVersionSummary, "status" | "canonicalRunId">[];
   cases: EvaluationDatasetCase[];
   runs: EvaluationRunSummary[];
@@ -77,6 +77,7 @@ export const managedDatasetCaseImportSchema = z
     const seen = new Set<string>();
     for (const [index, item] of items.entries()) {
       const key = item.id.toLowerCase();
+
       if (seen.has(key)) {
         context.addIssue({
           code: "custom",
@@ -84,6 +85,7 @@ export const managedDatasetCaseImportSchema = z
           message: `Duplicate case ID: ${item.id}`,
         });
       }
+
       seen.add(key);
     }
   });

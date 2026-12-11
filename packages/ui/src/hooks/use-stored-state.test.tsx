@@ -1,5 +1,3 @@
-// @vitest-environment happy-dom
-
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -13,10 +11,6 @@ import {
   useStoredState,
 } from "./use-stored-state";
 
-/**
- * Minimal render harness. `@lens/ui` intentionally keeps React Testing Library out of its
- * dependencies, so these hook tests mount through `createRoot` the same way `ui.test.tsx` does.
- */
 type StoredState<T> = [T, (next: T | ((current: T) => T)) => void, () => void];
 
 function renderStoredState<T>(

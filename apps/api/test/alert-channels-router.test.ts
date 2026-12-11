@@ -1,45 +1,24 @@
 import type { AlertChannel, AlertChannelInput } from "@lens/contracts";
+import { AlertDeliveryError } from "@lens/notifications";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createAlertsRouter } from "../src/modules/alerts/router.js";
+import type { ApiDependencies, AppEnv } from "../src/utils/types.js";
 
-const access = vi.hoisted(() => ({ role: "owner" }));
+const access = { role: "owner" };
 
-const dbFunctions = vi.hoisted(() => ({
+const dbFunctions = {
   alertChannelCount: vi.fn(),
   createAlertChannel: vi.fn(),
   deleteAlertChannel: vi.fn(),
   getAlertChannelWithConfig: vi.fn(),
   listAlertChannels: vi.fn(),
   updateAlertChannel: vi.fn(),
-}));
+};
 
-const queueFunctions = vi.hoisted(() => ({
+const queueFunctions = {
   deliverAlert: vi.fn(),
-}));
-
-vi.mock("../src/utils/access.js", () => ({
-  requireProjectAccess: vi.fn().mockImplementation(() =>
-    Promise.resolve({
-      project: { id: "10000000-0000-4000-8000-000000000001", name: "Integration" },
-      role: access.role,
-    }),
-  ),
-  canManage: (role: string) => role === "owner" || role === "admin",
-}));
-
-vi.mock("@lens/db", async (importOriginal) => ({
-  ...(await importOriginal()),
-  ...dbFunctions,
-}));
-
-vi.mock("@lens/notifications", async (importOriginal) => ({
-  ...(await importOriginal()),
-  deliverAlert: queueFunctions.deliverAlert,
-}));
-
-import { AlertDeliveryError } from "@lens/notifications";
-import { createAlertsRouter } from "../src/modules/alerts/router.js";
-import type { ApiDependencies, AppEnv } from "../src/utils/types.js";
+};
 
 const projectId = "10000000-0000-4000-8000-000000000001";
 const channelId = "40000000-0000-4000-8000-000000000004";
@@ -207,11 +186,23 @@ function app() {
   });
   return api.route(
     "/projects",
-    createAlertsRouter({
-      postgres: { db: {} },
-      config: { PUBLIC_APP_URL: "http://localhost:3000" },
-      queues: {},
-      logger: { warn: vi.fn() },
-    } as unknown as ApiDependencies),
+    createAlertsRouter(
+      {
+        postgres: { db: {} },
+        config: { PUBLIC_APP_URL: "http://localhost:3000" },
+        queues: {},
+        logger: { warn: vi.fn() },
+      } as unknown as ApiDependencies,
+      {
+        requireProjectAccess: vi.fn().mockImplementation(() =>
+          Promise.resolve({
+            project: { id: projectId, name: "Integration" },
+            role: access.role,
+          }),
+        ) as never,
+        deliverAlert: queueFunctions.deliverAlert as never,
+        channels: dbFunctions as never,
+      },
+    ),
   );
 }

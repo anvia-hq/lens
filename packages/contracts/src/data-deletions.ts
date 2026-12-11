@@ -16,22 +16,24 @@ const traceIdSchema = z
 const sessionIdSchema = z.string().min(1).max(1_024);
 const evaluationRunIdSchema = z.string().min(1).max(128);
 
+const dataDeletionIdSchemas = {
+  trace: traceIdSchema,
+  session: sessionIdSchema,
+  evaluation_run: evaluationRunIdSchema,
+} as const;
+
 export const dataDeletionInputSchema = z
   .object({
     entityType: dataDeletionEntityTypeSchema,
     ids: z.array(z.string()).min(1).max(100),
   })
   .transform((value, context) => {
-    const schema =
-      value.entityType === "trace"
-        ? traceIdSchema
-        : value.entityType === "session"
-          ? sessionIdSchema
-          : evaluationRunIdSchema;
+    const schema = dataDeletionIdSchemas[value.entityType];
     const ids: string[] = [];
     const seen = new Set<string>();
     for (const [index, id] of value.ids.entries()) {
       const parsed = schema.safeParse(id);
+
       if (!parsed.success) {
         context.addIssue({
           code: "custom",
@@ -40,6 +42,7 @@ export const dataDeletionInputSchema = z
         });
         continue;
       }
+
       if (!seen.has(parsed.data)) {
         seen.add(parsed.data);
         ids.push(parsed.data);

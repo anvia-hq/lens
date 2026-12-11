@@ -1,5 +1,3 @@
-// @vitest-environment happy-dom
-
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { FacetFilterPanel, type FacetSection } from "./facet-filter-panel";
@@ -46,7 +44,6 @@ describe("FacetFilterPanel row order", () => {
     const { rerender } = render(panel({ options: initial }));
     expect(rows()).toEqual(["production", "standard", "dashboard"]);
 
-    // After ticking "standard" the server sorts it first and drops "dashboard"; no row may move or vanish.
     rerender(
       panel({
         selected: ["standard"],

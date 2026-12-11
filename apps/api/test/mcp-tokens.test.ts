@@ -5,19 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMcpTokensRouter } from "../src/modules/mcp-tokens/router.js";
 import type { ApiDependencies, AppEnv } from "../src/utils/types.js";
 
-const access = vi.hoisted(() => ({ role: "owner", organizationId: "org-1" }));
-
-vi.mock("../src/utils/access.js", () => ({
-  appMembership: vi.fn().mockImplementation(() =>
-    Promise.resolve({
-      membership: { role: access.role },
-      organization: { id: access.organizationId },
-    }),
-  ),
-  canManage: (role: string) => role === "owner" || role === "admin",
-  isUuid: (value: string) =>
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value),
-}));
+const access = { role: "owner", organizationId: "org-1" };
 
 beforeEach(() => {
   access.role = "owner";
@@ -129,15 +117,14 @@ describe("MCP token management", () => {
   ])("requires an owner or admin to %s tokens", async (_action, path, method) => {
     access.role = "member";
     const { app, insert, select, update } = testApp();
-    const response = await app.request(path, {
-      method,
-      ...(method === "POST"
-        ? {
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: "Denied" }),
-          }
-        : {}),
-    });
+    const requestInit: RequestInit = { method };
+
+    if (method === "POST") {
+      requestInit.headers = { "Content-Type": "application/json" };
+      requestInit.body = JSON.stringify({ name: "Denied" });
+    }
+
+    const response = await app.request(path, requestInit);
     expect(response.status).toBe(403);
     expect(insert).not.toHaveBeenCalled();
     expect(select).not.toHaveBeenCalled();
@@ -209,7 +196,17 @@ function testApp(seedRows?: Array<Record<string, unknown>>) {
     c.set("session", { user: { id: "user-1" } } as never);
     await next();
   });
-  app.route("/mcp-tokens", createMcpTokensRouter(deps));
+  app.route(
+    "/mcp-tokens",
+    createMcpTokensRouter(deps, {
+      appMembership: vi.fn().mockImplementation(() =>
+        Promise.resolve({
+          membership: { role: access.role },
+          organization: { id: access.organizationId },
+        }),
+      ) as never,
+    }),
+  );
   return {
     app,
     insert,

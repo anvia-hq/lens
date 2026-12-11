@@ -21,7 +21,7 @@ describe("trace status materialization", () => {
     expect(sql).toContain("max(span.ingest_version) AS summary_version");
     expect(sql).toContain("countIf(span.parent_span_id = '') > 0");
     expect(sql).toContain("'running') AS status");
-    // The latest Anvia run attempt decides, and a suspended attempt is still running.
+
     expect(sql).toContain(
       "if(argMaxIf(span.run_status, tuple(span.start_time, span.span_id), span.parent_span_id = '' AND span.run_status != '') = 'suspended', 'running'",
     );

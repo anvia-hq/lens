@@ -95,7 +95,7 @@ const alertsWorker = new Worker<EvaluateAlertsJob>(
   createAlertProcessor(processorDeps),
   { connection: alertsConnection, concurrency: 1 },
 );
-// HTTP-bound outbound deliveries; a small fixed pool matches the alerts worker.
+
 const dispatchWorker = new Worker<DispatchAlertJob>(
   queueNames.dispatch,
   createAlertDispatchProcessor(processorDeps),
@@ -151,6 +151,7 @@ async function setupAlertScheduler(maxAttempts = 5): Promise<void> {
         logger.error({ err: error, attempt }, "alert scheduler setup failed after retries");
         return;
       }
+
       const delayMs = 1_000 * 2 ** (attempt - 1);
       logger.warn({ err: error, attempt, retryInMs: delayMs }, "alert scheduler setup retrying");
       await new Promise<void>((resolve) => {
@@ -168,7 +169,7 @@ let shutdownPromise: Promise<void> | undefined;
 
 async function runShutdown(signal: string): Promise<void> {
   logger.info({ signal }, "shutting down");
-  // Stop advertising liveness before draining workers so health checks reflect drain immediately.
+
   const closeTasks = async () => {
     await workerHeartbeat.close().catch((err: unknown) => {
       logger.warn({ err }, "worker heartbeat close failed");

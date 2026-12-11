@@ -30,6 +30,7 @@ import {
   DialogTitle,
 } from "@lens/ui/components/dialog";
 import { Field, FieldDescription, FieldLabel } from "@lens/ui/components/field";
+import { Form } from "@lens/ui/components/form";
 import { Input } from "@lens/ui/components/input";
 import { SelectField } from "@lens/ui/components/select";
 import {
@@ -66,21 +67,31 @@ export function AlertsView({ state }: { state: AlertsState }) {
   const [channelDeleting, setChannelDeleting] = useState<AlertChannel | null>(null);
   const canManage = state.project.role === "owner" || state.project.role === "admin";
 
+  function renderAction() {
+    if (canManage && state.filters.tab === "rules") {
+      return (
+        <Button onClick={() => setEditing("new")}>
+          <Plus /> New rule
+        </Button>
+      );
+    }
+
+    if (canManage && state.filters.tab === "channels") {
+      return (
+        <Button onClick={() => setChannelEditing("new")}>
+          <Plus /> New channel
+        </Button>
+      );
+    }
+
+    return undefined;
+  }
+
   return (
     <Page
       title="Alerts"
       description="Catch runtime regressions and quality failures without leaving Lens."
-      action={
-        canManage && state.filters.tab === "rules" ? (
-          <Button onClick={() => setEditing("new")}>
-            <Plus /> New rule
-          </Button>
-        ) : canManage && state.filters.tab === "channels" ? (
-          <Button onClick={() => setChannelEditing("new")}>
-            <Plus /> New channel
-          </Button>
-        ) : undefined
-      }
+      action={renderAction()}
     >
       <Tabs
         value={state.filters.tab}
@@ -234,87 +245,97 @@ function IncidentList({ state }: { state: AlertsState }) {
         />
       </div>
       {state.incidents.error ? <ErrorAlert error={state.incidents.error} /> : null}
-      {state.incidents.isLoading ? (
-        <div className="overflow-hidden rounded-lg border">
-          <LoadingRows />
-        </div>
-      ) : incidents.length ? (
-        <div className="overflow-x-auto rounded-lg border bg-background">
-          <Table>
-            <TableHeader className="bg-muted/30">
-              <TableRow>
-                <TableHead>Alert</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Value</TableHead>
-                <TableHead>Triggered</TableHead>
-                <TableHead>Evidence</TableHead>
-                {state.filters.status === "active" ? (
-                  <TableHead className="text-right">Actions</TableHead>
-                ) : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {incidents.map((incident) => (
-                <TableRow key={incident.id}>
-                  <TableCell>
-                    <div className="grid min-w-60 gap-0.5">
-                      <Link
-                        className="font-medium hover:underline"
-                        to="/$projectId/alerts/$incidentId"
-                        params={{ projectId: state.project.id, incidentId: incident.id }}
-                        search={state.filters}
-                      >
-                        {incident.ruleName}
-                      </Link>
-                      <span className="text-xs text-muted-foreground">{incident.summary}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge incident={incident} />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">{formatValue(incident)}</TableCell>
-                  <TableCell className="whitespace-nowrap text-xs">
-                    {new Date(incident.firstTriggeredAt).toLocaleString()}
-                  </TableCell>
-                  <TableCell>
-                    <Evidence incident={incident} projectId={state.project.id} />
-                  </TableCell>
-                  {state.filters.status === "active" ? (
-                    <TableCell>
-                      <div className="flex justify-end gap-1">
-                        {incident.status === "open" ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={state.acknowledge.isPending}
-                            onClick={() => state.acknowledge.mutate(incident.id)}
+      {(() => {
+        if (state.incidents.isLoading) {
+          return (
+            <div className="overflow-hidden rounded-lg border">
+              <LoadingRows />
+            </div>
+          );
+        }
+
+        if (incidents.length) {
+          return (
+            <div className="overflow-x-auto rounded-lg border bg-background">
+              <Table>
+                <TableHeader className="bg-muted/30">
+                  <TableRow>
+                    <TableHead>Alert</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Value</TableHead>
+                    <TableHead>Triggered</TableHead>
+                    <TableHead>Evidence</TableHead>
+                    {state.filters.status === "active" ? (
+                      <TableHead className="text-right">Actions</TableHead>
+                    ) : null}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {incidents.map((incident) => (
+                    <TableRow key={incident.id}>
+                      <TableCell>
+                        <div className="grid min-w-60 gap-0.5">
+                          <Link
+                            className="font-medium hover:underline"
+                            to="/$projectId/alerts/$incidentId"
+                            params={{ projectId: state.project.id, incidentId: incident.id }}
+                            search={state.filters}
                           >
-                            <Check /> Acknowledge
-                          </Button>
-                        ) : null}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={state.resolve.isPending}
-                          onClick={() => state.resolve.mutate(incident.id)}
-                        >
-                          Resolve
-                        </Button>
-                      </div>
-                    </TableCell>
-                  ) : null}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      ) : (
-        <EmptyState
-          icon={<Bell />}
-          title={`No ${state.filters.status} alerts`}
-          text="Incidents will appear here when a rule is breached."
-        />
-      )}
+                            {incident.ruleName}
+                          </Link>
+                          <span className="text-xs text-muted-foreground">{incident.summary}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge incident={incident} />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{formatValue(incident)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-xs">
+                        {new Date(incident.firstTriggeredAt).toLocaleString()}
+                      </TableCell>
+                      <TableCell>
+                        <Evidence incident={incident} projectId={state.project.id} />
+                      </TableCell>
+                      {state.filters.status === "active" ? (
+                        <TableCell>
+                          <div className="flex justify-end gap-1">
+                            {incident.status === "open" ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                disabled={state.acknowledge.isPending}
+                                onClick={() => state.acknowledge.mutate(incident.id)}
+                              >
+                                <Check /> Acknowledge
+                              </Button>
+                            ) : null}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={state.resolve.isPending}
+                              onClick={() => state.resolve.mutate(incident.id)}
+                            >
+                              Resolve
+                            </Button>
+                          </div>
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          );
+        }
+
+        return (
+          <EmptyState
+            icon={<Bell />}
+            title={`No ${state.filters.status} alerts`}
+            text="Incidents will appear here when a rule is breached."
+          />
+        );
+      })()}
       {(state.incidents.data?.pageCount ?? 0) > 1 ? (
         <div className="flex items-center justify-end gap-2 text-base text-muted-foreground">
           <Button
@@ -349,13 +370,16 @@ function RuleList(props: {
   onDelete: (rule: AlertRule) => void;
 }) {
   const rules = props.state.rules.data?.items ?? [];
+
   if (props.state.rules.error) return <ErrorAlert error={props.state.rules.error} />;
+
   if (props.state.rules.isLoading)
     return (
       <div className="overflow-hidden rounded-lg border">
         <LoadingRows />
       </div>
     );
+
   if (!rules.length)
     return (
       <EmptyState
@@ -364,6 +388,7 @@ function RuleList(props: {
         text="Create a rule to watch runtime health or quality signals."
       />
     );
+
   return (
     <div className="overflow-x-auto rounded-lg border bg-background">
       <Table>
@@ -458,11 +483,12 @@ function RuleDialog(props: {
             Choose a signal and the condition that should open an incident.
           </DialogDescription>
         </DialogHeader>
-        <form
+        <Form
           id="alert-rule-form"
           className="grid max-h-[68vh] gap-4 overflow-y-auto px-6 py-5"
           onSubmit={(event) => {
             event.preventDefault();
+
             if (parsed.success && !props.saving) props.onSave(parsed.data);
           }}
         >
@@ -630,7 +656,7 @@ function RuleDialog(props: {
             <p className="text-base text-destructive">{parsed.error.issues[0]?.message}</p>
           ) : null}
           {props.error ? <ErrorAlert error={props.error} /> : null}
-        </form>
+        </Form>
         <DialogFooter className="border-t px-6 py-4">
           <Button variant="outline" type="button" onClick={props.onClose}>
             Cancel
@@ -688,12 +714,16 @@ export function ruleInput(draft: RuleDraft): unknown {
     enabled: draft.enabled,
     channelIds: draft.channelIds,
   };
+
   if (draft.kind === "failed_quality_gate") return { ...base, qualityGateId: draft.qualityGateId };
+
   const scope = {
     environment: draft.environment || undefined,
     serviceName: draft.serviceName || undefined,
   };
+
   if (draft.kind === "failed_human_review") return { ...base, ...scope };
+
   const runtime = {
     ...base,
     ...scope,
@@ -712,37 +742,37 @@ function isRuntime(kind: AlertRuleKind) {
   );
 }
 
+function statusBadgeVariant(status: AlertIncident["status"]) {
+  if (status === "open") return "destructive";
+
+  if (status === "acknowledged") return "secondary";
+
+  return "outline";
+}
+
 function StatusBadge({ incident }: { incident: AlertIncident }) {
-  return (
-    <Badge
-      variant={
-        incident.status === "open"
-          ? "destructive"
-          : incident.status === "acknowledged"
-            ? "secondary"
-            : "outline"
-      }
-    >
-      {incident.status}
-    </Badge>
-  );
+  return <Badge variant={statusBadgeVariant(incident.status)}>{incident.status}</Badge>;
 }
 
 function formatValue(incident: AlertIncident) {
   if (incident.observedValue === null) return "—";
+
   if (incident.kind === "trace_p95_latency_ms")
     return `P95 ${Math.round(incident.observedValue)} ms / ${Math.round(incident.threshold ?? 0)} ms`;
+
   return `${(incident.observedValue * 100).toFixed(1)}% / ${((incident.threshold ?? 0) * 100).toFixed(1)}%`;
 }
 
 function Evidence({ incident, projectId }: { incident: AlertIncident; projectId: string }) {
   const evidence = incident.evidence;
+
   if (evidence.traceIds?.length)
     return (
       <span className="whitespace-nowrap text-xs text-muted-foreground">
         {evidence.traceIds.length} {evidence.traceIds.length === 1 ? "trace" : "traces"}
       </span>
     );
+
   if (evidence.qualityGateId && evidence.candidateRunId && evidence.baselineRunId)
     return (
       <Button
@@ -763,11 +793,13 @@ function Evidence({ incident, projectId }: { incident: AlertIncident; projectId:
         Open comparison
       </Button>
     );
+
   return <span className="text-muted-foreground">—</span>;
 }
 
 function scopeLabel(rule: AlertRule) {
   if (rule.kind === "failed_quality_gate") return "Selected gate";
+
   const scopes = [
     rule.environment,
     rule.serviceName,
@@ -779,7 +811,9 @@ function scopeLabel(rule: AlertRule) {
 function conditionLabel(rule: AlertRule, gates: QualityGate[]) {
   if (rule.kind === "failed_quality_gate")
     return gates.find((gate) => gate.id === rule.qualityGateId)?.name ?? "Deleted gate";
+
   if (rule.kind === "failed_human_review") return "Any failed review";
+
   const threshold =
     rule.kind === "trace_p95_latency_ms" ? `${rule.threshold} ms` : `${rule.threshold * 100}%`;
   return `${threshold} over ${rule.windowMinutes}m · min ${rule.minimumSamples}`;

@@ -13,6 +13,7 @@ function run(command, args, options = {}) {
   if (interrupted && !options.duringCleanup) {
     return Promise.reject(new Error("Integration tests interrupted"));
   }
+
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       env: options.env ?? process.env,
@@ -20,6 +21,7 @@ function run(command, args, options = {}) {
       // Own the output pipes so 'close' waits for pnpm's descendants as well as its parent.
       stdio: ["ignore", "pipe", "pipe"],
     });
+
     if (!options.duringCleanup) {
       runningCommands.set(
         child,
@@ -31,6 +33,7 @@ function run(command, args, options = {}) {
         }),
       );
     }
+
     let stdout = "";
     child.stdout?.on("data", (chunk) => {
       if (options.capture) stdout += chunk;
@@ -52,7 +55,9 @@ async function retry(operation, attempts = 5) {
       return await operation();
     } catch (error) {
       if (interrupted) throw error;
+
       lastError = error;
+
       if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, 1_000));
     }
   }
@@ -64,7 +69,9 @@ async function publishedPort(service, containerPort) {
     capture: true,
   });
   const match = value.match(/:(\d+)$/);
+
   if (match?.[1] === undefined) throw new Error(`Could not resolve ${service}:${containerPort}`);
+
   return match[1];
 }
 
@@ -94,6 +101,7 @@ async function stopCommands() {
         if (error.code !== "ESRCH") throw error;
       }
     }
+
     if (signal === "SIGTERM") await settleCommands(2_000);
   }
   // Descendants may hold stdio open after the pnpm/Compose parent exits.
@@ -111,6 +119,7 @@ function down() {
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
     if (interrupted) return;
+
     interrupted = true;
     interruption = (async () => {
       await stopCommands();
@@ -143,6 +152,7 @@ try {
 
   await new Promise((resolve) => setTimeout(resolve, 3_000));
   await retry(() => run("pnpm", ["--filter", "@lens/db", "db:migrate"], { env }));
+
   if (coverage) {
     await run("pnpm", ["--filter", "@lens/db", "--filter", "@lens/queue", "test:coverage"], {
       env,
@@ -161,6 +171,7 @@ try {
       env,
     });
   }
+
   await run("pnpm", ["--filter", "@lens/worker", "exec", "vitest", "run", "test/integration"], {
     env,
   });
@@ -168,13 +179,16 @@ try {
   failure = error;
 } finally {
   if (interruption) await interruption;
+
   try {
     await stopCommands();
     await down();
   } catch (error) {
     // Preserve the test failure while still making teardown errors visible.
+
     if (failure) console.error("Integration test cleanup failed:", error);
     else failure = error;
   }
 }
+
 if (failure) throw failure;

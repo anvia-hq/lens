@@ -279,10 +279,30 @@ function metricsSummary(
 
 type ResolvedMetricsRange = Metrics["range"] & { bucketMs: number };
 
+const metricsPresetConfig: Record<
+  MetricsRangePreset,
+  { durationMs: number; bucket: MetricsBucket }
+> = {
+  "24h": { durationMs: 86_400_000, bucket: "hour" },
+  "7d": { durationMs: 604_800_000, bucket: "6hours" },
+  "30d": { durationMs: 2_592_000_000, bucket: "day" },
+};
+
+const metricsBucketDurationMs: Record<MetricsBucket, number> = {
+  hour: 3_600_000,
+  "6hours": 21_600_000,
+  day: 86_400_000,
+};
+
+const metricsBucketIntervalSql: Record<MetricsBucket, string> = {
+  hour: "INTERVAL 1 HOUR",
+  "6hours": "INTERVAL 6 HOUR",
+  day: "INTERVAL 1 DAY",
+};
+
 function resolveMetricsRange(preset: MetricsRangePreset, now: Date): ResolvedMetricsRange {
-  const durationMs = preset === "24h" ? 86_400_000 : preset === "7d" ? 604_800_000 : 2_592_000_000;
-  const bucket: MetricsBucket = preset === "24h" ? "hour" : preset === "7d" ? "6hours" : "day";
-  const bucketMs = bucket === "hour" ? 3_600_000 : bucket === "6hours" ? 21_600_000 : 86_400_000;
+  const { durationMs, bucket } = metricsPresetConfig[preset];
+  const bucketMs = metricsBucketDurationMs[bucket];
   const toMs = now.getTime();
   const fromMs = toMs - durationMs;
   return {
@@ -297,11 +317,7 @@ function resolveMetricsRange(preset: MetricsRangePreset, now: Date): ResolvedMet
 }
 
 function metricsIntervalSql(bucket: MetricsBucket): string {
-  return bucket === "hour"
-    ? "INTERVAL 1 HOUR"
-    : bucket === "6hours"
-      ? "INTERVAL 6 HOUR"
-      : "INTERVAL 1 DAY";
+  return metricsBucketIntervalSql[bucket];
 }
 
 function fillMetricSeries(

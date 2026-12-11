@@ -198,83 +198,100 @@ function EvaluationResultExplorerTable(props: {
         {props.actions}
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-auto">
-        {props.error ? (
-          <div className="p-4">
-            <ErrorAlert error={props.error} />
-          </div>
-        ) : props.loading ? (
-          <LoadingRows />
-        ) : props.data?.items.length ? (
-          <Table className="w-full">
-            <TableHeader className="sticky top-0 z-10 bg-background">
-              <TableRow>
-                {props.filters.columns.map((column) => {
-                  const field = sortFields[column];
-                  return (
-                    <TableHead
-                      key={column}
-                      aria-sort={
-                        props.filters.sort === field
-                          ? props.filters.order === "asc"
-                            ? "ascending"
-                            : "descending"
-                          : undefined
-                      }
+        {(() => {
+          if (props.error) {
+            return (
+              <div className="p-4">
+                <ErrorAlert error={props.error} />
+              </div>
+            );
+          }
+
+          if (props.loading) return <LoadingRows />;
+
+          if (props.data?.items.length) {
+            return (
+              <Table className="w-full">
+                <TableHeader className="sticky top-0 z-10 bg-background">
+                  <TableRow>
+                    {props.filters.columns.map((column) => {
+                      const field = sortFields[column];
+                      return (
+                        <TableHead
+                          key={column}
+                          aria-sort={ariaSortValue(
+                            props.filters.sort === field,
+                            props.filters.order,
+                          )}
+                        >
+                          {field ? (
+                            <SortHeaderButton
+                              label={columnLabels[column]}
+                              active={props.filters.sort === field}
+                              order={props.filters.order}
+                              onClick={() => sort(field)}
+                            />
+                          ) : (
+                            columnLabels[column]
+                          )}
+                        </TableHead>
+                      );
+                    })}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {props.data.items.map((result) => (
+                    <TableRow
+                      aria-label={`Open ${result.metricName} result for ${result.caseId ?? result.suiteName}`}
+                      className="cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      data-state={props.selectedResultId === result.id ? "selected" : undefined}
+                      key={result.id}
+                      tabIndex={0}
+                      onClick={(event) => {
+                        if ((event.target as HTMLElement).closest("a, button, input, select"))
+                          return;
+
+                        props.onSelectResult(result);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+
+                        if (event.key !== "Enter" && event.key !== " ") return;
+
+                        event.preventDefault();
+                        props.onSelectResult(result);
+                      }}
                     >
-                      {field ? (
-                        <SortHeaderButton
-                          label={columnLabels[column]}
-                          active={props.filters.sort === field}
-                          order={props.filters.order}
-                          onClick={() => sort(field)}
-                        />
-                      ) : (
-                        columnLabels[column]
-                      )}
-                    </TableHead>
-                  );
-                })}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {props.data.items.map((result) => (
-                <TableRow
-                  aria-label={`Open ${result.metricName} result for ${result.caseId ?? result.suiteName}`}
-                  className="cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  data-state={props.selectedResultId === result.id ? "selected" : undefined}
-                  key={result.id}
-                  tabIndex={0}
-                  onClick={(event) => {
-                    if ((event.target as HTMLElement).closest("a, button, input, select")) return;
-                    props.onSelectResult(result);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.target !== event.currentTarget) return;
-                    if (event.key !== "Enter" && event.key !== " ") return;
-                    event.preventDefault();
-                    props.onSelectResult(result);
-                  }}
-                >
-                  {props.filters.columns.map((column) => (
-                    <TableCell key={column}>
-                      {resultCell(result, column, props.projectId)}
-                    </TableCell>
+                      {props.filters.columns.map((column) => (
+                        <TableCell key={column}>
+                          {resultCell(result, column, props.projectId)}
+                        </TableCell>
+                      ))}
+                    </TableRow>
                   ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : (
-          <EmptyState
-            icon={<Flask />}
-            title="No evaluation results"
-            text="Try another filter or report an evaluation from @anvia/lens."
-          />
-        )}
+                </TableBody>
+              </Table>
+            );
+          }
+
+          return (
+            <EmptyState
+              icon={<Flask />}
+              title="No evaluation results"
+              text="Try another filter or report an evaluation from @anvia/lens."
+            />
+          );
+        })()}
       </div>
       <ResultPagination data={props.data} filters={props.filters} onChange={props.onChange} />
     </div>
   );
+}
+
+function ariaSortValue(active: boolean, order: "asc" | "desc") {
+  if (!active) return undefined;
+
+  return order === "asc" ? "ascending" : "descending";
 }
 
 function resultCell(
@@ -283,35 +300,47 @@ function resultCell(
   projectId: string,
 ): ReactNode {
   if (column === "timestamp") return <TableTimestamp value={result.timestamp} />;
+
   if (column === "suite")
     return (
       <span className="block max-w-48 truncate font-medium" title={result.suiteName}>
         {result.suiteName}
       </span>
     );
+
   if (column === "case")
     return (
       <span className="block max-w-48 truncate font-mono" title={result.caseId ?? undefined}>
         {result.caseId ?? "—"}
       </span>
     );
+
   if (column === "metricName")
     return <span title={result.explanation ?? undefined}>{result.metricName}</span>;
+
   if (column === "outcome") return <OutcomeBadge outcome={result.outcome} />;
+
   if (column === "value")
     return <span className="font-mono">{formatEvaluationResultValue(result)}</span>;
+
   if (column === "environment") return result.environment;
+
   if (column === "release") return result.release ?? "—";
+
   if (column === "traceId")
     return <EntityLink projectId={projectId} id={result.traceId} kind="trace" />;
+
   if (column === "runId") return <EntityLink projectId={projectId} id={result.runId} kind="run" />;
+
   if (column === "serviceName") return result.serviceName;
+
   if (column === "explanation")
     return (
       <span className="block max-w-72 truncate" title={result.explanation ?? undefined}>
         {result.explanation ?? "—"}
       </span>
     );
+
   if (column === "observationId")
     return result.observationId ? (
       <span className="font-mono" title={result.observationId}>
@@ -320,15 +349,19 @@ function resultCell(
     ) : (
       "—"
     );
+
   if (column === "source") return formatEvaluationSource(result.source);
+
   if (column === "resultId") {
     return <span className="whitespace-nowrap font-mono text-primary">{result.id}</span>;
   }
+
   return null;
 }
 
 function EntityLink(props: { projectId: string; id: string | null; kind: "trace" | "run" }) {
   if (!props.id) return <span className="text-muted-foreground">—</span>;
+
   return props.kind === "trace" ? (
     <Link
       className="font-mono text-primary hover:underline"

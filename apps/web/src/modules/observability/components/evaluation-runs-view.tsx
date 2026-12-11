@@ -259,79 +259,86 @@ function EvaluationRunExplorerTable(props: {
         {props.actions}
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-auto">
-        {props.error ? (
-          <div className="p-4">
-            <ErrorAlert error={props.error} />
-          </div>
-        ) : props.loading ? (
-          <LoadingRows />
-        ) : props.data?.items.length ? (
-          <Table className="w-full">
-            <TableHeader className="sticky top-0 z-10 bg-background">
-              <TableRow>
-                <TableHead className="w-10 pl-4">
-                  <Checkbox
-                    aria-label="Select all visible evaluation runs"
-                    checked={
-                      props.data.items.length > 0 &&
-                      props.data.items.every((run) =>
-                        props.selectedRuns.some((selected) => selected.id === run.id),
-                      )
-                    }
-                    onCheckedChange={(checked) =>
-                      props.onVisibleSelectionChange(props.data?.items ?? [], checked === true)
-                    }
-                  />
-                </TableHead>
-                {props.filters.columns.map((column) => {
-                  const field = sortFields[column];
-                  return (
-                    <TableHead
-                      key={column}
-                      aria-sort={
-                        props.filters.sort === field
-                          ? props.filters.order === "asc"
-                            ? "ascending"
-                            : "descending"
-                          : undefined
-                      }
-                    >
-                      {field ? (
-                        <SortHeaderButton
-                          label={columnLabels[column]}
-                          active={props.filters.sort === field}
-                          order={props.filters.order}
-                          onClick={() => sort(field)}
-                        />
-                      ) : (
-                        columnLabels[column]
-                      )}
+        {(() => {
+          if (props.error) {
+            return (
+              <div className="p-4">
+                <ErrorAlert error={props.error} />
+              </div>
+            );
+          }
+
+          if (props.loading) return <LoadingRows />;
+
+          if (props.data?.items.length) {
+            return (
+              <Table className="w-full">
+                <TableHeader className="sticky top-0 z-10 bg-background">
+                  <TableRow>
+                    <TableHead className="w-10 pl-4">
+                      <Checkbox
+                        aria-label="Select all visible evaluation runs"
+                        checked={
+                          props.data.items.length > 0 &&
+                          props.data.items.every((run) =>
+                            props.selectedRuns.some((selected) => selected.id === run.id),
+                          )
+                        }
+                        onCheckedChange={(checked) =>
+                          props.onVisibleSelectionChange(props.data?.items ?? [], checked === true)
+                        }
+                      />
                     </TableHead>
-                  );
-                })}
-                {props.canManage ? <TableHead className="w-10" /> : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {props.data.items.map((run) => (
-                <RunRow
-                  key={run.id}
-                  run={run}
-                  columns={props.filters.columns}
-                  selectedRuns={props.selectedRuns}
-                  onSelectionChange={props.onSelectionChange}
-                  onDelete={props.canManage ? () => props.onDelete([run.id]) : undefined}
-                />
-              ))}
-            </TableBody>
-          </Table>
-        ) : (
-          <EmptyState
-            icon={<Flask />}
-            title="No evaluation runs"
-            text="Try another filter or execute runEvalSuite()."
-          />
-        )}
+                    {props.filters.columns.map((column) => {
+                      const field = sortFields[column];
+                      return (
+                        <TableHead
+                          key={column}
+                          aria-sort={ariaSortValue(
+                            props.filters.sort === field,
+                            props.filters.order,
+                          )}
+                        >
+                          {field ? (
+                            <SortHeaderButton
+                              label={columnLabels[column]}
+                              active={props.filters.sort === field}
+                              order={props.filters.order}
+                              onClick={() => sort(field)}
+                            />
+                          ) : (
+                            columnLabels[column]
+                          )}
+                        </TableHead>
+                      );
+                    })}
+                    {props.canManage ? <TableHead className="w-10" /> : null}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {props.data.items.map((run) => (
+                    <RunRow
+                      key={run.id}
+                      run={run}
+                      columns={props.filters.columns}
+                      selectedRuns={props.selectedRuns}
+                      onSelectionChange={props.onSelectionChange}
+                      onDelete={props.canManage ? () => props.onDelete([run.id]) : undefined}
+                    />
+                  ))}
+                </TableBody>
+              </Table>
+            );
+          }
+
+          return (
+            <EmptyState
+              icon={<Flask />}
+              title="No evaluation runs"
+              text="Try another filter or execute runEvalSuite()."
+            />
+          );
+        })()}
       </div>
       <ExplorerPagination
         noun="runs"
@@ -342,6 +349,12 @@ function EvaluationRunExplorerTable(props: {
       />
     </div>
   );
+}
+
+function ariaSortValue(active: boolean, order: "asc" | "desc") {
+  if (!active) return undefined;
+
+  return order === "asc" ? "ascending" : "descending";
 }
 
 function RunRow(props: {
@@ -385,6 +398,7 @@ function RunRow(props: {
 
 function runCell(run: EvaluationRunSummary, column: EvaluationRunColumnId): ReactNode {
   if (column === "startedAt") return <TableTimestamp value={run.startedAt} />;
+
   if (column === "runId") {
     return (
       <Link
@@ -396,6 +410,7 @@ function runCell(run: EvaluationRunSummary, column: EvaluationRunColumnId): Reac
       </Link>
     );
   }
+
   if (column === "suite") {
     return (
       <Link
@@ -407,23 +422,35 @@ function runCell(run: EvaluationRunSummary, column: EvaluationRunColumnId): Reac
       </Link>
     );
   }
+
   if (column === "status") return <EvaluationRunStatusBadge status={run.status} />;
+
   if (column === "release") return run.release ?? "Unreleased";
+
   if (column === "evaluatedCases") return formatNumber(run.evaluatedCases);
+
   if (column === "passRate") return run.results > 0 ? `${(run.passRate * 100).toFixed(1)}%` : "—";
+
   if (column === "durationMs")
     return run.durationMs === null ? "—" : formatDuration(run.durationMs);
+
   if (column === "environment") return run.environment;
+
   if (column === "dataset")
     return run.datasetName
       ? `${run.datasetName}${run.datasetVersion ? `@${run.datasetVersion}` : ""}`
       : "—";
+
   if (column === "results") return formatNumber(run.results);
+
   if (column === "p95LatencyMs")
     return run.p95LatencyMs === null ? "—" : formatDuration(run.p95LatencyMs);
+
   if (column === "averageTotalTokens")
     return run.averageTotalTokens === null ? "—" : formatNumber(run.averageTotalTokens);
+
   if (column === "traceCoverage") return `${(run.traceCoverage * 100).toFixed(1)}%`;
+
   return null;
 }
 

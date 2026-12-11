@@ -12,7 +12,7 @@ export function useOverview() {
   const { project } = useObservabilityProject();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as OverviewSearch;
-  // The stored cadence wins; until the user picks one, follow the range-aware default.
+
   const [refreshInterval, setRefreshInterval] = useRefreshInterval(
     "overview",
     adaptiveRefreshInterval(search.range),
@@ -20,6 +20,7 @@ export function useOverview() {
   const [rangeChanged, setRangeChanged] = useState(search.range);
   useEffect(() => {
     if (rangeChanged === search.range) return;
+
     setRangeChanged(search.range);
     setRefreshInterval(adaptiveRefreshInterval(search.range));
   }, [rangeChanged, search.range, setRefreshInterval]);

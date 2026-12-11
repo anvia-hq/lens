@@ -23,13 +23,16 @@ const initialFiles = new Set();
 
 function collectInitialFiles(item) {
   if (initialFiles.has(item.file)) return;
+
   initialFiles.add(item.file);
 
   for (const importedKey of item.imports ?? []) {
     const imported = manifestByFile.get(importedKey);
+
     if (!imported) {
       throw new Error(`Manifest import ${importedKey} is missing`);
     }
+
     collectInitialFiles(imported);
   }
 }
@@ -46,7 +49,9 @@ const oversizedChunks = [];
 const oversizedGraphWorkers = [];
 for (const file of await readdir(assetDirectory)) {
   if (!file.endsWith(".js")) continue;
+
   const size = (await stat(join(assetDirectory.pathname, file))).size;
+
   if (graphLayoutWorkerPrefixes.some((prefix) => file.startsWith(prefix))) {
     if (size > graphLayoutWorkerBudget) oversizedGraphWorkers.push({ file, size });
   } else if (size > chunkBudget) {
@@ -62,11 +67,13 @@ console.log(`Largest allowed JavaScript chunk: ${formatKiB(chunkBudget)} minifie
 console.log(`Largest allowed trace graph worker: ${formatKiB(graphLayoutWorkerBudget)} minified`);
 
 const failures = [];
+
 if (initialGzipBytes > initialGzipBudget) {
   failures.push(
     `initial JavaScript is ${formatKiB(initialGzipBytes)} gzip (budget: ${formatKiB(initialGzipBudget)})`,
   );
 }
+
 if (oversizedChunks.length > 0) {
   failures.push(
     `oversized chunks: ${oversizedChunks
@@ -74,6 +81,7 @@ if (oversizedChunks.length > 0) {
       .join(", ")}`,
   );
 }
+
 if (oversizedGraphWorkers.length > 0) {
   failures.push(
     `oversized trace graph workers: ${oversizedGraphWorkers

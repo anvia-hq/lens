@@ -2,7 +2,6 @@ import { Agent } from "@anvia/core/agent";
 import { LensClient } from "@anvia/lens";
 import { createLiveModel } from "../_shared/model";
 
-// Full capture makes the synthetic prompt and response visible in Lens.
 const model = createLiveModel();
 const tracing = new LensClient();
 const agent = new Agent({
@@ -18,9 +17,11 @@ const agent = new Agent({
 
 try {
   const response = await agent.generate({ prompt: "What does observability add to an AI agent?" });
+
   if (response.type !== "response") {
     throw new Error(`Agent did not produce a response: ${response.type}`);
   }
+
   await tracing.flush();
 
   console.log(response.output);

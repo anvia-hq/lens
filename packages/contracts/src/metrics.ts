@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { TraceSummary } from "./telemetry.js";
+import type { TraceSummary } from "./telemetry-traces.js";
 
 export const metricsRangePresets = ["24h", "7d", "30d"] as const;
 export type MetricsRangePreset = (typeof metricsRangePresets)[number];

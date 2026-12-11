@@ -23,14 +23,8 @@ type OtlpBody = {
   }>;
 };
 
-/** One durable run as exported by `@anvia/lens`: OTLP request bodies grouped by flush. */
 type Capture = { traceId: string; phases: OtlpBody[][] };
 
-/**
- * OTLP/HTTP JSON bodies captured from `@anvia/durable` runs observed by `LensClient.observer()`.
- * `approval` and `approvalFailed` have two phases: the attempt that suspended for approval, then
- * the resumed attempt, which completes or fails.
- */
 const captures = JSON.parse(
   readFileSync(new URL("../fixtures/anvia-durable-otlp.json", import.meta.url), "utf8"),
 ) as Record<
@@ -38,18 +32,12 @@ const captures = JSON.parse(
   Capture
 >;
 
-/**
- * Two chats observed through one `LensClient`. The first chat (`chat-7f3a`, user-1) has two turns,
- * the second pausing for approval and resuming, a two-round goal, and a spawned subagent, each in
- * its own durable execution session. The second chat (`chat-91c2`, user-2) has one turn.
- */
 const chatSession = JSON.parse(
   readFileSync(new URL("../fixtures/anvia-chat-session-otlp.json", import.meta.url), "utf8"),
 ) as OtlpBody[];
 
 const legacyParent = "0000000000000001";
 
-/** The same run as `@anvia/otel` 1.2.2 exported it: every run root points at a missing parent. */
 function legacy(capture: Capture): Capture {
   const copy = structuredClone(capture);
   for (const span of copy.phases.flat().flatMap(spansOf)) {
@@ -94,7 +82,6 @@ describe("Anvia durable run status", () => {
     });
   }
 
-  /** Mirrors the worker: insert a flush's spans, then rematerialize the trace. */
   async function ingest(projectId: string, capture: Capture, phase: number) {
     await insertSpans(clickhouse, normalize(projectId, capture.phases[phase] ?? []));
     await materializeTrace(clickhouse, projectId, capture.traceId);
@@ -105,7 +92,7 @@ describe("Anvia durable run status", () => {
     ["completed", "ok", 2, 1],
     ["failed", "error", 1, 0],
     ["cancelled", "error", 1, 0],
-    // A failed attempt retried to completion; restored steps are not exported again.
+
     ["retried", "ok", 3, 1],
   ] as const)("materializes a %s run as %s", async (name, status, generations, tools) => {
     const capture = captures[name];
@@ -123,7 +110,6 @@ describe("Anvia durable run status", () => {
     const projectId = project();
     const capture = captures.approval;
 
-    // Every span of the suspended attempt has ended, but the run is waiting for approval.
     expect(await ingest(projectId, capture, 0)).toMatchObject({ status: "running" });
     expect(await ingest(projectId, capture, 1)).toMatchObject({
       status: "ok",
@@ -177,7 +163,6 @@ describe("Anvia durable run status", () => {
         }))
         .sort((left, right) => left.sessionId.localeCompare(right.sessionId)),
     ).toEqual([
-      // Two turns, two goal rounds, and one subagent; the resumed approval adds no trace.
       { sessionId: "chat-7f3a", userId: "user-1", traceCount: 5, status: "success" },
       { sessionId: "chat-91c2", userId: "user-2", traceCount: 1, status: "success" },
     ]);
@@ -189,7 +174,7 @@ describe("Anvia durable run status", () => {
   it("repairs stored placeholder-parent traces when the migration runs", async () => {
     const projectId = project();
     const capture = legacy(captures.completed);
-    // Rows as stored before this release: the placeholder parent hides the root.
+
     const stored = normalize(projectId, capture.phases[0] ?? []).map((span) =>
       span.name === "agent.run" ? { ...span, parentSpanId: legacyParent } : span,
     );
@@ -211,7 +196,6 @@ describe("Anvia durable run status", () => {
       status: "ok",
     });
 
-    // A queued update has a newer ingest version, but predates the migration's wall clock.
     const updated = stored.map((span) => ({
       ...span,
       parentSpanId: span.parentSpanId === legacyParent ? null : span.parentSpanId,
@@ -229,7 +213,9 @@ describe("Anvia durable run status", () => {
   it("keeps repriced costs visible without outranking a late-span materialization", async () => {
     const projectId = project();
     const [base] = normalize(projectId, captures.completed.phases[0] ?? []);
+
     if (base === undefined) throw new Error("Expected a captured span");
+
     const version = BigInt(Date.now() - 60_000) * 1_000_000n;
     const span: NormalizedSpan = {
       ...base,
@@ -266,7 +252,6 @@ describe("Anvia durable run status", () => {
       totalCost: 4,
     });
 
-    // Both versions are older than recalculation time; the late span is only one tick newer.
     await insertSpans(
       clickhouse,
       applyModelPrices(

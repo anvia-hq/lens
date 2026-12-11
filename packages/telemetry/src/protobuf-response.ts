@@ -2,14 +2,18 @@ export function encodeProtobufPartialSuccess(rejectedItems = 0, errorMessage = "
   if (!Number.isSafeInteger(rejectedItems) || rejectedItems < 0) {
     throw new TypeError("Rejected item count must be a non-negative safe integer");
   }
+
   if (rejectedItems === 0 && errorMessage.length === 0) return new Uint8Array();
 
   const partial: number[] = [];
+
   if (rejectedItems > 0) partial.push(8, ...writeVarint(BigInt(rejectedItems)));
+
   if (errorMessage.length > 0) {
     const message = new TextEncoder().encode(errorMessage);
     partial.push(18, ...writeVarint(BigInt(message.length)), ...message);
   }
+
   return Uint8Array.from([10, ...writeVarint(BigInt(partial.length)), ...partial]);
 }
 

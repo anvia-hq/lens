@@ -1,23 +1,14 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const accessState = vi.hoisted(() => ({ role: "member" }));
-
-vi.mock("../src/utils/access.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/utils/access.js")>()),
-  appMembership: vi.fn(async () => ({
-    membership: { role: accessState.role },
-    organization: { id: "org-1" },
-  })),
-}));
-
+import { enforcePublicApiRateLimit } from "../src/middleware/rate-limit.js";
 import {
   recordProjectKeyUsage,
   resetProjectKeyUsageCache,
 } from "../src/modules/ingestion/services.js";
 import { createLlmModelsRouter } from "../src/modules/llm-models/router.js";
-import { enforcePublicApiRateLimit } from "../src/utils/rate-limit.js";
 import type { ApiDependencies, AppEnv } from "../src/utils/types.js";
+
+const accessState = { role: "member" };
 
 function llmModelsApp() {
   const api = new Hono<AppEnv>();
@@ -27,10 +18,18 @@ function llmModelsApp() {
   });
   return api.route(
     "/llm-models",
-    createLlmModelsRouter({
-      postgres: { db: {} },
-      clickhouse: {},
-    } as unknown as ApiDependencies),
+    createLlmModelsRouter(
+      {
+        postgres: { db: {} },
+        clickhouse: {},
+      } as unknown as ApiDependencies,
+      {
+        appMembership: vi.fn(async () => ({
+          membership: { role: accessState.role },
+          organization: { id: "org-1" },
+        })) as never,
+      },
+    ),
   );
 }
 
@@ -96,14 +95,12 @@ describe("project key usage throttling", () => {
     recordProjectKeyUsage(deps, "key-1", "project-1", 1_000 + 60_000);
     expect(update).toHaveBeenCalledTimes(1);
 
-    // After the 5-minute window elapses, writes resume; if the write fails, the cache entry clears.
     recordProjectKeyUsage(deps, "key-1", "project-1", 1_000 + 5 * 60_000);
     await Promise.resolve();
     await Promise.resolve();
     expect(update).toHaveBeenCalledTimes(2);
     expect(warn).toHaveBeenCalledOnce();
 
-    // Immediate retry succeeds because the failed attempt cleared the cached timestamp.
     recordProjectKeyUsage(deps, "key-1", "project-1", 1_000 + 5 * 60_000 + 1);
     expect(update).toHaveBeenCalledTimes(3);
   });

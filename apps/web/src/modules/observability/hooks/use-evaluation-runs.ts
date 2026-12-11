@@ -44,6 +44,7 @@ export function useEvaluationRuns() {
   useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
   useEffect(() => {
     if (searchDraft === (filters.search ?? "")) return;
+
     const timeout = window.setTimeout(
       () => setFilters({ search: searchDraft.trim() || undefined }),
       300,
@@ -123,7 +124,9 @@ export function useEvaluationRuns() {
   const toggleRunSelection = (run: EvaluationRunSummary, selected: boolean) => {
     setSelectedRuns((current) => {
       if (!selected) return current.filter((item) => item.id !== run.id);
+
       if (current.some((item) => item.id === run.id) || current.length >= 100) return current;
+
       return [...current, run];
     });
   };
@@ -133,9 +136,11 @@ export function useEvaluationRuns() {
         const ids = new Set(visible.map((run) => run.id));
         return current.filter((run) => !ids.has(run.id));
       }
+
       const next = new Map(current.map((run) => [run.id, run]));
       for (const run of visible) {
         if (next.size >= 100) break;
+
         next.set(run.id, run);
       }
       return [...next.values()];
@@ -143,7 +148,9 @@ export function useEvaluationRuns() {
   };
   const compareSelectedRuns = () => {
     const roles = assignComparisonRuns(selectedRuns);
+
     if (roles === undefined) return;
+
     void navigate({
       to: "/$projectId/evaluations/compare",
       params: { projectId: project.id },
@@ -251,12 +258,14 @@ export function assignComparisonRuns(
   runs: EvaluationRunSummary[],
 ): { baseline: EvaluationRunSummary; candidate: EvaluationRunSummary } | undefined {
   if (runs.length !== 2) return undefined;
+
   if (
     runs.some((run) => run.status !== "completed") ||
     runs[0]?.suiteName !== runs[1]?.suiteName ||
     runs[0]?.environment !== runs[1]?.environment
   )
     return undefined;
+
   const [baseline, candidate] = runs.toSorted(
     (left, right) => Date.parse(left.startedAt) - Date.parse(right.startedAt),
   );

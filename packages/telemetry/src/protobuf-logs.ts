@@ -25,6 +25,7 @@ function decodeLogRecord(reader: ProtobufReader): OtlpLogRecord {
   };
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       record.timeUnixNano = unixNano(reader, wire, "LogRecord.time_unix_nano");
     } else if (field === 2) {
@@ -70,6 +71,7 @@ function decodeScopeLogs(reader: ProtobufReader): OtlpResourceLogs["scopeLogs"][
   };
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       expectWire(wire, 2, "ScopeLogs.scope");
       scopeLogs.scope = reader.message(decodeScope);
@@ -92,6 +94,7 @@ function decodeResourceLogs(reader: ProtobufReader): OtlpResourceLogs {
   };
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       expectWire(wire, 2, "ResourceLogs.resource");
       resourceLogs.resource = reader.message(decodeResource);
@@ -111,6 +114,7 @@ export function decodeProtobufLogsRequest(bytes: Uint8Array): OtlpLogsExportRequ
   const reader = new ProtobufReader(bytes);
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       expectWire(wire, 2, "ExportLogsServiceRequest.resource_logs");
       request.resourceLogs.push(reader.message(decodeResourceLogs));

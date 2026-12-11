@@ -24,8 +24,6 @@ import {
 } from "../../src/processors.js";
 import { evaluationResult, normalizedSpan } from "../helpers/telemetry.js";
 
-// This suite runs only inside the isolated Compose integration harness. Redis
-// holds accepted jobs while processors are deliberately stopped at boundaries.
 describe("project deletion across Postgres, Redis and ClickHouse", () => {
   const config = loadConfig();
   const postgres = createPostgres(config);
@@ -153,7 +151,7 @@ describe("project deletion across Postgres, Redis and ClickHouse", () => {
       .update(project)
       .set({ state: "deleting" })
       .where(eq(project.id, data.projectId));
-    // Jobs already persisted in Redis must also skip while the tombstone exists.
+
     await createIngestTraceProcessor(deps)(data.traceJob);
     await createEvaluationProcessor(deps)(data.evaluationJob);
     await cleanup(data.projectId);
@@ -172,7 +170,9 @@ describe("project deletion across Postgres, Redis and ClickHouse", () => {
     "waits for an admitted %s write before committing deletion",
     async (kind) => {
       const data = await setup();
+
       if (kind === "materialize") await createIngestTraceProcessor(deps)(data.traceJob);
+
       const entered = Promise.withResolvers<void>();
       const resume = Promise.withResolvers<void>();
       const insert = clickhouse.insert.bind(clickhouse);
@@ -189,12 +189,14 @@ describe("project deletion across Postgres, Redis and ClickHouse", () => {
               await resume.promise;
               return insert(params);
             });
-      const write =
-        kind === "trace"
-          ? createIngestTraceProcessor(deps)(data.traceJob)
-          : kind === "evaluation"
-            ? createEvaluationProcessor(deps)(data.evaluationJob)
-            : createMaterializeTraceProcessor(deps)(data.materializeJob);
+      const startWrite = () => {
+        if (kind === "trace") return createIngestTraceProcessor(deps)(data.traceJob);
+
+        if (kind === "evaluation") return createEvaluationProcessor(deps)(data.evaluationJob);
+
+        return createMaterializeTraceProcessor(deps)(data.materializeJob);
+      };
+      const write = startWrite();
       await entered.promise;
       const deletion = postgres.db
         .update(project)
@@ -202,11 +204,10 @@ describe("project deletion across Postgres, Redis and ClickHouse", () => {
         .where(eq(project.id, data.projectId))
         .execute();
       try {
-        // Observe an actual conflicting PostgreSQL lock instead of relying on a sleep.
         await vi.waitFor(async () => {
           const locks =
             await postgres.sql`SELECT 1 FROM pg_locks WHERE relation = 'projects'::regclass AND NOT granted`;
-          // Row update waits may use a transactionid lock instead of a relation lock.
+
           const waiting =
             await postgres.sql`SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'update "projects"%'`;
           expect(locks.length + waiting.length).toBeGreaterThan(0);
@@ -255,8 +256,7 @@ describe("project deletion across Postgres, Redis and ClickHouse", () => {
     await reconcileProjectRetention(clickhouse, data.projectId, 7);
     await createIngestTraceProcessor(deps)(data.traceJob);
     expect((await counts(data.projectId))[0]).toBe(1);
-    // Accepted with unlimited retention: a later policy mutation cannot rewrite a
-    // row that was not yet present. Project deletion itself is the durable boundary.
+
     expect(await getTraceExpiration(clickhouse, data.projectId, data.span.traceId)).toBe(
       "2299-12-31T23:59:59.999Z",
     );

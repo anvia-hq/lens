@@ -13,7 +13,9 @@ describe("queue integration", () => {
 
   beforeAll(() => {
     const redisUrl = process.env.REDIS_URL;
+
     if (redisUrl === undefined) throw new Error("REDIS_URL is required for integration tests");
+
     queues = createQueues(redisUrl);
   });
 
@@ -87,7 +89,9 @@ describe("queue integration", () => {
 
   it("reads queue health through fail-fast Redis connections", async () => {
     const redisUrl = process.env.REDIS_URL;
+
     if (redisUrl === undefined) throw new Error("REDIS_URL is required for integration tests");
+
     const healthQueues = createQueues(redisUrl, {
       commandTimeout: 2_500,
       enableOfflineQueue: false,

@@ -9,23 +9,39 @@ import type {
 
 function aggregateOutcome(items: EvaluationResult[]): EvaluationResult["outcome"] {
   const outcomes = new Set(items.map((item) => item.outcome));
-  return outcomes.has("fail")
-    ? "fail"
-    : outcomes.has("invalid")
-      ? "invalid"
-      : outcomes.has("unknown")
-        ? "unknown"
-        : "pass";
+
+  if (outcomes.has("fail")) return "fail";
+
+  if (outcomes.has("invalid")) return "invalid";
+
+  if (outcomes.has("unknown")) return "unknown";
+
+  return "pass";
+}
+
+function resolveTrialCount(
+  hasTrials: boolean,
+  maxConfiguredTrialCount: number,
+  maxTrial: number,
+  trialEntryCount: number,
+): number | null {
+  if (hasTrials) {
+    return Math.max(maxConfiguredTrialCount, maxTrial, trialEntryCount);
+  }
+
+  return maxConfiguredTrialCount > 0 ? maxConfiguredTrialCount : null;
 }
 
 function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+
   if (typeof value === "object" && value !== null) {
     return `{${Object.entries(value)
       .toSorted(([left], [right]) => left.localeCompare(right))
       .map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`)
       .join(",")}}`;
   }
+
   return JSON.stringify(value);
 }
 
@@ -49,7 +65,13 @@ export function groupRunCases(results: EvaluationResult[]): EvaluationRunDetail[
   const groups = new Map<string, EvaluationResult[]>();
   for (const result of results) {
     const key = result.caseId ?? "\u0000";
-    groups.set(key, [...(groups.get(key) ?? []), result]);
+    const group = groups.get(key);
+
+    if (group === undefined) {
+      groups.set(key, [result]);
+    } else {
+      group.push(result);
+    }
   }
   return Array.from(groups.values())
     .map((items) => {
@@ -59,7 +81,13 @@ export function groupRunCases(results: EvaluationResult[]): EvaluationRunDetail[
       const untrialedItems: EvaluationResult[] = [];
       for (const item of sortedResults) {
         if (item.trial !== null) {
-          trialGroups.set(item.trial, [...(trialGroups.get(item.trial) ?? []), item]);
+          const trialGroup = trialGroups.get(item.trial);
+
+          if (trialGroup === undefined) {
+            trialGroups.set(item.trial, [item]);
+          } else {
+            trialGroup.push(item);
+          }
         } else {
           untrialedItems.push(item);
         }
@@ -109,11 +137,12 @@ export function groupRunCases(results: EvaluationResult[]): EvaluationRunDetail[
         0,
       );
       const maxTrial = trials.reduce((highest, trial) => Math.max(highest, trial.trial), 0);
-      const trialCount = hasTrials
-        ? Math.max(maxConfiguredTrialCount, maxTrial, trials.length)
-        : maxConfiguredTrialCount > 0
-          ? maxConfiguredTrialCount
-          : null;
+      const trialCount = resolveTrialCount(
+        hasTrials,
+        maxConfiguredTrialCount,
+        maxTrial,
+        trials.length,
+      );
       const passedTrials = trials.filter((trial) => trial.outcome === "pass").length;
 
       return {
@@ -174,6 +203,7 @@ export function compareCases(
     const candidateResult = current.get(caseKey);
     const baselineResult = previous.get(caseKey);
     let classification: EvaluationCaseChange["classification"] | undefined;
+
     if (candidateResult === undefined) classification = "removed";
     else if (baselineResult === undefined && isFailure(candidateResult))
       classification = "new_failure";
@@ -191,9 +221,13 @@ export function compareCases(
     ) {
       classification = "improved";
     }
+
     if (classification === undefined) continue;
+
     const item = candidateResult ?? baselineResult;
+
     if (item === undefined) continue;
+
     changes.push({
       caseId: item.caseId ?? "unspecified",
       metricName: item.metricName,

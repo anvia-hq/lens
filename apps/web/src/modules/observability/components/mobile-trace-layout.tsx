@@ -1,4 +1,5 @@
 import type { SpanDetail, TraceDetail } from "@lens/contracts";
+import { ButtonPrimitive } from "@lens/ui/components/button";
 import { cn } from "@lens/ui/lib/utils";
 import type { SpanTreeNode, TraceSpanView } from "../types";
 import { SpanInspectorState } from "./span-inspector-state";
@@ -28,7 +29,7 @@ export function MobileTraceLayout(props: {
         role="tablist"
       >
         {(["trajectory", "tree", "timeline", "graph", "data"] as const).map((tab) => (
-          <button
+          <ButtonPrimitive
             className={cn(
               "h-8 shrink-0 rounded-md px-3 text-base font-medium capitalize text-muted-foreground",
               props.activeTab === tab && "bg-muted text-foreground",
@@ -40,7 +41,7 @@ export function MobileTraceLayout(props: {
             onClick={() => props.onTabChange(tab)}
           >
             {tab}
-          </button>
+          </ButtonPrimitive>
         ))}
       </div>
       <div className="min-h-0 flex-1 overflow-hidden">

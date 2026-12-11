@@ -61,6 +61,7 @@ export function useTraceDetail() {
     search.span === undefined || detail?.spans.some((span) => span.spanId === search.span) === true;
   useEffect(() => {
     if (detail === undefined || selectedSpanExists) return;
+
     void navigate({
       to: "/$projectId/traces/$traceId",
       params: { projectId: project.id, traceId },
@@ -70,11 +71,13 @@ export function useTraceDetail() {
   }, [detail, navigate, project.id, search, selectedSpanExists, traceId]);
   useEffect(() => {
     const status = detail?.summary.status;
+
     if (previousStatus.current === "running" && status !== undefined && status !== "running") {
       void queryClient.invalidateQueries({
         queryKey: ["trace-span", project.id, traceId],
       });
     }
+
     previousStatus.current = status;
   }, [detail?.summary.status, project.id, queryClient, traceId]);
 

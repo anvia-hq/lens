@@ -23,6 +23,7 @@ export async function queryAlertMeasurement(
   now = new Date(),
 ): Promise<AlertMeasurement | undefined> {
   if (!("windowMinutes" in rule)) return undefined;
+
   const from = new Date(now.getTime() - rule.windowMinutes * 60_000);
   const params: Record<string, string> = {
     projectId: rule.projectId,
@@ -30,24 +31,29 @@ export async function queryAlertMeasurement(
     to: clickHouseDateTimeParam(now.toISOString()),
   };
   const filters = ["project_id = {projectId:UUID}"];
+
   if (rule.environment) {
     filters.push("environment = {environment:String}");
     params.environment = rule.environment;
   }
+
   if (rule.serviceName) {
     filters.push("service_name = {serviceName:String}");
     params.serviceName = rule.serviceName;
   }
+
   if (rule.kind === "tool_error_rate") {
     filters.push(
       "observation_kind = 'tool'",
       "start_time >= {from:DateTime64(3)}",
       "start_time <= {to:DateTime64(3)}",
     );
+
     if (rule.toolName) {
       filters.push("name = {toolName:String}");
       params.toolName = rule.toolName;
     }
+
     const row = await measurementRow(
       client,
       `SELECT count() AS samples, countIf(status = 'error') AS errors,
@@ -62,6 +68,7 @@ export async function queryAlertMeasurement(
       evidence: { traceIds: stringArray(row.trace_ids) },
     };
   }
+
   filters.push("started_at >= {from:DateTime64(3)}", "started_at <= {to:DateTime64(3)}");
   const where = filters.join(" AND ");
   const [row, slowTraceIds] = await Promise.all([
@@ -92,13 +99,14 @@ export async function queryAlertMeasurement(
       : Promise.resolve<string[] | undefined>(undefined),
   ]);
   const samples = numericValue(row.samples);
+  let value = numericValue(row.p95);
+
+  if (rule.kind === "trace_error_rate") {
+    value = samples === 0 ? 0 : numericValue(row.errors) / samples;
+  }
+
   return {
-    value:
-      rule.kind === "trace_error_rate"
-        ? samples === 0
-          ? 0
-          : numericValue(row.errors) / samples
-        : numericValue(row.p95),
+    value,
     sampleCount: samples,
     evidence: { traceIds: slowTraceIds ?? stringArray(row.trace_ids) },
   };
@@ -112,6 +120,7 @@ export async function queryAlertSignalSeries(
   now = new Date(),
 ): Promise<AlertSignalSeries | null> {
   if (!("windowMinutes" in rule)) return null;
+
   const range = resolveAlertSignalRange(rule.windowMinutes, incident, now);
   const params: Record<string, string> = {
     projectId,
@@ -119,28 +128,34 @@ export async function queryAlertSignalSeries(
     to: clickHouseDateTimeParam(range.to),
   };
   const filters = ["project_id = {projectId:UUID}"];
+
   if (rule.environment) {
     filters.push("environment = {environment:String}");
     params.environment = rule.environment;
   }
+
   if (rule.serviceName) {
     filters.push("service_name = {serviceName:String}");
     params.serviceName = rule.serviceName;
   }
+
   const interval = `INTERVAL ${range.bucketMinutes} MINUTE`;
   let timestampColumn = "started_at";
   const valueSql =
     rule.kind === "trace_p95_latency_ms"
       ? "quantileTDigest(0.95)(duration_ms)"
       : "countIf(status = 'error') / count()";
+
   if (rule.kind === "tool_error_rate") {
     timestampColumn = "start_time";
     filters.push("observation_kind = 'tool'");
+
     if (rule.toolName) {
       filters.push("name = {toolName:String}");
       params.toolName = rule.toolName;
     }
   }
+
   filters.push(
     `${timestampColumn} >= {from:DateTime64(3)}`,
     `${timestampColumn} <= {to:DateTime64(3)}`,
@@ -185,6 +200,7 @@ export async function queryAlertContributorAnalysis(
   incident: AlertIncident,
 ): Promise<AlertContributorAnalysis | null> {
   if (!("windowMinutes" in rule)) return null;
+
   const range = resolveAlertContributorRange(rule.windowMinutes, incident);
   const params: Record<string, string> = {
     projectId,
@@ -193,13 +209,21 @@ export async function queryAlertContributorAnalysis(
     breachTo: clickHouseDateTimeParam(range.breachTo),
   };
   const filters = ["project_id = {projectId:UUID}"];
+
   if (rule.environment) {
     filters.push("environment = {environment:String}");
     params.environment = rule.environment;
   }
+
   if (rule.serviceName) {
     filters.push("service_name = {serviceName:String}");
     params.serviceName = rule.serviceName;
+  }
+
+  const toolParams: Record<string, string> = { ...params };
+
+  if (rule.kind === "tool_error_rate" && rule.toolName) {
+    toolParams.toolName = rule.toolName;
   }
 
   const rows = await Promise.all([
@@ -213,24 +237,27 @@ export async function queryAlertContributorAnalysis(
         rule.kind,
         Boolean(rule.kind === "tool_error_rate" && rule.toolName),
       ),
-      {
-        ...params,
-        ...(rule.kind === "tool_error_rate" && rule.toolName ? { toolName: rule.toolName } : {}),
-      },
+      toolParams,
       "tool",
     ),
   ]).then((items) => items.flat());
 
   const hints = contributorHints(rows, rule.kind);
+  const hasBreachSamples = rows.some((row) => row.period === "breach" && row.samples > 0);
   return {
     ...range,
     hints,
-    unavailableReason: rows.some((row) => row.period === "breach" && row.samples > 0)
-      ? hints.length
-        ? null
-        : "insufficient_data"
-      : "telemetry_expired",
+    unavailableReason: resolveContributorUnavailableReason(hasBreachSamples, hints.length > 0),
   };
+}
+
+function resolveContributorUnavailableReason(
+  hasBreachSamples: boolean,
+  hasHints: boolean,
+): AlertContributorAnalysis["unavailableReason"] {
+  if (!hasBreachSamples) return "telemetry_expired";
+
+  return hasHints ? null : "insufficient_data";
 }
 
 export function resolveAlertContributorRange(
@@ -319,9 +346,13 @@ function toolContributorSql(filters: string[], kind: AlertRuleInput["kind"], sco
           "('release', ifNull(release, ''))",
           "('service', toString(service_name))",
           "('serviceVersion', ifNull(service_version, ''))",
-          ...(scopedTool ? [] : ["('tool', toString(name))"]),
         ]
       : ["('tool', toString(name))"];
+
+  if (kind === "tool_error_rate" && !scopedTool) {
+    dimensions.push("('tool', toString(name))");
+  }
+
   const representative =
     kind === "trace_p95_latency_ms"
       ? "argMax(toString(trace_id), duration_nano)"
@@ -369,14 +400,16 @@ function contributorHints(
   rows: ContributorRow[],
   kind: AlertRuleInput["kind"],
 ): AlertContributorHint[] {
-  const all = new Map(
-    rows
-      .filter((row) => row.dimension === "__all__")
-      .map((row) => [`${row.source}:${row.period}`, row]),
-  );
+  const all = new Map<string, ContributorRow>();
+  for (const row of rows) {
+    if (row.dimension === "__all__") {
+      all.set(`${row.source}:${row.period}`, row);
+    }
+  }
   const candidates = rows.flatMap((breach) => {
     if (breach.period !== "breach" || breach.dimension === "__all__" || breach.samples < 5)
       return [];
+
     const matching = rows.find(
       (row) =>
         row.source === breach.source &&
@@ -387,11 +420,15 @@ function contributorHints(
     const baseline = matching ?? all.get(`${breach.source}:baseline`);
     const breachAll = all.get(`${breach.source}:breach`);
     const isNew = !matching;
+
     if (!baseline || baseline.samples < 5 || !breachAll) return [];
+
     if (isNew && breach.samples / breachAll.samples < 0.2) return [];
+
     const dimensionRows = rows.filter(
       (row) => row.source === breach.source && row.dimension === breach.dimension,
     );
+
     if (matching && new Set(dimensionRows.map((row) => row.value)).size === 1) return [];
 
     const metric = kind === "trace_p95_latency_ms" ? "p95DurationMs" : "errorRate";
@@ -401,12 +438,14 @@ function contributorHints(
     const delta = breachValue - baselineValue;
     const percentChange =
       metric === "p95DurationMs" && baselineValue > 0 ? delta / baselineValue : null;
+
     if (
       (metric === "errorRate" && (delta < 0.05 || breach.errors < 2)) ||
       (metric === "p95DurationMs" && (delta < 250 || (percentChange ?? 0) < 0.25))
     ) {
       return [];
     }
+
     return [
       {
         hint: {
@@ -432,6 +471,7 @@ function contributorHints(
   const strongestByDimension = new Map<AlertContributorDimension, (typeof candidates)[number]>();
   for (const candidate of candidates) {
     const current = strongestByDimension.get(candidate.hint.dimension);
+
     if (
       !current ||
       candidate.hint.breach.sampleCount > current.hint.breach.sampleCount ||

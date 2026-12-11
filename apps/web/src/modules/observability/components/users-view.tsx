@@ -68,6 +68,12 @@ const sortFields: Record<UserColumnId, UserSortField> = {
   totalCost: "totalCost",
 };
 
+function ariaSortValue(active: boolean, order: "asc" | "desc") {
+  if (!active) return undefined;
+
+  return order === "asc" ? "ascending" : "descending";
+}
+
 export function UsersView({ state }: { state: UsersState }) {
   const {
     filters,
@@ -136,71 +142,78 @@ export function UsersView({ state }: { state: UsersState }) {
         <LiveBadge interval={refreshInterval} onIntervalChange={setRefreshInterval} />
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
-        {users.error ? (
-          <div className="p-4">
-            <ErrorAlert error={users.error} />
-          </div>
-        ) : users.isLoading ? (
-          <LoadingRows />
-        ) : users.data?.items.length ? (
-          <div className="min-h-0 flex-1 overflow-auto">
-            <Table className="w-full">
-              <TableHeader className="sticky top-0 z-10 bg-background">
-                <TableRow>
-                  {filters.columns.map((column) => (
-                    <TableHead
-                      key={column}
-                      aria-sort={
-                        filters.sort === sortFields[column]
-                          ? filters.order === "asc"
-                            ? "ascending"
-                            : "descending"
-                          : undefined
-                      }
-                    >
-                      <SortHeaderButton
-                        label={labels[column]}
-                        active={filters.sort === sortFields[column]}
-                        order={filters.order}
-                        onClick={() => changeSort(sortFields[column])}
-                      />
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {users.data.items.map((user) => (
-                  <TableRow key={user.userId}>
-                    {filters.columns.map((column) => (
-                      <TableCell key={column}>
-                        <Link
-                          className="-m-2 block p-2 text-inherit"
-                          to="/$projectId/users/$userId"
-                          params={{ projectId: project.id, userId: user.userId }}
-                          search={{
-                            range: filters.range,
-                            tab: "traces",
-                            page: 1,
-                            pageSize: 50,
-                            order: "desc",
-                          }}
+        {(() => {
+          if (users.error) {
+            return (
+              <div className="p-4">
+                <ErrorAlert error={users.error} />
+              </div>
+            );
+          }
+
+          if (users.isLoading) return <LoadingRows />;
+
+          if (users.data?.items.length) {
+            return (
+              <div className="min-h-0 flex-1 overflow-auto">
+                <Table className="w-full">
+                  <TableHeader className="sticky top-0 z-10 bg-background">
+                    <TableRow>
+                      {filters.columns.map((column) => (
+                        <TableHead
+                          key={column}
+                          aria-sort={ariaSortValue(
+                            filters.sort === sortFields[column],
+                            filters.order,
+                          )}
                         >
-                          <UserCell user={user} column={column} />
-                        </Link>
-                      </TableCell>
+                          <SortHeaderButton
+                            label={labels[column]}
+                            active={filters.sort === sortFields[column]}
+                            order={filters.order}
+                            onClick={() => changeSort(sortFields[column])}
+                          />
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {users.data.items.map((user) => (
+                      <TableRow key={user.userId}>
+                        {filters.columns.map((column) => (
+                          <TableCell key={column}>
+                            <Link
+                              className="-m-2 block p-2 text-inherit"
+                              to="/$projectId/users/$userId"
+                              params={{ projectId: project.id, userId: user.userId }}
+                              search={{
+                                range: filters.range,
+                                tab: "traces",
+                                page: 1,
+                                pageSize: 50,
+                                order: "desc",
+                              }}
+                            >
+                              <UserCell user={user} column={column} />
+                            </Link>
+                          </TableCell>
+                        ))}
+                      </TableRow>
                     ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        ) : (
-          <EmptyState
-            icon={<Users />}
-            title="No users found"
-            text="Send traces with a user ID or try another search and time range."
-          />
-        )}
+                  </TableBody>
+                </Table>
+              </div>
+            );
+          }
+
+          return (
+            <EmptyState
+              icon={<Users />}
+              title="No users found"
+              text="Send traces with a user ID or try another search and time range."
+            />
+          );
+        })()}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-2 text-base">
         <span className="text-muted-foreground">
@@ -257,18 +270,23 @@ export function UsersView({ state }: { state: UsersState }) {
 
 function UserCell({ user, column }: { user: UserSummary; column: UserColumnId }) {
   if (column === "userId") return <span className="font-mono text-xs">{user.userId}</span>;
+
   if (column === "firstSeenAt")
     return (
       <span className="text-xs" title={user.firstSeenAt}>
         {formatTimestamp(user.firstSeenAt)}
       </span>
     );
+
   if (column === "lastSeenAt")
     return <span title={formatTimestamp(user.lastSeenAt)}>{relativeTime(user.lastSeenAt)}</span>;
+
   if (column === "traceCount")
     return <span className="font-mono">{formatNumber(user.traceCount)}</span>;
+
   if (column === "sessionCount")
     return <span className="font-mono">{formatNumber(user.sessionCount)}</span>;
+
   if (column === "errorRate")
     return (
       <span className="whitespace-nowrap font-mono">
@@ -276,7 +294,9 @@ function UserCell({ user, column }: { user: UserSummary; column: UserColumnId })
         <span className="text-muted-foreground">· {formatPercent(user.errorRate)}</span>
       </span>
     );
+
   if (column === "totalTokens")
     return <span className="whitespace-nowrap font-mono">{formatNumber(user.totalTokens)}</span>;
+
   return <span className="font-mono">{formatCost(user.totalCost)}</span>;
 }

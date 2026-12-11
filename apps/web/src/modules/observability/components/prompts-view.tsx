@@ -62,11 +62,12 @@ import { formatTimestamp } from "../utils/trace-detail";
 
 export function PromptsView({ state }: { state: PromptsState }) {
   const [createOpen, setCreateOpen] = useState(false);
-  // The trimmed query is URL state, so it survives navigation and can be shared like other lists.
+
   const [searchDraft, setSearchDraft] = useState(state.search.search ?? "");
   useEffect(() => setSearchDraft(state.search.search ?? ""), [state.search.search]);
   useEffect(() => {
     if (searchDraft === (state.search.search ?? "")) return;
+
     const timeout = window.setTimeout(
       () => state.setSearch({ search: searchDraft.trim() || undefined }),
       300,
@@ -74,10 +75,13 @@ export function PromptsView({ state }: { state: PromptsState }) {
     return () => window.clearTimeout(timeout);
   }, [searchDraft, state]);
   const canManage = state.project.role === "owner" || state.project.role === "admin";
+
   if (state.prompts.isLoading)
     return <FullPageMessage icon={<ChatText />} text="Loading prompts" contained />;
+
   if (state.prompts.error || !state.prompts.data)
     return <FullPageMessage icon={<ChatText />} text="Unable to load prompts" contained />;
+
   const error = state.createPrompt.error;
   const normalizedSearch = (state.search.search ?? "").toLocaleLowerCase();
   const archived = state.search.archived;
@@ -150,6 +154,7 @@ export function PromptsView({ state }: { state: PromptsState }) {
                   onClick={() => state.openPrompt(prompt.id)}
                   onKeyDown={(event) => {
                     if (event.key !== "Enter" && event.key !== " ") return;
+
                     event.preventDefault();
                     state.openPrompt(prompt.id);
                   }}
@@ -176,23 +181,7 @@ export function PromptsView({ state }: { state: PromptsState }) {
             </TableBody>
           </Table>
         ) : (
-          <EmptyState
-            icon={<ChatText />}
-            title={
-              normalizedSearch
-                ? "No matching prompts"
-                : archived
-                  ? "No archived prompts"
-                  : "No prompts"
-            }
-            text={
-              normalizedSearch
-                ? "Try another search."
-                : archived
-                  ? "Archived prompts no longer appear in the active list."
-                  : "Create a prompt, commit versions, and move labels like production to deploy them."
-            }
-          />
+          <EmptyState icon={<ChatText />} {...emptyPromptCopy(normalizedSearch, archived)} />
         )}
       </div>
       <div className="flex shrink-0 items-center justify-between border-t px-3 py-2 text-base text-muted-foreground">
@@ -221,10 +210,13 @@ export function PromptDetailView({ state }: { state: PromptDetailState }) {
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [moveLabel, setMoveLabel] = useState<string | null>(null);
   const canManage = state.project.role === "owner" || state.project.role === "admin";
+
   if (state.detail.isLoading)
     return <FullPageMessage icon={<ChatText />} text="Loading prompt" contained />;
+
   if (state.detail.error || !state.detail.data)
     return <FullPageMessage icon={<ChatText />} text="Prompt not found" contained />;
+
   const prompt = state.detail.data;
   const versions = [...prompt.versions].sort((left, right) => right.version - left.version);
   const error =
@@ -408,6 +400,7 @@ export function PromptDetailView({ state }: { state: PromptDetailState }) {
         onClose={() => setMoveLabel(null)}
         onSave={(version) => {
           if (!moveLabel) return;
+
           state.setLabel.mutate(
             { label: moveLabel, version },
             { onSuccess: () => setMoveLabel(null) },
@@ -597,6 +590,7 @@ function CreatePromptDialog(props: {
   const [parseError, setParseError] = useState<string>();
   useEffect(() => {
     if (!props.open) return;
+
     setName("");
     setDescription("");
     setType("text");
@@ -626,18 +620,25 @@ function CreatePromptDialog(props: {
               messages: fromMessageRows(messages.filter((row) => row.message.content.trim())),
             },
     };
+
     if (description.trim()) candidate.description = description.trim();
+
     if (changeMessage.trim()) candidate.changeMessage = changeMessage.trim();
-    const labelItems = labels
-      .split(",")
-      .map((label) => label.trim())
-      .filter(Boolean);
+
+    const labelItems = labels.split(",").flatMap((label) => {
+      const trimmed = label.trim();
+      return trimmed ? [trimmed] : [];
+    });
+
     if (labelItems.length) candidate.labels = labelItems;
+
     const parsed = promptInputSchema.safeParse(candidate);
+
     if (!parsed.success) {
       setParseError(parsed.error.issues[0]?.message ?? "Invalid prompt");
       return;
     }
+
     setParseError(undefined);
     props.onSave(parsed.data);
   };
@@ -724,7 +725,9 @@ function CommitVersionDialog(props: {
       initializedPrompt.current = null;
       return;
     }
+
     if (initializedPrompt.current === props.prompt.id) return;
+
     initializedPrompt.current = props.prompt.id;
     const latest = [...props.prompt.versions].sort(
       (left, right) => right.version - left.version,
@@ -752,12 +755,16 @@ function CommitVersionDialog(props: {
             messages: fromMessageRows(messages.filter((row) => row.message.content.trim())),
             config: parsedConfig,
           };
+
     if (changeMessage.trim()) candidate.changeMessage = changeMessage.trim();
+
     const parsed = promptVersionCommitSchema.safeParse(candidate);
+
     if (!parsed.success) {
       setParseError(parsed.error.issues[0]?.message ?? "Invalid version");
       return;
     }
+
     setParseError(undefined);
     props.onSave(parsed.data);
   };
@@ -816,7 +823,9 @@ function EditDescriptionDialog(props: {
       initializedOpen.current = false;
       return;
     }
+
     if (initializedOpen.current) return;
+
     initializedOpen.current = true;
     setDescription(props.description);
   }, [props.open, props.description]);
@@ -893,9 +902,32 @@ function MoveLabelDialog(props: {
   );
 }
 
+function emptyPromptCopy(normalizedSearch: string, archived: boolean) {
+  if (normalizedSearch) {
+    return {
+      title: "No matching prompts",
+      text: "Try another search.",
+    };
+  }
+
+  if (archived) {
+    return {
+      title: "No archived prompts",
+      text: "Archived prompts no longer appear in the active list.",
+    };
+  }
+
+  return {
+    title: "No prompts",
+    text: "Create a prompt, commit versions, and move labels like production to deploy them.",
+  };
+}
+
 function labelVariant(label: string): "default" | "secondary" | "outline" {
   if (label === "production") return "default";
+
   if (label === "staging") return "secondary";
+
   return "outline";
 }
 function excerpt(value: string | null): string {

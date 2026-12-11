@@ -24,14 +24,16 @@ const OSV_VULN = "https://api.osv.dev/v1/vulns";
 
 function exactVersion(value) {
   const raw = value.startsWith("npm:") ? value.slice(4) : value;
+
   if (/^(link|file):/.test(raw)) return undefined;
+
   return raw.split("(")[0];
 }
 
 /** Parse pnpm-lock.yaml into importer dep maps and exact-version snapshot maps. */
 export function parseLockfile(text) {
-  const importers = new Map(); // importer path -> Map(depName -> version value)
-  const snapshots = new Map(); // "name@version" (base key) -> Map(depName -> version value)
+  const importers = new Map();
+  const snapshots = new Map();
 
   let section = null;
   let importerPath = null;
@@ -40,6 +42,7 @@ export function parseLockfile(text) {
 
   for (const line of text.split("\n")) {
     if (!line.trim() || line.trim().startsWith("#")) continue;
+
     const indent = line.length - line.trimStart().length;
     const trimmed = line.trim();
 
@@ -53,11 +56,13 @@ export function parseLockfile(text) {
       depTarget = null;
       continue;
     }
+
     if (section === "importers" && indent === 2) {
       importerPath = trimmed.replace(/:$/, "");
       depTarget = null;
       continue;
     }
+
     if (section === "importers" && indent === 4) {
       if (trimmed === "dependencies:" || trimmed === "optionalDependencies:") {
         depTarget = new Map();
@@ -65,18 +70,24 @@ export function parseLockfile(text) {
       } else {
         depTarget = null;
       }
+
       continue;
     }
+
     if (section === "importers" && depTarget && indent === 6) {
       const match = /^(?:'([^']+)'|([^:]+)):$/.exec(trimmed);
+
       if (match) depTarget.set(match[1] ?? match[2], "");
+
       continue;
     }
+
     if (section === "importers" && depTarget && indent === 8 && trimmed.startsWith("version:")) {
       const name = [...depTarget.keys()].at(-1);
       depTarget.set(name, trimmed.slice("version:".length).trim());
       continue;
     }
+
     if ((section === "packages" || section === "snapshots") && indent === 2) {
       // Snapshot keys carry peer-suffix parens (`pkg@1.0.0(peer@2)`); collapse
       // every variant onto its base name@version.
@@ -86,6 +97,7 @@ export function parseLockfile(text) {
       depTarget = null;
       continue;
     }
+
     if ((section === "packages" || section === "snapshots") && snapshotKey && indent === 4) {
       if (trimmed === "dependencies:" || trimmed === "optionalDependencies:") {
         depTarget = snapshots.get(snapshotKey) ?? new Map();
@@ -93,8 +105,10 @@ export function parseLockfile(text) {
       } else {
         depTarget = null;
       }
+
       continue;
     }
+
     if (
       (section === "packages" || section === "snapshots") &&
       snapshotKey &&
@@ -102,6 +116,7 @@ export function parseLockfile(text) {
       indent === 6
     ) {
       const match = /^(?:'([^']+)'|([^:]+)):\s?(.*)$/.exec(trimmed);
+
       if (match) depTarget.set(match[1] ?? match[2], match[3]);
     }
   }
@@ -115,8 +130,11 @@ export function productionClosure({ importers, snapshots }) {
 
   const visit = (name, value) => {
     const version = exactVersion(value);
-    if (version === undefined) return; // workspace link — its importer is already a root
+
+    if (version === undefined) return;
+
     const node = `${name}@${version}`;
+
     if (!closure.has(node)) {
       closure.add(node);
       queue.push(node);
@@ -128,7 +146,9 @@ export function productionClosure({ importers, snapshots }) {
   }
   while (queue.length > 0) {
     const deps = snapshots.get(queue.pop());
+
     if (!deps) continue;
+
     for (const [name, value] of deps) visit(name, value);
   }
   return [...closure];
@@ -142,16 +162,25 @@ function cvssBaseScore(entry) {
 
 function severityOf(vuln) {
   const databaseSeverity = vuln.database_specific?.Severity ?? vuln.database_specific?.severity;
+
   if (typeof databaseSeverity === "string" && /high|critical/i.test(databaseSeverity)) {
     return databaseSeverity.toUpperCase();
   }
+
   const score = Math.max(0, ...(vuln.severity ?? []).map(cvssBaseScore));
-  return score >= 9 ? "CRITICAL" : score >= 7 ? "HIGH" : undefined;
+
+  if (score >= 9) return "CRITICAL";
+
+  if (score >= 7) return "HIGH";
+
+  return undefined;
 }
 
 async function fetchJson(url, options) {
   const response = await fetch(url, options);
+
   if (!response.ok) throw new Error(`${url} responded ${response.status}`);
+
   return response.json();
 }
 
@@ -186,6 +215,7 @@ async function main() {
   for (const id of advisoryIds) {
     const vuln = await fetchJson(`${OSV_VULN}/${id}`);
     const severity = severityOf(vuln);
+
     if (severity !== undefined) findings.push({ id, severity, summary: vuln.summary ?? "" });
   }
 

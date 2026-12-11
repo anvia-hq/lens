@@ -11,7 +11,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const MIGRATION_ADVISORY_LOCK_KEY = 741852963;
 
 const TRANSIENT_ERROR_CODES = new Set([
-  // Node / socket / fetch startup errors
   "ECONNREFUSED",
   "ECONNRESET",
   "ETIMEDOUT",
@@ -22,12 +21,12 @@ const TRANSIENT_ERROR_CODES = new Set([
   "ENOTFOUND",
   "UND_ERR_CONNECT_TIMEOUT",
   "UND_ERR_SOCKET",
-  // postgres.js client connection lifecycle errors
+
   "CONNECTION_CLOSED",
   "CONNECTION_ENDED",
   "CONNECTION_DESTROYED",
   "CONNECT_TIMEOUT",
-  // PostgreSQL startup / restart / connection-exception SQLSTATEs
+
   "57P01",
   "57P02",
   "57P03",
@@ -53,6 +52,7 @@ function defaultSleep(ms: number): Promise<void> {
 
 export function isTransientMigrationError(error: unknown, seen = new Set<unknown>()): boolean {
   if (error === null || error === undefined || seen.has(error)) return false;
+
   seen.add(error);
 
   if (typeof error === "object") {
@@ -63,11 +63,15 @@ export function isTransientMigrationError(error: unknown, seen = new Set<unknown
       cause?: unknown;
       errors?: unknown;
     };
+
     if (typeof record.code === "string" && TRANSIENT_ERROR_CODES.has(record.code)) return true;
+
     if (typeof record.message === "string" && TRANSIENT_MESSAGE_PATTERN.test(record.message)) {
       return true;
     }
+
     if (record.cause !== undefined && isTransientMigrationError(record.cause, seen)) return true;
+
     if (
       Array.isArray(record.errors) &&
       record.errors.some((item) => isTransientMigrationError(item, seen))
@@ -75,6 +79,7 @@ export function isTransientMigrationError(error: unknown, seen = new Set<unknown
       return true;
     }
   }
+
   return false;
 }
 
@@ -94,6 +99,7 @@ export async function retryTransient<T>(
       if (attempt >= maxAttempts || !isTransientMigrationError(error)) {
         throw error;
       }
+
       const delayMs = Math.min(maxDelayMs, initialDelayMs * 2 ** (attempt - 1));
       options.onRetry?.(error, attempt, delayMs);
       await sleep(delayMs);
@@ -131,16 +137,16 @@ export async function runMigrations(
       }
     }, withRetry("PostgreSQL"));
     await migrate(postgres.db, { migrationsFolder: resolve(here, "../migrations/postgres") });
-    // Encrypt any pre-existing plaintext alert channel secrets so delivery
-    // keeps working after the upgrade. Idempotent: rows already in the
-    // envelope format are skipped.
+
     const keyring = loadAlertSecretKeyring(process.env);
     const result = await migrateAlertChannelSecrets(postgres.db, keyring);
+
     if (result.encrypted > 0) {
       console.log(
         `alert channel secrets: encrypted ${result.encrypted} plaintext row(s) (scanned ${result.scanned})`,
       );
     }
+
     await retryTransient(
       () =>
         clickhouse.command({
@@ -162,11 +168,13 @@ export async function runMigrations(
       .filter((name) => name.endsWith(".sql"))
       .sort()) {
       if (applied.has(filename)) continue;
+
       const sql = await readFile(resolve(clickhouseFolder, filename), "utf8");
-      for (const statement of sql
-        .split(/;\s*(?:\n|$)/)
-        .map((value) => value.trim())
-        .filter(Boolean)) {
+      for (const rawStatement of sql.split(/;\s*(?:\n|$)/)) {
+        const statement = rawStatement.trim();
+
+        if (!statement) continue;
+
         await clickhouse.command({ query: statement });
       }
       await clickhouse.insert({
@@ -182,6 +190,7 @@ export async function runMigrations(
       );
       lockConnection.release();
     }
+
     await postgres.close();
     await clickhouse.close();
   }

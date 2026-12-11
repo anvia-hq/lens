@@ -1,5 +1,3 @@
-// @vitest-environment happy-dom
-
 import type {
   EvaluationResult,
   EvaluationRunCaseDetail,
@@ -14,15 +12,38 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EvaluationRunDetailState } from "../hooks/use-evaluation-runs";
 import { EvaluationRunDetailView, formatMetricExplanation } from "./evaluation-run-detail-view";
 
-vi.mock("@lens/ui/hooks/use-mobile", () => ({
-  useIsMobile: () => false,
-}));
+const originalInnerWidth = Object.getOwnPropertyDescriptor(window, "innerWidth");
 
-afterEach(cleanup);
+beforeEach(() => {
+  Object.defineProperty(window, "innerWidth", {
+    configurable: true,
+    writable: true,
+    value: 1024,
+  });
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+
+  if (originalInnerWidth) {
+    Object.defineProperty(window, "innerWidth", originalInnerWidth);
+  }
+});
 
 const projectId = "11111111-1111-4111-8111-111111111111";
 const trace1 = "11111111111111111111111111111111";
@@ -268,10 +289,8 @@ describe("EvaluationRunDetailView multi-trial rendering", () => {
     expect(screen.getByText("Cached")).toBeTruthy();
     expect(screen.getByText("3 traces")).toBeTruthy();
 
-    // No false inconsistent payload warning across trials.
     expect(screen.queryByText("Metrics in this case reported inconsistent payloads.")).toBeNull();
 
-    // Trial 1 renders its own trace, payload, and explanation copy.
     const trial1TraceLink = screen.getByRole("link", { name: "Open trace 111111…1111" });
     expect(trial1TraceLink.getAttribute("href")).toContain(trace1);
     expect(screen.getByText("Trial one response")).toBeTruthy();
@@ -279,7 +298,6 @@ describe("EvaluationRunDetailView multi-trial rendering", () => {
     expect(screen.getByText("No judge explanation was provided.")).toBeTruthy();
     expect(screen.getByText("openai/gpt-4.1")).toBeTruthy();
 
-    // Switch to Trial 2 and verify its distinct trace and payload are shown.
     fireEvent.click(screen.getByRole("tab", { name: /Trial 2 \/ 3/ }));
     await waitFor(() => expect(screen.getByText("Trial two response")).toBeTruthy());
     const trial2TraceLink = screen.getByRole("link", { name: "Open trace 222222…2222" });

@@ -105,7 +105,6 @@ export const evaluationRunSchema = z.object({
   ingestedAt: z.iso.datetime(),
   ingestVersion: z.string(),
   stateVersion: z.union([
-    // Accept jobs queued before timestamp-based versions were introduced.
     z.literal(1),
     z.literal(2),
     z

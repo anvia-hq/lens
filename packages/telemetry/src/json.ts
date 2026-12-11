@@ -28,6 +28,7 @@ function requiredRecord(value: unknown, label: string): RecordValue {
   if (typeof value === "object" && value !== null && !Array.isArray(value)) {
     return value as RecordValue;
   }
+
   throw new TypeError(`${label} must be an object`);
 }
 
@@ -37,36 +38,57 @@ function optionalRecord(value: unknown, label: string): RecordValue {
 
 function optionalArray(value: unknown, label: string): unknown[] {
   if (value === undefined) return [];
+
   if (Array.isArray(value)) return value;
+
   throw new TypeError(`${label} must be an array`);
 }
 
 function optionalText(value: unknown, label: string): string {
   if (value === undefined) return "";
+
   if (typeof value === "string") return value;
+
   throw new TypeError(`${label} must be a string`);
+}
+
+function parseUnsignedIntegerValue(value: unknown): number {
+  if (typeof value === "number") return value;
+
+  if (typeof value === "string" && /^\d+$/.test(value)) return Number(value);
+
+  return Number.NaN;
+}
+
+function parseDoubleValue(raw: unknown): number {
+  if (typeof raw === "number") return raw;
+
+  if (typeof raw === "string" && raw.trim().length > 0) return Number(raw);
+
+  return Number.NaN;
 }
 
 function optionalUnsignedInteger(value: unknown, label: string): number {
   if (value === undefined) return 0;
-  const parsed =
-    typeof value === "number"
-      ? value
-      : typeof value === "string" && /^\d+$/.test(value)
-        ? Number(value)
-        : Number.NaN;
+
+  const parsed = parseUnsignedIntegerValue(value);
+
   if (!Number.isSafeInteger(parsed) || parsed < 0) {
     throw new TypeError(`${label} must be a non-negative safe integer`);
   }
+
   return parsed;
 }
 
 function optionalUnixNano(value: unknown, label: string): string {
   if (value === undefined) return "0";
+
   if (typeof value === "string" && /^\d+$/.test(value)) return value;
+
   if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
     return String(value);
   }
+
   throw new TypeError(`${label} must be an unsigned integer string`);
 }
 
@@ -77,21 +99,29 @@ function anyValue(value: unknown, label: string, depth = 0): JsonValue {
   if (depth > MAX_ANY_VALUE_DEPTH) {
     throw new RangeError(`${label} exceeds maximum nesting depth`);
   }
+
   const source = requiredRecord(value, label);
   const presentKeys = ANY_VALUE_KEYS.filter((key) => source[key] !== undefined);
+
   if (presentKeys.length > 1) throw new TypeError(`${label} must contain exactly one value`);
 
   const [key] = presentKeys;
+
   if (key === undefined) return null;
+
   if (key === "stringValue") return optionalText(source.stringValue, `${label}.stringValue`);
+
   if (key === "boolValue") {
     if (typeof source.boolValue !== "boolean") {
       throw new TypeError(`${label}.boolValue must be a boolean`);
     }
+
     return source.boolValue;
   }
+
   if (key === "intValue") {
     const raw = source.intValue;
+
     if (
       !(
         (typeof raw === "string" && /^-?\d+$/.test(raw)) ||
@@ -100,22 +130,22 @@ function anyValue(value: unknown, label: string, depth = 0): JsonValue {
     ) {
       throw new TypeError(`${label}.intValue must be an integer string`);
     }
+
     const text = String(raw);
     const parsed = Number(text);
     return Number.isSafeInteger(parsed) ? parsed : text;
   }
+
   if (key === "doubleValue") {
-    const raw = source.doubleValue;
-    const parsed =
-      typeof raw === "number"
-        ? raw
-        : typeof raw === "string" && raw.trim().length > 0
-          ? Number(raw)
-          : Number.NaN;
+    const parsed = parseDoubleValue(source.doubleValue);
+
     if (!Number.isFinite(parsed)) throw new TypeError(`${label}.doubleValue must be finite`);
+
     return parsed;
   }
+
   if (key === "bytesValue") return optionalText(source.bytesValue, `${label}.bytesValue`);
+
   if (key === "arrayValue") {
     const arrayValue = requiredRecord(source.arrayValue, `${label}.arrayValue`);
     return optionalArray(arrayValue.values, `${label}.arrayValue.values`).map((item, index) =>

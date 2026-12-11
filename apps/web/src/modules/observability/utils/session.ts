@@ -4,8 +4,11 @@ export function extractSessionMessageText(
   direction: "user" | "assistant",
 ): string {
   if (typeof value === "string") return value;
+
   if (typeof value === "number" || typeof value === "boolean") return String(value);
+
   if (value === null) return "";
+
   if (Array.isArray(value)) {
     const matching = [...value]
       .reverse()
@@ -17,24 +20,30 @@ export function extractSessionMessageText(
   }
 
   const role = typeof value.role === "string" ? value.role.toLowerCase() : undefined;
+
   if (role === direction && value.content !== undefined) {
     return extractSessionMessageText(value.content, direction);
   }
+
   const preferredKeys =
     direction === "user"
       ? ["prompt", "question", "input", "messages", "history", "chatHistory"]
       : ["choice", "response", "output", "result", "message", "content", "text"];
   for (const key of preferredKeys) {
     const nested = value[key];
+
     if (nested !== undefined && nested !== null) {
       const text = extractSessionMessageText(nested, direction);
+
       if (text.length > 0) return text;
     }
   }
   for (const key of ["content", "text", "message", "value"] as const) {
     const nested = value[key];
+
     if (nested !== undefined && nested !== null) {
       const text = extractSessionMessageText(nested, direction);
+
       if (text.length > 0) return text;
     }
   }
@@ -66,13 +75,17 @@ export function formatNumber(value: number): string {
 
 export function formatDuration(value: number): string {
   if (value < 1) return `${Math.round(value * 1_000)}µs`;
+
   if (value < 1_000) return `${Math.round(value)}ms`;
+
   return `${(value / 1_000).toFixed(2)}s`;
 }
 
 export function formatCost(value: number | null): string {
   if (value === null) return "—";
+
   if (value > 0 && value < 0.0001) return "<$0.0001";
+
   return (value < 0.01 ? smallUsdFormat : standardUsdFormat).format(value);
 }
 

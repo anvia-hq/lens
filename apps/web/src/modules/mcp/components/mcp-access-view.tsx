@@ -19,6 +19,7 @@ import {
 } from "@lens/ui/components/card";
 import { Checkbox } from "@lens/ui/components/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@lens/ui/components/field";
+import { Form } from "@lens/ui/components/form";
 import { Input } from "@lens/ui/components/input";
 import { SelectField } from "@lens/ui/components/select";
 import { Spinner } from "@lens/ui/components/spinner";
@@ -31,6 +32,7 @@ import { McpSecretReveal } from "./mcp-secret-reveal";
 
 export function McpAccessView({ state }: { state: McpAccessState }) {
   const [tokenToRevoke, setTokenToRevoke] = useState<McpToken | null>(null);
+
   if (!state.canManage) {
     return (
       <Page
@@ -46,6 +48,7 @@ export function McpAccessView({ state }: { state: McpAccessState }) {
       </Page>
     );
   }
+
   const tokens = state.mcpTokens.data?.items ?? [];
   return (
     <Page
@@ -62,10 +65,11 @@ export function McpAccessView({ state }: { state: McpAccessState }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
-          <form
+          <Form
             className="grid gap-3"
             onSubmit={(event) => {
               event.preventDefault();
+
               if (state.mcpTokenName.trim()) state.createMcpToken.mutate();
             }}
           >
@@ -115,7 +119,7 @@ export function McpAccessView({ state }: { state: McpAccessState }) {
                 </FieldDescription>
               </div>
             </Field>
-          </form>
+          </Form>
 
           {state.createMcpToken.error ? <ErrorAlert error={state.createMcpToken.error} /> : null}
           {state.newMcpToken ? (
@@ -126,54 +130,11 @@ export function McpAccessView({ state }: { state: McpAccessState }) {
           ) : null}
 
           <div className="overflow-hidden rounded-xl border">
-            {state.mcpTokens.isPending ? (
-              <div className="flex items-center gap-2 px-4 py-6 text-base text-muted-foreground">
-                <Spinner /> Loading MCP tokens
-              </div>
-            ) : tokens.length ? (
-              <div className="divide-y">
-                {tokens.map((token) => {
-                  const status = tokenStatus(token);
-                  return (
-                    <div className="flex items-center gap-3 px-4 py-3" key={token.id}>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-base font-medium">{token.name}</span>
-                          <span className="text-xs text-muted-foreground">{status}</span>
-                          {token.allowRawPayloads ? (
-                            <span className="text-xs text-status-warning">Raw payloads</span>
-                          ) : null}
-                        </div>
-                        <p className="truncate font-mono text-xs text-muted-foreground">
-                          {token.tokenPrefix}…
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          Last used {formatDate(token.lastUsedAt)} · Expires{" "}
-                          {formatDate(token.expiresAt)}
-                        </p>
-                      </div>
-                      {token.revokedAt === null ? (
-                        <Button
-                          aria-label={`Revoke ${token.name}`}
-                          size="icon-sm"
-                          variant="ghost"
-                          onClick={() => setTokenToRevoke(token)}
-                        >
-                          <Trash />
-                        </Button>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="px-4 py-8 text-center">
-                <p className="text-base font-medium">No MCP tokens</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Create a token to connect a remote MCP client.
-                </p>
-              </div>
-            )}
+            <McpTokensContent
+              isPending={state.mcpTokens.isPending}
+              tokens={tokens}
+              onRevoke={setTokenToRevoke}
+            />
           </div>
         </CardContent>
       </Card>
@@ -196,6 +157,7 @@ export function McpAccessView({ state }: { state: McpAccessState }) {
               disabled={state.revokeMcpToken.isPending}
               onClick={() => {
                 if (!tokenToRevoke) return;
+
                 state.revokeMcpToken.mutate(tokenToRevoke.id, {
                   onSuccess: () => setTokenToRevoke(null),
                 });
@@ -211,14 +173,83 @@ export function McpAccessView({ state }: { state: McpAccessState }) {
   );
 }
 
+function McpTokensContent({
+  isPending,
+  tokens,
+  onRevoke,
+}: {
+  isPending: boolean;
+  tokens: McpToken[];
+  onRevoke: (token: McpToken) => void;
+}) {
+  if (isPending) {
+    return (
+      <div className="flex items-center gap-2 px-4 py-6 text-base text-muted-foreground">
+        <Spinner /> Loading MCP tokens
+      </div>
+    );
+  }
+
+  if (tokens.length === 0) {
+    return (
+      <div className="px-4 py-8 text-center">
+        <p className="text-base font-medium">No MCP tokens</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Create a token to connect a remote MCP client.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="divide-y">
+      {tokens.map((token) => {
+        const status = tokenStatus(token);
+        return (
+          <div className="flex items-center gap-3 px-4 py-3" key={token.id}>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="truncate text-base font-medium">{token.name}</span>
+                <span className="text-xs text-muted-foreground">{status}</span>
+                {token.allowRawPayloads ? (
+                  <span className="text-xs text-status-warning">Raw payloads</span>
+                ) : null}
+              </div>
+              <p className="truncate font-mono text-xs text-muted-foreground">
+                {token.tokenPrefix}…
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Last used {formatDate(token.lastUsedAt)} · Expires {formatDate(token.expiresAt)}
+              </p>
+            </div>
+            {token.revokedAt === null ? (
+              <Button
+                aria-label={`Revoke ${token.name}`}
+                size="icon-sm"
+                variant="ghost"
+                onClick={() => onRevoke(token)}
+              >
+                <Trash />
+              </Button>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function tokenStatus(token: McpToken): string {
   if (token.revokedAt !== null) return "Revoked";
+
   if (token.expiresAt !== null && Date.parse(token.expiresAt) <= Date.now()) return "Expired";
+
   return "Active";
 }
 
 function formatDate(value: string | null): string {
   if (!value) return "never";
+
   return new Intl.DateTimeFormat(undefined, {
     month: "short",
     day: "numeric",

@@ -20,11 +20,13 @@ export function nextTracePollingState(
   snapshot: TracePollingSnapshot | undefined,
 ): { interval: number | false; state: TracePollingState | undefined } {
   if (snapshot === undefined) return { interval: false, state: current };
+
   if (snapshot.status === "running") {
     return { interval: TRACE_POLL_INTERVAL_MS, state: undefined };
   }
 
   const fingerprint = `${snapshot.spanCount}:${snapshot.lastSeenAt}`;
+
   if (current === undefined || current.traceKey !== snapshot.traceKey) {
     return {
       interval: TRACE_POLL_INTERVAL_MS,

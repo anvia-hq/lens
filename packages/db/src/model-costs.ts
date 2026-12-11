@@ -13,8 +13,11 @@ export function applyModelPrices(
     ) {
       return span;
     }
+
     const price = byModel.get(span.model);
+
     if (price === undefined) return span;
+
     const cachedInputTokens = Math.min(span.inputTokens, span.cachedInputTokens ?? 0);
     const uncachedInputTokens = span.inputTokens - cachedInputTokens;
     const inputCost =
@@ -37,6 +40,7 @@ export async function listObservedModels(
   projectIds: string[],
 ): Promise<string[]> {
   if (projectIds.length === 0) return [];
+
   const result = await client.query({
     query: `SELECT assumeNotNull(model) AS model
             FROM spans FINAL
@@ -79,6 +83,7 @@ export async function recalculateModelCosts(
   const [counts] = await countsResult.json<{ spans: number | string; traces: number | string }>();
   const affectedSpans = Number(counts?.spans ?? 0);
   const affectedTraces = Number(counts?.traces ?? 0);
+
   if (affectedSpans === 0) return { affectedSpans, affectedTraces };
 
   const priceParams = { ...params, inputPrices, cachedInputPrices, outputPrices };
@@ -97,8 +102,6 @@ export async function recalculateModelCosts(
     query_params: priceParams,
   });
 
-  // Keep the copied snapshot's version so queued span materializations can supersede it.
-  // ReplacingMergeTree keeps the latest insert when versions tie.
   await client.command({
     query: `INSERT INTO trace_summaries
             (
@@ -163,14 +166,17 @@ function costFilter(
     "model IN {models:Array(String)}",
   ];
   const params: Record<string, string | string[]> = { projectIds, models };
+
   if (from !== null) {
     filters.push("start_time >= {from:DateTime64(3)}");
     params.from = clickHouseDateTime(from);
   }
+
   if (to !== null) {
     filters.push("start_time < {to:DateTime64(3)}");
     params.to = clickHouseDateTime(to);
   }
+
   return { filter: filters.join(" AND "), params };
 }
 

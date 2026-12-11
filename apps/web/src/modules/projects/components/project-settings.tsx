@@ -17,6 +17,7 @@ import {
   CardTitle,
 } from "@lens/ui/components/card";
 import { Field, FieldDescription, FieldLabel } from "@lens/ui/components/field";
+import { Form } from "@lens/ui/components/form";
 import { Input } from "@lens/ui/components/input";
 import { SelectField } from "@lens/ui/components/select";
 import { Spinner } from "@lens/ui/components/spinner";
@@ -72,10 +73,11 @@ export function ProjectSettings({ state }: { state: ProjectSettingsState }) {
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <form
+            <Form
               className="flex flex-col gap-2 sm:flex-row"
               onSubmit={(event) => {
                 event.preventDefault();
+
                 if (keyName.trim()) createKey.mutate();
               }}
             >
@@ -90,51 +92,17 @@ export function ProjectSettings({ state }: { state: ProjectSettingsState }) {
                 {createKey.isPending ? <Spinner /> : <Plus />}
                 Create key
               </Button>
-            </form>
+            </Form>
 
             {createKey.error ? <ErrorAlert error={createKey.error} /> : null}
             {newKey ? <SecretReveal credentials={newKey} onClose={() => setNewKey(null)} /> : null}
 
             <div className="overflow-hidden rounded-xl border">
-              {keys.isPending ? (
-                <div className="flex items-center gap-2 px-4 py-6 text-base text-muted-foreground">
-                  <Spinner /> Loading ingestion keys
-                </div>
-              ) : activeKeys.length ? (
-                <div className="divide-y">
-                  {activeKeys.map((key) => (
-                    <div className="flex items-center gap-3 px-4 py-3" key={key.id}>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-base font-medium">{key.name}</span>
-                          <span className="text-xs text-muted-foreground">Active</span>
-                        </div>
-                        <p className="truncate font-mono text-xs text-muted-foreground">
-                          {key.publicKey}
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          Last used {formatKeyDate(key.lastUsedAt)}
-                        </p>
-                      </div>
-                      <Button
-                        aria-label={`Revoke ${key.name}`}
-                        size="icon-sm"
-                        variant="ghost"
-                        onClick={() => setKeyToRevoke({ id: key.id, name: key.name })}
-                      >
-                        <Trash />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="px-4 py-8 text-center">
-                  <p className="text-base font-medium">No ingestion keys</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Create a key to connect your first application.
-                  </p>
-                </div>
-              )}
+              <IngestionKeysContent
+                isPending={keys.isPending}
+                activeKeys={activeKeys}
+                onRevoke={setKeyToRevoke}
+              />
             </div>
           </CardContent>
         </Card>
@@ -167,7 +135,7 @@ export function ProjectSettings({ state }: { state: ProjectSettingsState }) {
                 disabled={saveSettings.isPending}
                 onClick={() => saveSettings.mutate()}
               >
-                {saveSettings.isPending ? <Spinner /> : saveSettings.isSuccess ? <Check /> : null}
+                {renderSaveRetentionIcon(saveSettings.isPending, saveSettings.isSuccess)}
                 {saveSettings.isSuccess ? "Saved" : "Save retention"}
               </Button>
             </div>
@@ -218,6 +186,7 @@ export function ProjectSettings({ state }: { state: ProjectSettingsState }) {
               disabled={revokeKey.isPending}
               onClick={() => {
                 if (!keyToRevoke) return;
+
                 revokeKey.mutate(keyToRevoke.id, { onSuccess: () => setKeyToRevoke(null) });
               }}
             >
@@ -258,8 +227,78 @@ export function ProjectSettings({ state }: { state: ProjectSettingsState }) {
   );
 }
 
+function renderSaveRetentionIcon(isPending: boolean, isSuccess: boolean) {
+  if (isPending) return <Spinner />;
+
+  if (isSuccess) return <Check />;
+
+  return null;
+}
+
+function IngestionKeysContent({
+  isPending,
+  activeKeys,
+  onRevoke,
+}: {
+  isPending: boolean;
+  activeKeys: Array<{
+    id: string;
+    name: string;
+    publicKey: string;
+    lastUsedAt: string | null;
+  }>;
+  onRevoke: (key: { id: string; name: string }) => void;
+}) {
+  if (isPending) {
+    return (
+      <div className="flex items-center gap-2 px-4 py-6 text-base text-muted-foreground">
+        <Spinner /> Loading ingestion keys
+      </div>
+    );
+  }
+
+  if (activeKeys.length === 0) {
+    return (
+      <div className="px-4 py-8 text-center">
+        <p className="text-base font-medium">No ingestion keys</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Create a key to connect your first application.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="divide-y">
+      {activeKeys.map((key) => (
+        <div className="flex items-center gap-3 px-4 py-3" key={key.id}>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="truncate text-base font-medium">{key.name}</span>
+              <span className="text-xs text-muted-foreground">Active</span>
+            </div>
+            <p className="truncate font-mono text-xs text-muted-foreground">{key.publicKey}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Last used {formatKeyDate(key.lastUsedAt)}
+            </p>
+          </div>
+          <Button
+            aria-label={`Revoke ${key.name}`}
+            size="icon-sm"
+            variant="ghost"
+            onClick={() => onRevoke({ id: key.id, name: key.name })}
+          >
+            <Trash />
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function formatKeyDate(value: string | null) {
   if (!value) return "never";
+
   return new Intl.DateTimeFormat(undefined, {
     month: "short",
     day: "numeric",

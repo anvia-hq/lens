@@ -1,5 +1,3 @@
-// @vitest-environment happy-dom
-
 import { beforeEach, describe, expect, it } from "vitest";
 import { readStoredValue } from "@lens/ui/hooks/use-stored-state";
 import { persistedPanelLayout, readStoredPanelLayout } from "./panel-layout";

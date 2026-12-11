@@ -8,14 +8,16 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers =
+    init?.body === undefined
+      ? { ...init?.headers }
+      : { "Content-Type": "application/json", ...init?.headers };
   const response = await fetch(path, {
     credentials: "include",
     ...init,
-    headers: {
-      ...(init?.body === undefined ? {} : { "Content-Type": "application/json" }),
-      ...init?.headers,
-    },
+    headers,
   });
+
   if (!response.ok) {
     const body = (await response.json().catch(() => undefined)) as
       | { error?: { message?: string }; message?: string }
@@ -25,9 +27,11 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       response.status,
     );
   }
+
   if (response.status === 204 || response.headers.get("content-length") === "0") {
     return undefined as T;
   }
+
   return response.json() as Promise<T>;
 }
 

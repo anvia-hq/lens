@@ -79,8 +79,6 @@ function incidentRow() {
   };
 }
 
-// Universal drizzle-builder stub: every method returns the same thenable chain,
-// so `await db.select().from().where()` (and any builder tail) resolves rows.
 function mockDb(rows: unknown[] | (() => unknown[])) {
   const builder = {} as Record<string, ReturnType<typeof vi.fn>>;
   // oxlint-disable-next-line no-thenable -- the stub must be thenable like real drizzle builders
@@ -289,7 +287,7 @@ describe("alert channel store", () => {
       id: "40000000-0000-4000-8000-000000000099",
       name: "Other hook",
     };
-    // Return rows in reverse to prove reordering by input.
+
     db = mockDb(() => [
       { ...deliveryRow, id: "d2", channelId: second.id, channelName: "Other hook" },
       deliveryRow,

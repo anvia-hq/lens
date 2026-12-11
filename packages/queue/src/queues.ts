@@ -99,13 +99,25 @@ function validateRetention(retention: QueueRetentionOptions): void {
   }
 }
 
+export type CreateQueuesDependencies = {
+  createRedisConnection: typeof createRedisConnection;
+  Queue: typeof Queue;
+};
+
+const defaultCreateQueuesDependencies: CreateQueuesDependencies = {
+  createRedisConnection,
+  Queue,
+};
+
 export function createQueues(
   redisUrl: string,
   connectionOptions: RedisOptions = {},
   retention: QueueRetentionOptions = {},
+  deps: Partial<CreateQueuesDependencies> = {},
 ): LensQueues {
   validateRetention(retention);
-  const connection = createRedisConnection(redisUrl, connectionOptions);
+  const resolvedDeps: CreateQueuesDependencies = { ...defaultCreateQueuesDependencies, ...deps };
+  const connection = resolvedDeps.createRedisConnection(redisUrl, connectionOptions);
   const options = {
     connection,
     defaultJobOptions: {
@@ -130,13 +142,13 @@ export function createQueues(
     },
   };
   const queues: QueueSet = {
-    ingest: createQueue("ingest", options),
-    evaluations: createQueue("evaluations", options),
-    materialize: createQueue("materialize", options),
-    maintenance: createQueue("maintenance", options),
-    costs: createQueue("costs", options),
-    alerts: createQueue("alerts", options),
-    dispatch: createQueue("dispatch", dispatchOptions),
+    ingest: createQueue("ingest", options, resolvedDeps.Queue),
+    evaluations: createQueue("evaluations", options, resolvedDeps.Queue),
+    materialize: createQueue("materialize", options, resolvedDeps.Queue),
+    maintenance: createQueue("maintenance", options, resolvedDeps.Queue),
+    costs: createQueue("costs", options, resolvedDeps.Queue),
+    alerts: createQueue("alerts", options, resolvedDeps.Queue),
+    dispatch: createQueue("dispatch", dispatchOptions, resolvedDeps.Queue),
   };
   let closePromise: Promise<void> | undefined;
 
@@ -152,25 +164,34 @@ export function createQueues(
 async function closeQueues(queues: QueueSet): Promise<void> {
   const results = await Promise.allSettled(queueKeys.map((key) => queues[key].close()));
   const errors = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
+
   if (errors.length > 0) throw new AggregateError(errors, "One or more queues failed to close");
 }
 
-function createQueue<Key extends QueueKey>(key: Key, options: QueueOptions): LensQueue<Key> {
-  const queue = new Queue<JobPayload<Key>>(queueNames[key], options);
-  const add = queue.add.bind(queue) as unknown as (
+function createQueue<Key extends QueueKey>(
+  key: Key,
+  options: QueueOptions,
+  QueueClass: typeof Queue,
+): LensQueue<Key> {
+  const queue = new QueueClass<JobPayload<Key>>(queueNames[key], options);
+  const rawAdd: unknown = queue.add.bind(queue);
+  const add = rawAdd as (
     name: string,
     data: JobPayload<Key>,
     options?: JobsOptions,
   ) => Promise<Job<JobPayload<Key>, unknown, string>>;
-  const addBulk = queue.addBulk.bind(queue) as unknown as (
+  const rawAddBulk: unknown = queue.addBulk.bind(queue);
+  const addBulk = rawAddBulk as (
     jobs: BulkJob<Key>[],
   ) => Promise<Job<JobPayload<Key>, unknown, JobName<Key>>[]>;
-  const upsertJobScheduler = queue.upsertJobScheduler.bind(queue) as unknown as (
+  const rawUpsertJobScheduler: unknown = queue.upsertJobScheduler.bind(queue);
+  const upsertJobScheduler = rawUpsertJobScheduler as (
     schedulerId: string,
     repeatOptions: Omit<RepeatOptions, "key">,
     jobTemplate: ScheduledJob<Key>,
   ) => Promise<Job<JobPayload<Key>, unknown, JobName<Key>>>;
-  const lensQueue = queue as unknown as LensQueue<Key>;
+  const rawQueue: unknown = queue;
+  const lensQueue = rawQueue as LensQueue<Key>;
 
   lensQueue.add = (async (name: JobName<Key>, data: JobPayload<Key>, jobOptions?: JobsOptions) =>
     add(name, parseJobData(key, name, data), jobOptions)) as LensQueue<Key>["add"];
@@ -204,7 +225,9 @@ function parseJobData<Key extends QueueKey>(
     { parse: (input: unknown) => unknown } | undefined
   >;
   const schema = schemas[name];
+
   if (schema === undefined) throw new Error(`Unknown job name "${name}" for queue "${key}"`);
+
   return schema.parse(data) as JobPayload<Key>;
 }
 

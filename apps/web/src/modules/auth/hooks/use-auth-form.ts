@@ -26,10 +26,12 @@ export function useAuthForm() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
+
     if (mode === "bootstrap" && password !== passwordConfirmation) {
       setError("Passwords do not match");
       return;
     }
+
     setIsSubmitting(true);
     try {
       if (mode === "bootstrap") {
@@ -40,7 +42,9 @@ export function useAuthForm() {
         window.location.assign("/");
         return;
       }
+
       const result = await authClient.signIn.email({ email, password });
+
       if (result.error) setError(result.error.message ?? "Authentication failed");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Authentication failed");
@@ -51,7 +55,9 @@ export function useAuthForm() {
 
   const signInWithOidc = async () => {
     const oidc = setup.data?.oidc;
+
     if (oidc === null || oidc === undefined) return;
+
     setError("");
     setIsOidcSubmitting(true);
     try {
@@ -60,6 +66,7 @@ export function useAuthForm() {
         callbackURL: "/",
         errorCallbackURL: "/",
       });
+
       if (result.error) setError(result.error.message ?? "OIDC authentication failed");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "OIDC authentication failed");

@@ -3,5 +3,6 @@ export async function queueHasCapacity(
   maxWaiting: number,
 ): Promise<boolean> {
   if (maxWaiting === 0) return true;
+
   return (await queue.getWaitingCount()) < maxWaiting;
 }

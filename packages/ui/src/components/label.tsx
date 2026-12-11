@@ -5,7 +5,6 @@ import type * as React from "react";
 
 function Label({ className, ...props }: React.ComponentProps<"label">) {
   return (
-    // This reusable primitive receives htmlFor or nested controls from callers.
     <label
       data-slot="label"
       className={cn(
@@ -17,4 +16,8 @@ function Label({ className, ...props }: React.ComponentProps<"label">) {
   );
 }
 
-export { Label };
+function LabelPrimitive(props: React.ComponentProps<"label">) {
+  return <label {...props} />;
+}
+
+export { Label, LabelPrimitive };

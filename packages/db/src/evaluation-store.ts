@@ -52,6 +52,7 @@ export async function insertEvaluations(
   evaluations: EvaluationResult[],
 ): Promise<void> {
   if (evaluations.length === 0) return;
+
   await client.insert({
     table: "evaluation_results",
     format: "JSONEachRow",
@@ -104,7 +105,7 @@ export async function listEvaluations(
     order?: "asc" | "desc";
     includePayloads?: boolean;
     signal?: AbortSignal;
-    /** Reuse the run summary count when reading run detail. */
+
     total?: number;
   },
 ): Promise<Page<EvaluationResult>> {
@@ -163,11 +164,16 @@ export async function listEvaluationsForTrace(
   traceId: string,
   options: { includePayloads?: boolean } = {},
 ): Promise<Page<EvaluationResult>> {
-  return listEvaluations(client, projectId, {
+  const filters: Parameters<typeof listEvaluations>[2] = {
     traceId,
     pageSize: 100,
-    ...(options.includePayloads === undefined ? {} : { includePayloads: options.includePayloads }),
-  });
+  };
+
+  if (options.includePayloads !== undefined) {
+    filters.includePayloads = options.includePayloads;
+  }
+
+  return listEvaluations(client, projectId, filters);
 }
 
 export async function listHumanReviewOutcomes(
@@ -176,6 +182,7 @@ export async function listHumanReviewOutcomes(
   traceIds: string[],
 ): Promise<Map<string, "pass" | "fail">> {
   if (traceIds.length === 0) return new Map();
+
   const result = await client.query({
     query: `SELECT trace_id, outcome FROM evaluation_results FINAL
             WHERE project_id = {projectId:UUID} AND source = 'human'
@@ -224,12 +231,7 @@ export async function queryEvaluationOverview(
 ): Promise<EvaluationOverview> {
   const range = evaluationRange(preset, now);
   const where = evaluationWhere(projectId, { ...filters, from: range.from, to: range.to });
-  const interval =
-    range.bucket === "hour"
-      ? "INTERVAL 1 HOUR"
-      : range.bucket === "6hours"
-        ? "INTERVAL 6 HOUR"
-        : "INTERVAL 1 DAY";
+  const interval = evaluationBucketIntervals[range.bucket];
   const [summaryResult, seriesResult, metricsResult, suitesResult] = await Promise.all([
     client.query({
       query: `SELECT count() AS results,
@@ -350,14 +352,17 @@ function evaluationWhere(
 ): { filters: string[]; params: Record<string, string | string[]> } {
   const filters = ["project_id = {projectId:UUID}"];
   const params: Record<string, string | string[]> = { projectId };
+
   if (options.from !== undefined) {
     filters.push("timestamp >= {from:DateTime64(3)}");
     params.from = clickHouseTime(options.from);
   }
+
   if (options.to !== undefined) {
     filters.push("timestamp <= {to:DateTime64(3)}");
     params.to = clickHouseTime(options.to);
   }
+
   for (const [field, column, facet] of [
     ["suites", "suite_name", "suite"],
     ["metrics", "metric_name", "metric"],
@@ -368,21 +373,25 @@ function evaluationWhere(
     ["runIds", "run_id", undefined],
   ] as const) {
     const values = options[field];
+
     if (values !== undefined && values.length > 0 && (facet === undefined || omit !== facet)) {
       filters.push(`${column} IN {${field}:Array(String)}`);
       params[field] = values;
     }
   }
+
   if (options.traceId !== undefined) {
     filters.push("trace_id = {traceId:String}");
     params.traceId = options.traceId;
   }
+
   if (options.search !== undefined) {
     filters.push(
       "(positionCaseInsensitive(ifNull(case_id, ''), {search:String}) > 0 OR positionCaseInsensitive(ifNull(trace_id, ''), {search:String}) > 0 OR positionCaseInsensitive(ifNull(explanation, ''), {search:String}) > 0)",
     );
     params.search = options.search;
   }
+
   return { filters, params };
 }
 
@@ -428,6 +437,7 @@ function evaluationFromRow(row: EvaluationRow): EvaluationResult {
 
 function jsonPayload(value: string | null): EvaluationResult["payload"] {
   if (value === null) return null;
+
   try {
     const parsed: unknown = JSON.parse(value);
     return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
@@ -448,16 +458,30 @@ function outcomeCounts(row: Record<string, number | string | null | undefined>) 
   };
 }
 
+const evaluationBucketIntervals: Record<MetricsBucket, string> = {
+  hour: "INTERVAL 1 HOUR",
+  "6hours": "INTERVAL 6 HOUR",
+  day: "INTERVAL 1 DAY",
+};
+
+const evaluationPresetConfig: Record<
+  MetricsRangePreset,
+  { durationMs: number; bucket: MetricsBucket }
+> = {
+  "24h": { durationMs: 86_400_000, bucket: "hour" },
+  "7d": { durationMs: 7 * 86_400_000, bucket: "6hours" },
+  "30d": { durationMs: 30 * 86_400_000, bucket: "day" },
+};
+
 function evaluationRange(
   preset: MetricsRangePreset,
   now: Date,
 ): { from: string; to: string; bucket: MetricsBucket } {
-  const duration =
-    preset === "24h" ? 86_400_000 : preset === "7d" ? 7 * 86_400_000 : 30 * 86_400_000;
+  const { durationMs, bucket } = evaluationPresetConfig[preset];
   return {
-    from: new Date(now.getTime() - duration).toISOString(),
+    from: new Date(now.getTime() - durationMs).toISOString(),
     to: now.toISOString(),
-    bucket: preset === "24h" ? "hour" : preset === "7d" ? "6hours" : "day",
+    bucket,
   };
 }
 
@@ -473,15 +497,20 @@ function numberValue(value: unknown): number {
 
 function nullableNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
+
   const result = Number(value);
   return Number.isFinite(result) ? result : null;
 }
 
 function nullableBoolean(value: unknown): boolean | null {
   if (value === null || value === undefined || value === "") return null;
+
   if (typeof value === "boolean") return value;
+
   if (value === 1 || value === "1" || value === "true") return true;
+
   if (value === 0 || value === "0" || value === "false") return false;
+
   return null;
 }
 

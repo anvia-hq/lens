@@ -2,10 +2,6 @@ import { readStoredValue, useStoredState, isOneOf } from "@lens/ui/hooks/use-sto
 import { type ReactNode, useEffect, useMemo } from "react";
 import { type Theme, ThemeContext } from "../hooks/use-theme";
 
-/**
- * Key inside the shared `lens:ui:` namespace. The previous standalone key `lens-ui-theme` is read
- * once as a migration fallback so existing users keep their chosen theme.
- */
 const storageKey = "theme";
 const legacyStorageKey = "lens-ui-theme";
 const themes = ["light", "dark", "system"] as const;
@@ -13,13 +9,21 @@ const isTheme = isOneOf(themes);
 
 function readInitialTheme(): Theme {
   const stored = readStoredValue<Theme>(storageKey, "system", isTheme);
+
   if (stored !== "system") return stored;
+
   try {
     const legacy = window.localStorage.getItem(legacyStorageKey);
     return isTheme(legacy) ? legacy : stored;
   } catch {
     return stored;
   }
+}
+
+function resolveTheme(theme: Theme, prefersDark: boolean): "light" | "dark" {
+  if (theme !== "system") return theme;
+
+  return prefersDark ? "dark" : "light";
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -29,7 +33,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = window.document.documentElement;
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
-      const resolvedTheme = theme === "system" ? (media.matches ? "dark" : "light") : theme;
+      const resolvedTheme = resolveTheme(theme, media.matches);
       root.classList.remove("light", "dark");
       root.classList.add(resolvedTheme);
       document.getElementById("favicon")?.setAttribute("href", `/favicon-${resolvedTheme}.svg?v=2`);

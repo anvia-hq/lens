@@ -8,20 +8,39 @@ import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
 import { promisify } from "node:util";
 
+function dockerSleepSeconds(phase, descendant, stalled) {
+  if (phase === "tests") return 0;
+
+  if (descendant) return 9;
+
+  return stalled ? 30 : 2;
+}
+
+function expectedEvents(phase, stalled) {
+  if (phase === "startup") {
+    return stalled ? "down\n" : "up\ndown\n";
+  }
+
+  return stalled ? "up\nmigrate\ndown\n" : "up\nmigrate\ntests\ndown\n";
+}
+
 for (const runner of ["verify-release", "run-package-integration-tests"]) {
-  for (const { signal, stalled, repeated, descendant, phase = "startup" } of [
+  const cases = [
     { signal: "SIGTERM", stalled: false },
     { signal: "SIGINT", stalled: false },
     { signal: "SIGTERM", stalled: true },
     { signal: "SIGTERM", stalled: true, descendant: true },
     { signal: "SIGTERM", stalled: false, repeated: true },
-    ...(runner === "run-package-integration-tests"
-      ? [
-          { signal: "SIGTERM", stalled: true, phase: "tests" },
-          { signal: "SIGINT", stalled: false, repeated: true, phase: "tests" },
-        ]
-      : []),
-  ]) {
+  ];
+
+  if (runner === "run-package-integration-tests") {
+    cases.push(
+      { signal: "SIGTERM", stalled: true, phase: "tests" },
+      { signal: "SIGINT", stalled: false, repeated: true, phase: "tests" },
+    );
+  }
+
+  for (const { signal, stalled, repeated, descendant, phase = "startup" } of cases) {
     test(
       `${runner}: ${repeated ? "Repeated " : ""}${signal} ${stalled ? "terminates stalled" : "waits for"} ${phase}${descendant ? " descendant" : ""} before cleanup`,
       { timeout: 15_000 },
@@ -38,7 +57,7 @@ case " $* " in
     ${descendant ? 'sh -c \'trap "" TERM;' : ":"}
     ${phase === "startup" ? 'touch "$STARTED"' : ":"}
     ${stalled && phase === "startup" && !descendant ? "trap '' TERM" : ":"}
-    sleep ${phase === "tests" ? 0 : descendant ? 9 : stalled ? 30 : 2}
+    sleep ${dockerSleepSeconds(phase, descendant, stalled)}
     touch "$MARKER"
     echo up >> "$EVENTS"
     ${descendant ? "' & wait" : ":"}
@@ -102,27 +121,21 @@ esac
           }
           assert(ready, `Fake startup did not start: ${output}`);
           child.kill(signal);
+
           if (repeated) {
             await delay(100);
             child.kill(signal);
           }
+
           const [code] = await closed;
           assert.equal(code, signal === "SIGTERM" ? 143 : 130, output);
           // Give an orphaned startup enough time to recreate resources after parent exit.
           await delay(2_200);
           await assert.rejects(access(marker), { code: "ENOENT" });
-          assert.equal(
-            await readFile(events, "utf8"),
-            phase === "startup"
-              ? stalled
-                ? "down\n"
-                : "up\ndown\n"
-              : stalled
-                ? "up\nmigrate\ndown\n"
-                : "up\nmigrate\ntests\ndown\n",
-          );
+          assert.equal(await readFile(events, "utf8"), expectedEvents(phase, stalled));
         } finally {
           if (child.exitCode === null) child.kill("SIGKILL");
+
           await rm(directory, { recursive: true, force: true });
         }
       },

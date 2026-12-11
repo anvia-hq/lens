@@ -5,14 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { cachedJson, createTracesRouter } from "../src/modules/traces/router.js";
 import type { ApiDependencies, AppEnv } from "../src/utils/types.js";
 
-const mocks = vi.hoisted(() => ({ getTrace: vi.fn() }));
-vi.mock("@lens/db", async (original) => ({
-  ...(await original()),
-  getTrace: mocks.getTrace,
-}));
-vi.mock("../src/utils/access.js", () => ({
-  requireProjectAccess: vi.fn(async () => ({ role: "owner" })),
-}));
+const mocks = { getTrace: vi.fn() };
 
 describe("trace response transport", () => {
   it("preserves evaluation totals and truncation in the trace detail response", async () => {
@@ -31,11 +24,17 @@ describe("trace response transport", () => {
     });
     app.route(
       "/projects",
-      createTracesRouter({
-        postgres: { db: {} },
-        clickhouse: {},
-        logger: { info: vi.fn() },
-      } as unknown as ApiDependencies),
+      createTracesRouter(
+        {
+          postgres: { db: {} },
+          clickhouse: {},
+          logger: { info: vi.fn() },
+        } as unknown as ApiDependencies,
+        {
+          requireProjectAccess: vi.fn(async () => ({ role: "owner" })) as never,
+          service: { getTrace: mocks.getTrace as never },
+        },
+      ),
     );
 
     const response = await app.request("/projects/project/traces/trace-1");

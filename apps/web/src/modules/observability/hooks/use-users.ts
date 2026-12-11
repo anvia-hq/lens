@@ -29,6 +29,7 @@ export function useUsers() {
   useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
   useEffect(() => {
     if (searchDraft === (filters.search ?? "")) return;
+
     const timeout = window.setTimeout(
       () => setFilters({ search: searchDraft.trim() || undefined }),
       300,

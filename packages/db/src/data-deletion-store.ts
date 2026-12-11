@@ -9,14 +9,17 @@ export async function deleteTelemetryEntities(
   ids: string[],
 ): Promise<void> {
   if (ids.length === 0) return;
+
   if (entityType === "trace") {
     await deleteTraces(client, projectId, ids);
     return;
   }
+
   if (entityType === "session") {
     await deleteSessions(client, projectId, ids);
     return;
   }
+
   await deleteEvaluationRuns(client, projectId, ids);
 }
 
@@ -82,14 +85,18 @@ async function deleteEvaluations(
       format: "JSONEachRow",
     });
     const rows = await result.json<{ id: string }>();
+
     if (rows.length === 0) return;
+
     await mutation(
       client,
       "evaluation_results",
       "project_id = {projectId:UUID} AND id IN {evaluationIds:Array(String)}",
       { projectId, evaluationIds: rows.map((row) => row.id) },
     );
+
     if (rows.length < 10_000) return;
+
     cursor = rows.at(-1)?.id ?? cursor;
   }
 }
@@ -107,16 +114,20 @@ async function deleteSessions(client: ClickHouseClient, projectId: string, sessi
       format: "JSONEachRow",
     });
     const rows = await result.json<{ trace_id: string }>();
+
     if (rows.length === 0) break;
+
     await deleteTraces(
       client,
       projectId,
       rows.map((row) => row.trace_id),
     );
+
     if (rows.length < 10_000) break;
+
     cursor = rows.at(-1)?.trace_id ?? cursor;
   }
-  // Remove any unmaterialized spans whose session_id matches even without a trace_summary row.
+
   await mutation(
     client,
     "spans",

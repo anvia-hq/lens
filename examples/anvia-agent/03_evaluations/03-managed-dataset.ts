@@ -32,10 +32,13 @@ const datasetName = process.env.ANVIA_LENS_DATASET_NAME?.trim() || "support-poli
 const requestedVersion = process.env.ANVIA_LENS_DATASET_VERSION?.trim() || undefined;
 
 try {
-  const dataset = await datasetClient.getDataset<string, string>({
-    name: datasetName,
-    ...(requestedVersion === undefined ? {} : { version: requestedVersion }),
-  });
+  const datasetRequest: { name: string; version?: string } = { name: datasetName };
+
+  if (requestedVersion !== undefined) {
+    datasetRequest.version = requestedVersion;
+  }
+
+  const dataset = await datasetClient.getDataset<string, string>(datasetRequest);
   const suite = await runEvalSuite({
     name: "managed-support-policy-regression",
     run: {
@@ -47,6 +50,7 @@ try {
       if (typeof input !== "string" || typeof expected !== "string") {
         throw new Error(`Dataset case ${id} requires string input and expected output`);
       }
+
       return { id, input, expected };
     }),
     target: agentEvalTarget<string>({ agent, request: ({ input }) => ({ prompt: input }) }),

@@ -24,6 +24,8 @@ async function oldestWaitingAgeSeconds(queue: {
   getWaiting: (start: number, end: number) => Promise<Array<{ timestamp: number }>>;
 }): Promise<number | null> {
   const [job] = await queue.getWaiting(0, 0);
+
   if (job === undefined) return null;
+
   return Math.max(0, Math.round((Date.now() - job.timestamp) / 1_000));
 }

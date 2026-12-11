@@ -1,22 +1,14 @@
-// @vitest-environment happy-dom
-
 import type { SpanDetail, TraceDetail } from "@lens/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { ComponentProps } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { TraceComparePanel } from "./trace-compare-panel";
-
-type MockLinkProps = ComponentProps<"a"> & {
-  params: { projectId: string; traceId: string };
-  to: string;
-};
-
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ params, to: _to, ...props }: MockLinkProps) => (
-    <a href={`/${params.projectId}/traces/${params.traceId}`} {...props} />
-  ),
-}));
 
 afterEach(cleanup);
 
@@ -24,10 +16,16 @@ describe("trace comparison panel", () => {
   it("keeps the span tree primary and opens span data inside the tile", () => {
     const client = new QueryClient();
     client.setQueryData(["trace-span", "project-1", "trace-1", "span-1"], span());
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+    });
     render(
-      <QueryClientProvider client={client}>
-        <TraceComparePanel detail={detail()} projectId="project-1" />
-      </QueryClientProvider>,
+      <RouterContextProvider router={router}>
+        <QueryClientProvider client={client}>
+          <TraceComparePanel detail={detail()} projectId="project-1" />
+        </QueryClientProvider>
+      </RouterContextProvider>,
     );
 
     expect(screen.getByRole("region", { name: "Trace spans" })).toBeTruthy();

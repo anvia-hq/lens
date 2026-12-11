@@ -38,17 +38,21 @@ export function RunPeekDrawer(props: {
 
   useEffect(() => {
     if (!open) return;
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
         return;
       }
+
       if (event.key === "ArrowUp" && hasPrev) {
         event.preventDefault();
         const prev = props.runs[currentIndex - 1];
+
         if (prev) props.onSelect({ traceId: prev.traceId, spanId: prev.spanId });
       } else if (event.key === "ArrowDown" && hasNext) {
         event.preventDefault();
         const next = props.runs[currentIndex + 1];
+
         if (next) props.onSelect({ traceId: next.traceId, spanId: next.spanId });
       }
     };
@@ -73,6 +77,7 @@ export function RunPeekDrawer(props: {
                 disabled={!hasPrev}
                 onClick={() => {
                   const prev = props.runs[currentIndex - 1];
+
                   if (prev) props.onSelect({ traceId: prev.traceId, spanId: prev.spanId });
                 }}
               >
@@ -87,6 +92,7 @@ export function RunPeekDrawer(props: {
                 disabled={!hasNext}
                 onClick={() => {
                   const next = props.runs[currentIndex + 1];
+
                   if (next) props.onSelect({ traceId: next.traceId, spanId: next.spanId });
                 }}
               >

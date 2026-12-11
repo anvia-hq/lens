@@ -78,7 +78,7 @@ describe("alert secret envelope", () => {
     expect(() => decryptAlertSecret(envelope, ring)).toThrow(/unknown key id/);
     const oldRing = parseAlertSecretKey(OTHER_RAW_KEY);
     const oldEnvelope = encryptAlertSecret("s3cret-value-16chars", oldRing);
-    // Same key material under the v2 id decrypts with the combined keyring.
+
     expect(decryptAlertSecret(oldEnvelope, ring)).toBe("s3cret-value-16chars");
     const both = parseAlertSecretKey(`${OTHER_RAW_KEY},${RAW_KEY}`);
     expect(decryptAlertSecret(oldEnvelope, both)).toBe("s3cret-value-16chars");

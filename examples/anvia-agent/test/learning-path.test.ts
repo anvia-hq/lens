@@ -5,8 +5,6 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-// Run the actual seven entrypoints through the real OpenAI adapter. The local fixture
-// replaces only external HTTP services; Agent, tools, judges, and exporters are real.
 test(
   "all seven learning-path entrypoints run against synthetic local services",
   { timeout: 120_000 },
@@ -22,6 +20,7 @@ test(
       const chunks: Buffer[] = [];
       for await (const chunk of request) chunks.push(Buffer.from(chunk));
       let body: unknown = {};
+
       if (path === "/v1/chat/completions") {
         const input = JSON.parse(Buffer.concat(chunks).toString()) as {
           messages: Array<{ role: string; content: unknown }>;
@@ -35,8 +34,11 @@ test(
         const isBaseline = input.messages.some(
           ({ content }) => typeof content === "string" && content.includes("legacy policy"),
         );
+
         if (needsTool) toolRequests += 1;
+
         if (isJudge) judgeRequests += 1;
+
         body = {
           id: "synthetic-completion",
           object: "chat.completion",
@@ -100,8 +102,10 @@ test(
             for (const record of scope.logRecords) {
               const outcome = record.attributes.find(({ key }) => key === "anvia.eval.outcome")
                 ?.value.stringValue;
+
               if (outcome) {
                 outcomes.push(outcome);
+
                 if (
                   record.attributes.some(
                     ({ key, value }) =>
@@ -117,6 +121,7 @@ test(
         response.writeHead(404).end();
         return;
       }
+
       response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -163,6 +168,7 @@ test(
         paths.slice(before).includes("/api/public/otel/v1/traces"),
         `${script} must export traces`,
       );
+
       if (script.startsWith("03_") || script.startsWith("04_")) {
         assert.ok(
           paths.slice(before).includes("/api/public/otel/v1/logs"),

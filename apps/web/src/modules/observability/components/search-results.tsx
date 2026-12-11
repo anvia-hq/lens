@@ -1,5 +1,5 @@
 import type { TraceSpanSummary } from "@lens/contracts";
-import { Button } from "@lens/ui/components/button";
+import { Button, ButtonPrimitive } from "@lens/ui/components/button";
 import { cn } from "@lens/ui/lib/utils";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef } from "react";
@@ -23,6 +23,7 @@ export function SearchResults(props: {
     observeElementRect: observeVirtualElementRect,
     overscan: 10,
   });
+
   if (props.results.length === 0) {
     return (
       <div className="grid h-full place-items-center p-6 text-center">
@@ -38,6 +39,7 @@ export function SearchResults(props: {
       </div>
     );
   }
+
   return (
     <div className="h-full overflow-auto overscroll-contain py-1" ref={listRef}>
       <ul
@@ -47,14 +49,16 @@ export function SearchResults(props: {
       >
         {virtualizer.getVirtualItems().map((virtualRow) => {
           const span = props.results[virtualRow.index];
+
           if (!span) return null;
+
           return (
             <li
               className="absolute left-0 top-0 w-full"
               key={span.spanId}
               style={{ transform: `translateY(${virtualRow.start}px)` }}
             >
-              <button
+              <ButtonPrimitive
                 className={cn(
                   "flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-row-hover hover:text-foreground",
                   props.selectedSpanId === span.spanId && "bg-muted",
@@ -72,7 +76,7 @@ export function SearchResults(props: {
                 <span className="font-mono text-xs text-muted-foreground">
                   {formatDuration(spanDurationMs(span))}
                 </span>
-              </button>
+              </ButtonPrimitive>
             </li>
           );
         })}

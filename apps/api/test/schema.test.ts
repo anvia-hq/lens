@@ -10,7 +10,7 @@ import { memberRoleSchema } from "../src/modules/members/schema";
 import { sessionDetailQuerySchema, sessionQuerySchema } from "../src/modules/sessions/schema";
 import { traceQuerySchema } from "../src/modules/traces/schema";
 import { userQuerySchema } from "../src/modules/users/schema";
-import { queryInput } from "../src/utils/http";
+import { queryInput } from "../src/middleware/http";
 
 function queryApp(schema: z.ZodType) {
   return new Hono().get("/", queryInput(schema), (c) => c.json(c.req.valid("query")));

@@ -1,5 +1,3 @@
-// @vitest-environment happy-dom
-
 import type { EvaluationResult, SpanDetail, TraceDetail } from "@lens/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -86,7 +84,9 @@ describe("trace detail model", () => {
     const generation = subject.spans[1];
     expect(generation).toBeDefined();
     expect(bounds.durationMs).toBe(100);
+
     if (generation === undefined) throw new Error("Generation fixture was not created");
+
     expect(spanTimelinePosition(generation, bounds)).toEqual({ left: 180, width: 360 });
     expect(
       spanTimelinePosition(

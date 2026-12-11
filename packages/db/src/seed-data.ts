@@ -124,7 +124,6 @@ const scenarios: Scenario[] = [
 const models = ["gpt-4.1-mini", "gpt-4.1", "claude-sonnet-4", "gemini-2.5-flash"];
 const customerIds = ["usr_01HZA6Q4", "usr_01J2KF7P", "usr_01J8C9TX", "usr_01JB5MNR"];
 
-/** What other seeds (evaluations) need to know about each seeded trace. */
 export type SeedTraceRef = {
   traceId: string;
   traceName: string;
@@ -163,8 +162,7 @@ export function buildSeedTelemetry(projectId: string, now = new Date()): SeedTel
     const failed = index % 9 === 4;
     const inputTokens = integer(`input:${index}`, 620, 4_800);
     const outputTokens = integer(`output:${index}`, 110, 980);
-    const environment =
-      index % 20 === 0 ? "development" : index % 7 === 0 ? "staging" : "production";
+    const environment = resolveSeedEnvironment(index);
     const release = `2026.08.${1 + (index % 3)}`;
     const serviceVersion = `2026.08.${1 + (index % 4)}`;
     const tags = [
@@ -425,12 +423,32 @@ export function buildSeedTelemetry(projectId: string, now = new Date()): SeedTel
   return { spans, traceIds, traces };
 }
 
+function resolveSeedEnvironment(index: number): string {
+  if (index % 20 === 0) return "development";
+
+  if (index % 7 === 0) return "staging";
+
+  return "production";
+}
+
+function modelPricingPerMillion(model: string): [number, number] {
+  if (model.startsWith("gpt-4.1")) return [2, 8];
+
+  if (model.startsWith("claude")) return [3, 15];
+
+  return [0.3, 2.5];
+}
+
+function modelProviderSystem(model: string): string {
+  if (model.startsWith("claude")) return "anthropic";
+
+  if (model.startsWith("gemini")) return "google";
+
+  return "openai";
+}
+
 function generationCosts(model: string, inputTokens: number, outputTokens: number) {
-  const [inputPerMillion, outputPerMillion] = model.startsWith("gpt-4.1")
-    ? [2, 8]
-    : model.startsWith("claude")
-      ? [3, 15]
-      : [0.3, 2.5];
+  const [inputPerMillion, outputPerMillion] = modelPricingPerMillion(model);
   const input = (inputTokens / 1_000_000) * inputPerMillion;
   const output = (outputTokens / 1_000_000) * outputPerMillion;
   return { input, output, total: input + output };
@@ -450,11 +468,7 @@ function generationAttributes(
     "anvia.usage.input_tokens": inputTokens,
     "anvia.usage.output_tokens": outputTokens,
     "anvia.usage.total_tokens": inputTokens + outputTokens,
-    "gen_ai.system": model.startsWith("claude")
-      ? "anthropic"
-      : model.startsWith("gemini")
-        ? "google"
-        : "openai",
+    "gen_ai.system": modelProviderSystem(model),
     "gen_ai.request.model": model,
   };
 }

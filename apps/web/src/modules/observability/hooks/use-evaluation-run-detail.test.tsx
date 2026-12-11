@@ -1,5 +1,4 @@
-// @vitest-environment happy-dom
-
+import { ButtonPrimitive } from "@lens/ui/components/button";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -10,18 +9,33 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "../../../lib/api";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
+import { ProjectContext } from "../../projects/hooks/use-project";
+import type { ProjectWithRole } from "../../projects/types";
 import { validateEvaluationRunDetailSearch } from "../utils";
 import { useEvaluationRunDetail } from "./use-evaluation-runs";
 
-vi.mock("../../../lib/api", () => ({ api: vi.fn(), queryString: vi.fn() }));
-vi.mock("./use-observability-project", () => ({
-  useObservabilityProject: () => ({ project: { id: "project" } }),
-}));
-vi.mock("./use-data-deletions", () => ({
-  useDataDeletions: () => ({ create: { isPending: false, mutate: vi.fn() } }),
-}));
+const project: ProjectWithRole = {
+  id: "project",
+  teamId: "team-1",
+  name: "Project",
+  slug: "project",
+  state: "active",
+  settings: { retentionDays: 30 },
+  createdAt: "2026-08-05T00:00:00.000Z",
+  updatedAt: "2026-08-05T00:00:00.000Z",
+  role: "owner",
+};
+
+let fetchSpy: MockInstance<typeof fetch>;
+
+function requestPath(input: RequestInfo | URL): string {
+  if (typeof input === "string") return input;
+
+  if (input instanceof URL) return input.href;
+
+  return input.url;
+}
 
 function mountAt(url: string) {
   const root = createRootRoute({ component: Outlet });
@@ -36,8 +50,12 @@ function mountAt(url: string) {
         <>
           <span data-testid="page">{state.resultPage}</span>
           <span data-testid="case">{state.search.case ?? "none"}</span>
-          <button onClick={() => state.selectCase("selected-on-page-two")}>Select case</button>
-          <button onClick={() => state.setResultPage(state.resultPage + 1)}>Next</button>
+          <ButtonPrimitive onClick={() => state.selectCase("selected-on-page-two")}>
+            Select case
+          </ButtonPrimitive>
+          <ButtonPrimitive onClick={() => state.setResultPage(state.resultPage + 1)}>
+            Next
+          </ButtonPrimitive>
         </>
       );
     },
@@ -49,7 +67,9 @@ function mountAt(url: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ProjectContext.Provider value={{ project, projects: [project] }}>
+        <RouterProvider router={router} />
+      </ProjectContext.Provider>
     </QueryClientProvider>,
   );
   return {
@@ -62,10 +82,20 @@ function mountAt(url: string) {
 }
 
 beforeEach(() => {
-  vi.mocked(api).mockReset();
-  vi.mocked(api).mockResolvedValue({ results: [], cases: [] } as never);
+  fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const path = requestPath(input);
+    const payload = path.includes("/data-deletions") ? { items: [] } : { results: [], cases: [] };
+    return new Response(JSON.stringify(payload), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  });
 });
-afterEach(cleanup);
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("evaluation run detail route state", () => {
   it("preserves page two when selecting, reloading, sharing, and navigating back", async () => {
@@ -87,14 +117,14 @@ describe("evaluation run detail route state", () => {
     expect(screen.getByTestId("case").textContent).toBe("selected-on-page-two");
     first.unmount();
 
-    vi.mocked(api).mockClear();
+    fetchSpy.mockClear();
     const reloaded = mountAt(sharedUrl);
     await waitFor(() =>
       expect(screen.getByTestId("case").textContent).toBe("selected-on-page-two"),
     );
     expect(screen.getByTestId("page").textContent).toBe("2");
     await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
+      expect(fetchSpy).toHaveBeenCalledWith(
         "/api/v1/projects/project/evaluation-runs/run?page=2",
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       ),
@@ -111,7 +141,7 @@ describe("evaluation run detail route state", () => {
     await waitFor(() => expect(screen.getByTestId("page").textContent).toBe("1"));
     expect(screen.getByTestId("case").textContent).toBe("legacy-case");
     await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
+      expect(fetchSpy).toHaveBeenCalledWith(
         "/api/v1/projects/project/evaluation-runs/another?page=1",
         expect.anything(),
       ),
