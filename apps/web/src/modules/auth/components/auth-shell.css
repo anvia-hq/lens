@@ -1,0 +1,199 @@
+.auth-glass-fallback {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      58% 44% at 62% 32%,
+      rgba(96, 146, 224, 0.2),
+      rgba(128, 168, 232, 0.08) 52%,
+      transparent 80%
+    ),
+    radial-gradient(44% 36% at 72% 46%, rgba(214, 154, 102, 0.16), transparent 76%), var(--muted);
+}
+
+.dark .auth-glass-fallback {
+  background:
+    radial-gradient(
+      56% 42% at 54% 34%,
+      rgba(164, 210, 255, 0.34),
+      rgba(40, 108, 255, 0.14) 55%,
+      transparent 82%
+    ),
+    radial-gradient(40% 34% at 68% 44%, rgba(255, 184, 96, 0.22), transparent 78%), #0a0a0a;
+}
+
+.auth-glass-canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.auth-ruler-ticks {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 7px, var(--border-strong) 7px 8px) left / 8px
+      100% no-repeat,
+    repeating-linear-gradient(180deg, transparent 0 39px, var(--muted-foreground) 39px 40px) left /
+      14px 100% no-repeat;
+  opacity: 0.45;
+}
+
+.dark .auth-ruler-ticks {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 7px, #3a3a3a 7px 8px) left / 8px 100% no-repeat,
+    repeating-linear-gradient(180deg, transparent 0 39px, #5a5a5a 39px 40px) left / 14px 100%
+      no-repeat;
+  opacity: 0.8;
+}
+
+.auth-ruler-mark {
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: 28px;
+  height: 1px;
+  background: var(--foreground);
+}
+
+.auth-ruler-mark::before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: -2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--foreground);
+}
+
+.auth-ruler-mark span {
+  position: absolute;
+  left: 36px;
+  top: -9px;
+  padding: 0 6px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-family: var(--font-logo);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.auth-pillars {
+  --cycle-ms: 6500ms;
+}
+
+.auth-pillar-rule {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 1px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+
+.dark .auth-pillar-rule {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.auth-pillar-progress {
+  position: absolute;
+  inset: 0;
+  background: var(--foreground);
+  transform-origin: left center;
+  animation: auth-pillar-fill var(--cycle-ms) linear forwards;
+}
+
+.dark .auth-pillar-progress {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.auth-pillars.is-paused .auth-pillar-progress {
+  animation-play-state: paused;
+}
+
+@keyframes auth-pillar-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.auth-pillar-trigger {
+  display: block;
+  width: 100%;
+  padding: 13px 0 11px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.006em;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark .auth-pillar-trigger {
+  color: rgba(255, 255, 255, 0.44);
+}
+
+.auth-pillar-trigger:hover {
+  color: var(--foreground);
+}
+
+.dark .auth-pillar-trigger:hover {
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.auth-pillar.is-active .auth-pillar-trigger {
+  padding-bottom: 7px;
+  color: var(--foreground);
+}
+
+.dark .auth-pillar.is-active .auth-pillar-trigger {
+  color: #ffffff;
+}
+
+.auth-pillar-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    grid-template-rows 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.auth-pillar.is-active .auth-pillar-body {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.auth-pillar-body-inner {
+  overflow: hidden;
+}
+
+.auth-pillar-body p {
+  padding-bottom: 16px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.56;
+  text-wrap: pretty;
+}
+
+.dark .auth-pillar-body p {
+  color: rgba(255, 255, 255, 0.76);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-pillar-progress {
+    animation: none;
+    transform: scaleX(0.42);
+  }
+}
