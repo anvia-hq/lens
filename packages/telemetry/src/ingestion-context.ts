@@ -19,7 +19,9 @@ export type IngestionContext = {
 
 export function createIngestionContext(options: NormalizeOptions): IngestionContext {
   const now = options.now ?? new Date();
+
   if (Number.isNaN(now.getTime())) throw new TypeError("Normalization time must be valid");
+
   if (
     options.retentionDays !== null &&
     (!Number.isSafeInteger(options.retentionDays) || options.retentionDays < 0)
@@ -34,14 +36,17 @@ export function createIngestionContext(options: NormalizeOptions): IngestionCont
   const ingestedAt = now.toISOString();
   let sequence = 0n;
 
+  const redactionPatterns = [...defaultRedactionPatterns];
+
+  if (options.additionalRedactionPatterns !== undefined) {
+    redactionPatterns.push(...options.additionalRedactionPatterns);
+  }
+
   return {
     expiresAt,
     ingestedAt,
     now,
-    redact: createAttributeRedactor([
-      ...defaultRedactionPatterns,
-      ...(options.additionalRedactionPatterns ?? []),
-    ]),
+    redact: createAttributeRedactor(redactionPatterns),
     nextIngestVersion: () => {
       const candidate = BigInt(now.getTime()) * NANOS_PER_MILLISECOND + sequence;
       sequence += 1n;

@@ -38,7 +38,9 @@ export async function createQualityGate(
     .insert(qualityGate)
     .values({ projectId, ...input })
     .returning();
+
   if (row === undefined) throw new Error("Quality gate was not created");
+
   return gateFromRow(row);
 }
 

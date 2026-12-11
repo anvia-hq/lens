@@ -191,6 +191,7 @@ export async function getSession(
     sessionId,
     limit: pageSize + 1,
   };
+
   if (options.cursor !== undefined) {
     pageFilters.push(
       "(started_at > {cursorStartedAt:DateTime64(9)} OR (started_at = {cursorStartedAt:DateTime64(9)} AND trace_id > {cursorTraceId:String}))",
@@ -198,6 +199,7 @@ export async function getSession(
     params.cursorStartedAt = clickHouseDateTime9Param(options.cursor.startedAt);
     params.cursorTraceId = options.cursor.traceId;
   }
+
   const aggregate = sessionAggregateSql([
     "project_id = {projectId:UUID}",
     "session_id = {sessionId:String}",
@@ -219,7 +221,9 @@ export async function getSession(
   ]);
   const summaryRows = await summaryResult.json<SessionSummaryRow>();
   const summaryRow = summaryRows[0];
+
   if (summaryRow === undefined) return undefined;
+
   const traceRows = await traceResult.json<SummaryRow>();
   const hasMore = traceRows.length > pageSize;
   const traces = traceRows.slice(0, pageSize).map(summaryFromRow);
@@ -234,10 +238,12 @@ export async function getSession(
   const rowsByTrace = new Map<string, SessionConversationRow[]>();
   for (const row of conversationRows) {
     let list = rowsByTrace.get(row.trace_id);
+
     if (list === undefined) {
       list = [];
       rowsByTrace.set(row.trace_id, list);
     }
+
     list.push(row);
   }
   const lastTrace = traces.at(-1);
@@ -304,19 +310,23 @@ function sessionWhere(
   ];
   const filters = ["1"];
   const params: Record<string, string | number | string[]> = { projectId };
+
   if (options.from !== undefined) {
     aggregateFilters.push("started_at >= {from:DateTime64(3)}");
     params.from = clickHouseDateTimeParam(options.from);
   }
+
   if (options.to !== undefined) {
     aggregateFilters.push("started_at <= {to:DateTime64(3)}");
     params.to = clickHouseDateTimeParam(options.to);
   }
+
   for (const [field, column, facet] of [
     ["statuses", "session_status", "status"],
     ["users", "user_id", "user"],
   ] as const) {
     const value = options[field];
+
     if (value !== undefined && value.length > 0 && omit !== facet) {
       filters.push(`${column} IN {${field}:Array(String)}`);
       params[field] = value;
@@ -329,17 +339,20 @@ function sessionWhere(
     ["tags", "tags", "tag"],
   ] as const) {
     const value = options[field];
+
     if (value !== undefined && value.length > 0 && omit !== facet) {
       filters.push(`hasAny(${column}, {${field}:Array(String)})`);
       params[field] = value;
     }
   }
+
   if (options.search !== undefined) {
     filters.push(
       "(positionCaseInsensitive(session_id, {search:String}) > 0 OR positionCaseInsensitive(ifNull(user_id, ''), {search:String}) > 0)",
     );
     params.search = options.search;
   }
+
   for (const [field, column, operator] of [
     ["minDurationMs", "duration_ms", ">="],
     ["maxDurationMs", "duration_ms", "<="],
@@ -349,6 +362,7 @@ function sessionWhere(
     ["maxTotalCost", "total_cost", "<="],
   ] as const) {
     const value = options[field];
+
     if (value !== undefined) {
       filters.push(`${column} ${operator} {${field}:Float64}`);
       params[field] = value;
@@ -363,6 +377,7 @@ async function readSessionConversationRows(
   traceIds: string[],
 ): Promise<SessionConversationRow[]> {
   if (traceIds.length === 0) return [];
+
   const result = await client.query({
     query: `SELECT trace_id, span_id, parent_span_id, name, observation_kind, status,
                    status_message, start_time, end_time, toString(duration_nano) AS duration_nano,
@@ -442,8 +457,11 @@ function conversationPayload(
   field: "input" | "output",
 ): SessionTurnPayload | null {
   if (row === undefined) return null;
+
   const value = parseNullableJson(row[field]);
+
   if (value === null) return null;
+
   return {
     spanId: row.span_id,
     spanName: row.name,
@@ -481,6 +499,7 @@ function sessionSummaryFromRow(row: SessionSummaryRow): SessionSummary {
 
 function parseNullableJson(value: string | null): JsonValue | null {
   if (value === null) return null;
+
   try {
     return JSON.parse(value) as JsonValue;
   } catch {

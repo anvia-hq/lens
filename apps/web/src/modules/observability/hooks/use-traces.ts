@@ -37,6 +37,7 @@ export function useTraces() {
   useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
   useEffect(() => {
     if (searchDraft === (filters.search ?? "")) return;
+
     const timeout = window.setTimeout(
       () => setFilters({ search: searchDraft.trim() || undefined }),
       300,
@@ -131,16 +132,20 @@ export function useTraces() {
   const toggleTraceSelection = (traceId: string, selected: boolean) => {
     setSelectedTraceIds((current) => {
       if (!selected) return current.filter((item) => item !== traceId);
+
       if (current.includes(traceId) || current.length >= 100) return current;
+
       return [...current, traceId];
     });
   };
   const toggleVisibleTraceSelection = (traceIds: string[], selected: boolean) => {
     setSelectedTraceIds((current) => {
       if (!selected) return current.filter((item) => !traceIds.includes(item));
+
       const next = new Set(current);
       for (const id of traceIds) {
         if (next.size >= 100) break;
+
         next.add(id);
       }
       return [...next];
@@ -148,6 +153,7 @@ export function useTraces() {
   };
   const compareSelectedTraces = () => {
     if (selectedTraceIds.length < 2 || selectedTraceIds.length > 4) return;
+
     void navigate({
       to: "/$projectId/traces/compare",
       params: { projectId: project.id },

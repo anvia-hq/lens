@@ -69,7 +69,9 @@ export async function createAlertRule(
     .insert(alertRule)
     .values({ ...ruleValues(input), projectId, createdBy })
     .returning();
+
   if (row === undefined) throw new Error("Alert rule was not created");
+
   return ruleFromRow(row);
 }
 
@@ -90,7 +92,9 @@ export async function updateAlertRule(
       })
       .where(and(eq(alertRule.projectId, projectId), eq(alertRule.id, ruleId)))
       .returning();
+
     if (row === undefined) return undefined;
+
     await resolveRuleIncidents(tx, projectId, ruleId, "rule_changed");
     return ruleFromRow(row);
   });
@@ -144,10 +148,14 @@ export async function listAlertIncidents(
   const page = Math.max(1, Math.trunc(options.page ?? 1));
   const pageSize = [25, 50, 100].includes(options.pageSize ?? 50) ? (options.pageSize ?? 50) : 50;
   const conditions = [eq(alertIncident.projectId, projectId)];
+
   if (options.status === "active")
     conditions.push(inArray(alertIncident.status, ["open", "acknowledged"]));
+
   if (options.status === "resolved") conditions.push(eq(alertIncident.status, "resolved"));
+
   if (options.kind !== undefined) conditions.push(eq(alertIncident.kind, options.kind));
+
   const where = and(...conditions);
   const [rows, totals] = await Promise.all([
     db
@@ -198,7 +206,9 @@ export async function getAlertIncident(
     .from(alertIncident)
     .where(and(eq(alertIncident.projectId, projectId), eq(alertIncident.id, incidentId)))
     .limit(1);
+
   if (row === undefined) return undefined;
+
   const names = await userNames(
     db,
     [row.acknowledgedBy, row.resolvedBy].filter((id): id is string => id !== null),
@@ -246,7 +256,9 @@ export async function resolveAlertIncident(
         ),
       )
       .returning();
+
     if (resolved === undefined) return undefined;
+
     if (resolved.ruleId !== null) {
       await tx
         .update(alertRule)
@@ -262,9 +274,12 @@ export async function resolveAlertIncident(
           ),
         );
     }
+
     return resolved;
   });
+
   if (row === undefined) return undefined;
+
   return incidentFromRow(row, await userNames(db, [userId]));
 }
 
@@ -291,6 +306,7 @@ export async function openAlertIncident(
       ),
     )
     .limit(1);
+
   if (active) {
     await db
       .update(alertIncident)
@@ -310,6 +326,7 @@ export async function openAlertIncident(
       );
     return { incidentId: active.id, created: false };
   }
+
   const rows = await db
     .insert(alertIncident)
     .values({
@@ -330,8 +347,9 @@ export async function openAlertIncident(
     .onConflictDoNothing()
     .returning({ id: alertIncident.id });
   const [row] = rows;
+
   if (row) return { incidentId: row.id, created: true };
-  // Unique-index race on alert_incidents_active_subject_idx: another request opened it.
+
   const [winner] = await db
     .select({ id: alertIncident.id })
     .from(alertIncident)
@@ -377,7 +395,9 @@ export async function updateAlertRuleState(
 
 async function userNames(db: LensPostgres, ids: string[]): Promise<Map<string, string>> {
   const unique = Array.from(new Set(ids));
+
   if (unique.length === 0) return new Map();
+
   const rows = await db
     .select({ id: user.id, name: user.name })
     .from(user)
@@ -412,8 +432,10 @@ function ruleFromRow(row: typeof alertRule.$inferSelect): AlertRule {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+
   if (row.kind === "failed_quality_gate")
     return { ...base, kind: row.kind, qualityGateId: row.qualityGateId ?? "" };
+
   if (row.kind === "failed_human_review") {
     return {
       ...base,
@@ -422,6 +444,7 @@ function ruleFromRow(row: typeof alertRule.$inferSelect): AlertRule {
       serviceName: row.serviceName ?? undefined,
     };
   }
+
   const threshold = Number(row.threshold ?? 0);
   const common = {
     ...base,
@@ -432,10 +455,13 @@ function ruleFromRow(row: typeof alertRule.$inferSelect): AlertRule {
     environment: row.environment ?? undefined,
     serviceName: row.serviceName ?? undefined,
   };
+
   if (row.kind === "tool_error_rate") {
     return { ...common, kind: row.kind, toolName: row.toolName ?? undefined };
   }
+
   if (row.kind === "trace_error_rate") return { ...common, kind: row.kind };
+
   return { ...common, kind: "trace_p95_latency_ms" };
 }
 

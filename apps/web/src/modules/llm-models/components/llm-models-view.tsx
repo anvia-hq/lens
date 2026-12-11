@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "@lens/ui/components/dialog";
 import { Field, FieldGroup, FieldLabel } from "@lens/ui/components/field";
+import { Form } from "@lens/ui/components/form";
 import { Input } from "@lens/ui/components/input";
 import { SelectField } from "@lens/ui/components/select";
 import { Spinner } from "@lens/ui/components/spinner";
@@ -88,76 +89,12 @@ export function LlmModelsView({ state }: { state: LlmModelsState }) {
         </div>
         <Card className="py-0">
           <CardContent className="px-0">
-            {state.models.isLoading ? (
-              <div className="grid min-h-36 place-items-center">
-                <Spinner />
-              </div>
-            ) : items.length === 0 ? (
-              <EmptyState
-                icon={<Calculator />}
-                title="No models found"
-                text="Add a model now or ingest telemetry to discover model names automatically."
-              />
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Model</TableHead>
-                    <TableHead>Input / 1M</TableHead>
-                    <TableHead>Cached input / 1M</TableHead>
-                    <TableHead>Output / 1M</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>
-                      <span className="sr-only">Actions</span>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {items.map((item) => (
-                    <TableRow key={item.model}>
-                      <TableCell className="font-mono font-medium">{item.model}</TableCell>
-                      <TableCell>{formatRate(item.inputPricePerMillion)}</TableCell>
-                      <TableCell>
-                        {item.id !== null && item.cachedInputPricePerMillion === null
-                          ? "Uses input rate"
-                          : formatRate(item.cachedInputPricePerMillion)}
-                      </TableCell>
-                      <TableCell>{formatRate(item.outputPricePerMillion)}</TableCell>
-                      <TableCell>
-                        <div className="flex gap-1.5">
-                          <Badge variant={item.id === null ? "outline" : "secondary"}>
-                            {item.id === null ? "Unconfigured" : "Configured"}
-                          </Badge>
-                          {item.observed ? <Badge variant="outline">Observed</Badge> : null}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`${item.id === null ? "Configure" : "Edit"} ${item.model}`}
-                            onClick={() => setEditing(item)}
-                          >
-                            <Pencil />
-                          </Button>
-                          {item.id ? (
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={`Remove ${item.model} pricing`}
-                              onClick={() => setDeleting(item)}
-                            >
-                              <Trash2 />
-                            </Button>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
+            <ModelPricingContent
+              isLoading={state.models.isLoading}
+              items={items}
+              onEdit={setEditing}
+              onDelete={setDeleting}
+            />
           </CardContent>
         </Card>
       </section>
@@ -221,6 +158,97 @@ export function LlmModelsView({ state }: { state: LlmModelsState }) {
   );
 }
 
+function ModelPricingContent({
+  isLoading,
+  items,
+  onEdit,
+  onDelete,
+}: {
+  isLoading: boolean;
+  items: LlmModel[];
+  onEdit: (item: LlmModel) => void;
+  onDelete: (item: LlmModel) => void;
+}) {
+  if (isLoading) {
+    return (
+      <div className="grid min-h-36 place-items-center">
+        <Spinner />
+      </div>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        icon={<Calculator />}
+        title="No models found"
+        text="Add a model now or ingest telemetry to discover model names automatically."
+      />
+    );
+  }
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Model</TableHead>
+          <TableHead>Input / 1M</TableHead>
+          <TableHead>Cached input / 1M</TableHead>
+          <TableHead>Output / 1M</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead>
+            <span className="sr-only">Actions</span>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {items.map((item) => (
+          <TableRow key={item.model}>
+            <TableCell className="font-mono font-medium">{item.model}</TableCell>
+            <TableCell>{formatRate(item.inputPricePerMillion)}</TableCell>
+            <TableCell>
+              {item.id !== null && item.cachedInputPricePerMillion === null
+                ? "Uses input rate"
+                : formatRate(item.cachedInputPricePerMillion)}
+            </TableCell>
+            <TableCell>{formatRate(item.outputPricePerMillion)}</TableCell>
+            <TableCell>
+              <div className="flex gap-1.5">
+                <Badge variant={item.id === null ? "outline" : "secondary"}>
+                  {item.id === null ? "Unconfigured" : "Configured"}
+                </Badge>
+                {item.observed ? <Badge variant="outline">Observed</Badge> : null}
+              </div>
+            </TableCell>
+            <TableCell>
+              <div className="flex justify-end gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`${item.id === null ? "Configure" : "Edit"} ${item.model}`}
+                  onClick={() => onEdit(item)}
+                >
+                  <Pencil />
+                </Button>
+                {item.id ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Remove ${item.model} pricing`}
+                    onClick={() => onDelete(item)}
+                  >
+                    <Trash2 />
+                  </Button>
+                ) : null}
+              </div>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
 function PriceDialog(props: {
   item: LlmModel | "new" | null;
   pending: boolean;
@@ -233,6 +261,7 @@ function PriceDialog(props: {
   const [output, setOutput] = useState("");
   useEffect(() => {
     if (props.item === null) return;
+
     setModel(props.item === "new" ? "" : props.item.model);
     setInput(props.item === "new" ? "" : String(props.item.inputPricePerMillion ?? ""));
     setCached(props.item === "new" ? "" : String(props.item.cachedInputPricePerMillion ?? ""));
@@ -247,7 +276,7 @@ function PriceDialog(props: {
           <DialogTitle>{configured ? "Edit model price" : "Configure model price"}</DialogTitle>
           <DialogDescription>Prices are in USD per one million tokens.</DialogDescription>
         </DialogHeader>
-        <form
+        <Form
           id="model-price-form"
           onSubmit={(event) => {
             event.preventDefault();
@@ -295,7 +324,7 @@ function PriceDialog(props: {
               />
             </div>
           </FieldGroup>
-        </form>
+        </Form>
         <DialogFooter showCloseButton>
           <Button form="model-price-form" type="submit" disabled={props.pending}>
             {props.pending ? <Spinner /> : null} Save price
@@ -386,7 +415,9 @@ function RecalculationDialog(props: {
             disabled={props.pending || (scope === "range" && !completeRange)}
             onClick={() => {
               if (scope === "all") return props.onSubmit({});
+
               if (!range.from || !range.to) return;
+
               props.onSubmit({
                 from: localDayStart(range.from).toISOString(),
                 to: localDayAfter(range.to).toISOString(),
@@ -435,17 +466,7 @@ function RecalculationHistory({ runs }: { runs: CostRecalculation[] }) {
                     </TableCell>
                     <TableCell>{formatRunScope(run)}</TableCell>
                     <TableCell>{run.requestedBy.name}</TableCell>
-                    <TableCell>
-                      {run.status === "completed" ? (
-                        `${run.affectedSpans ?? 0} spans · ${run.affectedTraces ?? 0} traces`
-                      ) : run.status === "failed" ? (
-                        <span className="text-destructive" title={run.error ?? undefined}>
-                          {run.error ?? "Failed"}
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
+                    <TableCell>{renderRunResult(run)}</TableCell>
                     <TableCell>{new Date(run.createdAt).toLocaleString()}</TableCell>
                   </TableRow>
                 ))}
@@ -458,17 +479,33 @@ function RecalculationHistory({ runs }: { runs: CostRecalculation[] }) {
   );
 }
 
+function renderRunResult(run: CostRecalculation) {
+  if (run.status === "completed") {
+    return `${run.affectedSpans ?? 0} spans · ${run.affectedTraces ?? 0} traces`;
+  }
+
+  if (run.status === "failed") {
+    return (
+      <span className="text-destructive" title={run.error ?? undefined}>
+        {run.error ?? "Failed"}
+      </span>
+    );
+  }
+
+  return "—";
+}
+
+function runBadgeVariant(status: CostRecalculation["status"]) {
+  if (status === "failed") return "destructive";
+
+  if (status === "completed") return "secondary";
+
+  return "outline";
+}
+
 function RunBadge({ run }: { run: CostRecalculation }) {
   return (
-    <Badge
-      variant={
-        run.status === "failed"
-          ? "destructive"
-          : run.status === "completed"
-            ? "secondary"
-            : "outline"
-      }
-    >
+    <Badge variant={runBadgeVariant(run.status)}>
       {run.status === "running" ? <Spinner className="size-3" /> : null}
       {run.status}
     </Badge>
@@ -483,6 +520,7 @@ function formatRate(value: number | null): string {
 
 function formatRunScope(run: CostRecalculation): string {
   if (run.from === null || run.to === null) return "All history";
+
   const inclusiveEnd = new Date(new Date(run.to).getTime() - 1);
   return `${new Date(run.from).toLocaleDateString()} – ${inclusiveEnd.toLocaleDateString()}`;
 }

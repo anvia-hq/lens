@@ -225,8 +225,7 @@ describe("database integration", () => {
       expect(committed?.versions.map((version) => version.version)).toEqual([4, 3, 2, 1]);
       expect(
         committed?.versions
-          .filter((version) => version.type === "chat")
-          .map((version) => version.changeMessage)
+          .flatMap((version) => (version.type === "chat" ? [version.changeMessage] : []))
           .sort(),
       ).toEqual(["A", "B", "C"]);
       expect(await getPromptDeployment(postgres.db, projectId, name)).toMatchObject({ version: 1 });
@@ -268,18 +267,22 @@ describe("database integration", () => {
         ),
       );
       const deployed = await getPromptDeployment(postgres.db, projectId, name);
+
       if (typeof deployed !== "object") throw new Error("Expected deployed prompt");
+
       expect([2, 3, 4]).toContain(deployed.version);
       const concurrentEvents = await listPromptLabelEvents(postgres.db, projectId, created.id);
       expect(concurrentEvents).toHaveLength(4);
-      // Follow transitions rather than timestamps: transaction start timestamps can overlap.
+
       let previous = 1;
       const remaining = concurrentEvents.filter((event) => event.fromVersion !== null);
       while (remaining.length > 0) {
         const index = remaining.findIndex((event) => event.fromVersion === previous);
         expect(index).toBeGreaterThanOrEqual(0);
         const [event] = remaining.splice(index, 1);
+
         if (event === undefined) throw new Error("Missing deployment transition");
+
         previous = event.toVersion;
       }
       expect(previous).toBe(deployed.version);
@@ -366,6 +369,7 @@ describe("database integration", () => {
         availableAt: start,
       })
       .returning();
+
     if (created === undefined) throw new Error("Expected an outbox event");
 
     const claimed = await claimJobOutbox(postgres.db, {
@@ -412,7 +416,9 @@ describe("database integration", () => {
       serviceName: undefined,
     });
     const stored = await getAlertRule(postgres.db, projectId, rule.id);
+
     if (!stored) throw new Error("Expected stored alert rule");
+
     expect(await listAlertRules(postgres.db, projectId)).toContainEqual(
       expect.objectContaining({ id: rule.id, name: "Integration errors" }),
     );
@@ -426,6 +432,7 @@ describe("database integration", () => {
     const [created] = await postgres.sql<{ id: string }[]>`
       SELECT id FROM alert_incidents WHERE rule_id = ${rule.id}
     `;
+
     if (!created) throw new Error("Expected alert incident");
 
     await deleteAlertRule(postgres.db, projectId, rule.id);
@@ -460,7 +467,9 @@ describe("database integration", () => {
       channelIds: [channel.id],
     });
     const stored = await getAlertRule(postgres.db, projectId, rule.id);
+
     if (!stored) throw new Error("Expected stored alert rule");
+
     expect(stored.channelIds).toEqual([channel.id]);
 
     const channels = await listAlertChannelsByIds(postgres.db, projectId, [channel.id]);
@@ -469,7 +478,7 @@ describe("database integration", () => {
       url: "https://example.com/hook",
       secret: "integration-secret-16",
     });
-    // Public listings never expose the stored config.
+
     const publicChannels = await listAlertChannelsPublic(postgres.db, projectId);
     expect(publicChannels).toHaveLength(1);
     expect(publicChannels[0]).not.toHaveProperty("config");
@@ -482,6 +491,7 @@ describe("database integration", () => {
       evidence: { traceIds: [traceId] },
     });
     expect(opened.created).toBe(true);
+
     if (opened.incidentId === null) throw new Error("Expected opened incident id");
 
     const deliveries = await createPendingDeliveries(
@@ -508,7 +518,6 @@ describe("database integration", () => {
     expect(payload?.channel?.id).toBe(channel.id);
     expect(payload?.incident).toMatchObject({ id: opened.incidentId, status: "open" });
 
-    // Deleting the channel detaches it from rules but keeps delivery history.
     expect(await deleteAlertChannel(postgres.db, projectId, channel.id)).toBe(true);
     expect((await getAlertRule(postgres.db, projectId, rule.id))?.channelIds).toEqual([]);
     const afterDelete = await loadDeliveryForDispatch(postgres.db, deliveries[0]?.id ?? "");
@@ -554,7 +563,9 @@ describe("database integration", () => {
     });
     const draft = created.draft;
     expect(draft).toMatchObject({ version: "v1", status: "draft", caseCount: 0 });
+
     if (draft === null) throw new Error("Expected a v1 draft");
+
     await upsertManagedDatasetCase(postgres.db, projectId, created.id, draft.id, {
       id: "case-1",
       input: { question: "Hello" },
@@ -749,6 +760,7 @@ describe("database integration", () => {
 
   it("inserts, materializes, queries, and deletes telemetry", async () => {
     const [root, generation] = spans();
+
     if (root === undefined || generation === undefined)
       throw new Error("Expected integration spans");
 
@@ -1016,7 +1028,7 @@ describe("database integration", () => {
     expect(runs).toHaveLength(3);
     const [start, stale, corrected] = runs as [EvaluationRun, EvaluationRun, EvaluationRun];
     await insertEvaluationRuns(clickhouse, [start, stale, corrected]);
-    // Separate inserts put replays in newer parts, which used to win equal-version ties.
+
     await insertEvaluationRuns(clickhouse, [stale]);
     await insertEvaluationRuns(clickhouse, [{ ...stale, stateVersion: 2 }]);
     await insertEvaluationRuns(clickhouse, [start]);
@@ -1185,7 +1197,7 @@ describe("database integration", () => {
         caseId: null,
         outcome: "fail",
       },
-      // Duplicate key: preserve the old reader's oldest timestamp, greatest ID tie-break.
+
       {
         ...evaluationResult(),
         projectId: isolatedProject,
@@ -1367,6 +1379,7 @@ describe("database integration", () => {
 
   it("preserves representative metadata fallbacks and tag order during materialization", async () => {
     const [baseRoot, baseChild] = spans();
+
     if (baseRoot === undefined || baseChild === undefined)
       throw new Error("Expected integration spans");
 

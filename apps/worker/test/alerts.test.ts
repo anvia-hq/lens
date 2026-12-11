@@ -1,22 +1,15 @@
 import type { EvaluateAlertsJob } from "@lens/contracts";
 import type { Job } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { type AlertProcessorDependencies, createAlertProcessor } from "../src/alerts.js";
 
-const dbFunctions = vi.hoisted(() => ({
+const dbFunctions = {
   autoResolveAlertIncident: vi.fn(),
   listEnabledAlertRules: vi.fn(),
   openAlertIncident: vi.fn(),
   queryAlertMeasurement: vi.fn(),
   updateAlertRuleState: vi.fn(),
-}));
-
-vi.mock("@lens/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@lens/db")>()),
-  ...dbFunctions,
-}));
-
-import { createAlertProcessor } from "../src/alerts.js";
-import type { ProcessorDependencies } from "../src/processors.js";
+};
 
 describe("alert processor", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -48,7 +41,8 @@ describe("alert processor", () => {
     const deps = {
       postgres: { db: {} },
       clickhouse: {},
-    } as unknown as ProcessorDependencies;
+      alertStore: dbFunctions,
+    } as unknown as AlertProcessorDependencies;
 
     await createAlertProcessor(deps)({ data: {} } as Job<EvaluateAlertsJob>);
 
@@ -102,7 +96,8 @@ describe("alert processor", () => {
       postgres: { db: {} },
       clickhouse: {},
       logger,
-    } as unknown as ProcessorDependencies;
+      alertStore: dbFunctions,
+    } as unknown as AlertProcessorDependencies;
 
     await createAlertProcessor(deps)({ data: {} } as Job<EvaluateAlertsJob>);
 

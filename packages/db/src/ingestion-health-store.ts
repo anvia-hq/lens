@@ -22,7 +22,12 @@ export async function queryIngestionThroughput(
 ): Promise<IngestionThroughput> {
   const from24h = new Date(now.getTime() - 24 * 3_600_000);
   const from1h = new Date(now.getTime() - 3_600_000);
-  const result = await client.query({
+  const queryParams: {
+    query: string;
+    query_params: Record<string, string>;
+    format: "JSONEachRow";
+    abort_signal?: AbortSignal;
+  } = {
     query: `
       SELECT
         countIf(ingested_at >= {from1h:DateTime64(3)}) AS spans_last_hour,
@@ -37,8 +42,13 @@ export async function queryIngestionThroughput(
       from24h: clickHouseDateTimeParam(from24h.toISOString()),
     },
     format: "JSONEachRow",
-    ...(signal === undefined ? {} : { abort_signal: signal }),
-  });
+  };
+
+  if (signal !== undefined) {
+    queryParams.abort_signal = signal;
+  }
+
+  const result = await client.query(queryParams);
   const rows = await result.json<IngestionThroughputRow>();
   const row = rows[0];
   const lastEventAt = row?.last_event_at ?? null;

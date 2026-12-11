@@ -2,12 +2,24 @@ import { Button } from "@lens/ui/components/button";
 import { SidebarMenuButton } from "@lens/ui/components/sidebar";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Monitor as Laptop, Moon, Sun } from "@mynaui/icons-react";
-import { useTheme } from "../hooks/use-theme";
+import { type Theme, useTheme } from "../hooks/use-theme";
+
+const themeIcons = {
+  light: Sun,
+  dark: Moon,
+  system: Laptop,
+} as const;
+
+const nextThemeMap: Record<Theme, Theme> = {
+  system: "light",
+  light: "dark",
+  dark: "system",
+};
 
 export function ModeToggle({ standalone = false }: { standalone?: boolean }) {
   const { theme, setTheme } = useTheme();
-  const Icon = theme === "light" ? Sun : theme === "dark" ? Moon : Laptop;
-  const nextTheme = theme === "system" ? "light" : theme === "light" ? "dark" : "system";
+  const Icon = themeIcons[theme];
+  const nextTheme = nextThemeMap[theme];
   const label =
     theme === "system" ? "System theme" : `${theme[0]?.toUpperCase()}${theme.slice(1)} theme`;
   const toggleProps = {
@@ -17,7 +29,6 @@ export function ModeToggle({ standalone = false }: { standalone?: boolean }) {
     onClick: () => setTheme(nextTheme),
   };
   const tooltip = {
-    // Theme is a three-state cycle, which a single sun/moon icon cannot express on its own.
     description: `Follows your OS setting. Next: ${nextTheme} theme.`,
     label,
     side: "bottom" as const,

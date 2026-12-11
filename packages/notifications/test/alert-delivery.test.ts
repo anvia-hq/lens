@@ -1,17 +1,6 @@
 import { createHmac } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
-
-const nodeMocks = vi.hoisted(() => ({
-  httpRequest: vi.fn(),
-  httpsRequest: vi.fn(),
-  lookup: vi.fn(),
-}));
-
-vi.mock("node:dns/promises", () => ({ lookup: nodeMocks.lookup }));
-vi.mock("node:http", () => ({ request: nodeMocks.httpRequest }));
-vi.mock("node:https", () => ({ request: nodeMocks.httpsRequest }));
-
 import {
   AlertDeliveryError,
   type AlertDeliveryInput,
@@ -20,9 +9,26 @@ import {
   alertDeliveryBackoffType,
   deliverAlert,
   formatObserved,
+  type PublicHttpDependencies,
   renderAlertMessage,
   sendPublicHttpRequest,
 } from "../src/index";
+
+function createHttpDeps() {
+  const httpRequest = vi.fn();
+  const httpsRequest = vi.fn();
+  const lookup = vi.fn();
+  return {
+    httpRequest,
+    httpsRequest,
+    lookup,
+    deps: {
+      httpRequest: httpRequest as unknown as PublicHttpDependencies["httpRequest"],
+      httpsRequest: httpsRequest as unknown as PublicHttpDependencies["httpsRequest"],
+      lookup: lookup as unknown as PublicHttpDependencies["lookup"],
+    },
+  };
+}
 
 const input: AlertDeliveryInput = {
   ruleName: "Production errors",
@@ -43,7 +49,7 @@ function successfulTransport() {
 }
 
 function mockNodeResponse(
-  requestMock: typeof nodeMocks.httpRequest,
+  requestMock: ReturnType<typeof vi.fn>,
   response: {
     status?: number;
     body?: string;
@@ -68,10 +74,12 @@ function mockNodeResponse(
     outgoing.setTimeout = vi.fn();
     outgoing.end = vi.fn(() => {
       callback(incoming);
+
       if (response.streamError !== undefined) {
         incoming.emit("error", response.streamError);
         return;
       }
+
       incoming.emit("data", response.body ?? "");
       incoming.emit("end");
     });
@@ -205,11 +213,16 @@ describe("deliverAlert", () => {
       undefined,
       { transport },
     ).catch((caught: unknown) => caught);
-    expect(error).toMatchObject({
+    const expected: { retryable: boolean; status: number; retryAfterMs?: number } = {
       retryable: true,
       status,
-      ...(status === 429 ? { retryAfterMs: 120_000 } : {}),
-    });
+    };
+
+    if (status === 429) {
+      expected.retryAfterMs = 120_000;
+    }
+
+    expect(error).toMatchObject(expected);
   });
 
   it("does not retry client errors and treats network failures as transient", async () => {
@@ -305,22 +318,26 @@ describe("public webhook transport", () => {
   });
 
   it("pins DNS resolution and sends bounded HTTP responses", async () => {
-    nodeMocks.lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
-    mockNodeResponse(nodeMocks.httpRequest, {
+    const { deps, httpRequest, lookup } = createHttpDeps();
+    lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+    mockNodeResponse(httpRequest, {
       status: 202,
       body: "x".repeat(250),
       retryAfter: ["5"],
     });
 
-    const response = await sendPublicHttpRequest({
-      url: "http://receiver.example:8080/hook?q=1",
-      body: '{"ok":true}',
-      headers: { "x-test": "yes" },
-      timeoutMs: 500,
-    });
+    const response = await sendPublicHttpRequest(
+      {
+        url: "http://receiver.example:8080/hook?q=1",
+        body: '{"ok":true}',
+        headers: { "x-test": "yes" },
+        timeoutMs: 500,
+      },
+      deps,
+    );
 
     expect(response).toEqual({ status: 202, body: "x".repeat(200), retryAfter: "5" });
-    expect(nodeMocks.httpRequest).toHaveBeenCalledWith(
+    expect(httpRequest).toHaveBeenCalledWith(
       expect.objectContaining({
         hostname: "receiver.example",
         lookup: expect.any(Function),
@@ -330,7 +347,7 @@ describe("public webhook transport", () => {
       }),
       expect.any(Function),
     );
-    const callOptions = nodeMocks.httpRequest.mock.calls.at(-1)?.[0] as {
+    const callOptions = httpRequest.mock.calls.at(-1)?.[0] as {
       lookup: (
         host: string,
         opts: { all?: boolean },
@@ -346,74 +363,92 @@ describe("public webhook transport", () => {
   });
 
   it("uses pinned TLS server names and exposes connection failures", async () => {
-    nodeMocks.lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
-    mockNodeResponse(nodeMocks.httpsRequest);
+    const { deps, httpsRequest, lookup } = createHttpDeps();
+    lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+    mockNodeResponse(httpsRequest);
     await expect(
-      sendPublicHttpRequest({
-        url: "https://receiver.example/hook",
-        body: "{}",
-        headers: {},
-        timeoutMs: 500,
-      }),
+      sendPublicHttpRequest(
+        {
+          url: "https://receiver.example/hook",
+          body: "{}",
+          headers: {},
+          timeoutMs: 500,
+        },
+        deps,
+      ),
     ).resolves.toMatchObject({ status: 200 });
-    expect(nodeMocks.httpsRequest).toHaveBeenCalledWith(
+    expect(httpsRequest).toHaveBeenCalledWith(
       expect.objectContaining({ hostname: "receiver.example", servername: "receiver.example" }),
       expect.any(Function),
     );
 
-    mockNodeResponse(nodeMocks.httpsRequest);
+    mockNodeResponse(httpsRequest);
     await expect(
-      sendPublicHttpRequest({
-        url: "https://93.184.216.34/hook",
-        body: "{}",
-        headers: {},
-        timeoutMs: 500,
-      }),
+      sendPublicHttpRequest(
+        {
+          url: "https://93.184.216.34/hook",
+          body: "{}",
+          headers: {},
+          timeoutMs: 500,
+        },
+        deps,
+      ),
     ).resolves.toMatchObject({ status: 200 });
-    expect(nodeMocks.httpsRequest).toHaveBeenLastCalledWith(
+    expect(httpsRequest).toHaveBeenLastCalledWith(
       expect.objectContaining({ hostname: "93.184.216.34", servername: undefined }),
       expect.any(Function),
     );
 
-    nodeMocks.lookup.mockResolvedValue([]);
+    lookup.mockResolvedValue([]);
     await expect(
-      sendPublicHttpRequest({
-        url: "https://missing.example/hook",
-        body: "{}",
-        headers: {},
-        timeoutMs: 500,
-      }),
+      sendPublicHttpRequest(
+        {
+          url: "https://missing.example/hook",
+          body: "{}",
+          headers: {},
+          timeoutMs: 500,
+        },
+        deps,
+      ),
     ).rejects.toThrow("did not resolve");
   });
 
   it("rejects when the response stream fails", async () => {
-    nodeMocks.lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
-    mockNodeResponse(nodeMocks.httpRequest, { streamError: new Error("response reset") });
+    const { deps, httpRequest, lookup } = createHttpDeps();
+    lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+    mockNodeResponse(httpRequest, { streamError: new Error("response reset") });
 
     await expect(
-      sendPublicHttpRequest({
-        url: "http://receiver.example/hook",
-        body: "{}",
-        headers: {},
-        timeoutMs: 500,
-      }),
+      sendPublicHttpRequest(
+        {
+          url: "http://receiver.example/hook",
+          body: "{}",
+          headers: {},
+          timeoutMs: 500,
+        },
+        deps,
+      ),
     ).rejects.toThrow("response reset");
   });
 
   it("enforces an overall request deadline and aborts oversized response streams", async () => {
-    nodeMocks.lookup.mockImplementation(() => new Promise(() => undefined));
+    const { deps, httpRequest, lookup } = createHttpDeps();
+    lookup.mockImplementation(() => new Promise(() => undefined));
     await expect(
-      sendPublicHttpRequest({
-        url: "http://slow-dns.example/hook",
-        body: "{}",
-        headers: {},
-        timeoutMs: 20,
-      }),
+      sendPublicHttpRequest(
+        {
+          url: "http://slow-dns.example/hook",
+          body: "{}",
+          headers: {},
+          timeoutMs: 20,
+        },
+        deps,
+      ),
     ).rejects.toThrow("request timed out");
 
-    nodeMocks.lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+    lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
     const destroyIncoming = vi.fn();
-    nodeMocks.httpRequest.mockImplementation((_options, callback) => {
+    httpRequest.mockImplementation((_options, callback) => {
       const incoming = new EventEmitter() as EventEmitter & {
         headers: Record<string, string | undefined>;
         setEncoding: ReturnType<typeof vi.fn>;
@@ -440,15 +475,18 @@ describe("public webhook transport", () => {
       return outgoing;
     });
 
-    const capped = await sendPublicHttpRequest({
-      url: "http://receiver.example/hook",
-      body: "{}",
-      headers: { host: "evil.example" },
-      timeoutMs: 200,
-    });
+    const capped = await sendPublicHttpRequest(
+      {
+        url: "http://receiver.example/hook",
+        body: "{}",
+        headers: { host: "evil.example" },
+        timeoutMs: 200,
+      },
+      deps,
+    );
     expect(capped).toEqual({ status: 502, body: "a".repeat(200), retryAfter: undefined });
     expect(destroyIncoming).toHaveBeenCalledTimes(1);
-    expect(nodeMocks.httpRequest).toHaveBeenLastCalledWith(
+    expect(httpRequest).toHaveBeenLastCalledWith(
       expect.objectContaining({
         headers: expect.objectContaining({ host: "receiver.example" }),
       }),
@@ -456,7 +494,7 @@ describe("public webhook transport", () => {
     );
 
     const destroyOutgoing = vi.fn();
-    nodeMocks.httpRequest.mockImplementation((_options, callback) => {
+    httpRequest.mockImplementation((_options, callback) => {
       const incoming = new EventEmitter() as EventEmitter & {
         headers: Record<string, string | undefined>;
         setEncoding: ReturnType<typeof vi.fn>;
@@ -479,12 +517,15 @@ describe("public webhook transport", () => {
       return outgoing;
     });
     await expect(
-      sendPublicHttpRequest({
-        url: "http://trickle.example/hook",
-        body: "{}",
-        headers: {},
-        timeoutMs: 25,
-      }),
+      sendPublicHttpRequest(
+        {
+          url: "http://trickle.example/hook",
+          body: "{}",
+          headers: {},
+          timeoutMs: 25,
+        },
+        deps,
+      ),
     ).rejects.toThrow("request timed out");
     expect(destroyOutgoing).toHaveBeenCalledTimes(1);
   });

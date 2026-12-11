@@ -29,6 +29,7 @@ describe("seed evaluations", () => {
     expect(new Set(seeded.results.map((result) => result.id)).size).toBe(seeded.results.length);
     for (const result of seeded.results) {
       if (result.runId !== null) expect(runIds.has(result.runId)).toBe(true);
+
       if (result.traceId !== null) expect(traceIds.has(result.traceId)).toBe(true);
     }
     expect(new Set(seeded.runs.map((run) => run.status))).toEqual(

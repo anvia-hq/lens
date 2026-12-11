@@ -37,6 +37,7 @@ function resetSharedWorker(error?: Error) {
   const worker = sharedWorker;
   sharedWorker = null;
   worker?.terminate();
+
   if (error !== undefined) {
     const entries = [...pendingRequests.values()];
     pendingRequests.clear();
@@ -49,6 +50,7 @@ function resetSharedWorker(error?: Error) {
 
 function getSharedWorker(): Worker {
   if (sharedWorker !== null) return sharedWorker;
+
   const worker = new Worker(
     new URL("../../../workers/trace-graph-layout.worker.ts", import.meta.url),
     { type: "module", name: "trace-graph-layout" },
@@ -60,15 +62,21 @@ function getSharedWorker(): Worker {
   });
   worker.addEventListener("message", (event: MessageEvent<WorkerResult>) => {
     const requestId = event.data.requestId;
+
     if (requestId === undefined) return;
+
     const pending = pendingRequests.get(requestId);
+
     if (pending === undefined) return;
+
     pendingRequests.delete(requestId);
     pending.cleanup();
+
     if (event.data.error || !event.data.graph) {
       pending.reject(new Error(event.data.error ?? "Trace graph worker returned no graph"));
       return;
     }
+
     pending.resolve({
       graph: {
         nodes: event.data.graph.nodes,
@@ -92,6 +100,7 @@ export async function requestTraceGraphLayout(
   signal?: AbortSignal,
 ): Promise<TraceGraphWorkerResult> {
   if (signal?.aborted) throw new TraceGraphLayoutCancelledError();
+
   const worker = getSharedWorker();
   const requestId = nextRequestId++;
   return new Promise<TraceGraphWorkerResult>((resolve, reject) => {
@@ -101,18 +110,20 @@ export async function requestTraceGraphLayout(
     };
     const cancel = () => {
       if (!pendingRequests.delete(requestId)) return;
+
       cleanup();
       reject(new TraceGraphLayoutCancelledError());
     };
     const timeout = setTimeout(() => {
       if (!pendingRequests.delete(requestId)) return;
+
       cleanup();
-      // Terminate a timed-out worker so a wedged layout cannot stall subsequent requests.
+
       resetSharedWorker(new Error("Trace graph layout timed out"));
       reject(new Error("Trace graph layout timed out"));
     }, TRACE_GRAPH_LAYOUT_TIMEOUT_MS);
     signal?.addEventListener("abort", cancel, { once: true });
     pendingRequests.set(requestId, { resolve, reject, cleanup });
-    worker.postMessage({ requestId, spans });
+    worker.postMessage({ requestId, spans }, { transfer: [] });
   });
 }

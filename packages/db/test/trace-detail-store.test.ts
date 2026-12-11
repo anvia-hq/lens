@@ -13,13 +13,16 @@ describe("trace detail reads", () => {
       const query = vi.fn(async ({ query: sql }: { query: string }) => ({
         json: async () => {
           if (sql.includes("trace_summaries")) return [summaryRow()];
+
           if (sql.includes("count() AS total")) return [{ total: String(total) }];
+
           if (sql.includes("evaluation_results")) {
             return Array.from({ length: Math.min(total, 100) }, (_, index) => ({
               ...evaluationRow(),
               id: `evaluation-${index}`,
             }));
           }
+
           return [];
         },
       }));
@@ -96,7 +99,9 @@ describe("trace detail reads", () => {
     const query = vi.fn(async ({ query: sql }: { query: string }) => ({
       json: async () => {
         if (sql.includes("trace_summaries")) return [summaryRow()];
+
         if (sql.includes("count() AS total")) return [{ total: 0 }];
+
         return [];
       },
     }));

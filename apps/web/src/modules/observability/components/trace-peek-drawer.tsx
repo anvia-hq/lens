@@ -85,17 +85,21 @@ export function TracePeekDrawer(props: {
 
   useEffect(() => {
     if (!open) return;
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
         return;
       }
+
       if (event.key === "ArrowUp" && hasPrev) {
         event.preventDefault();
         const prev = props.traces[currentIndex - 1];
+
         if (prev) props.onSelectTrace(prev.traceId);
       } else if (event.key === "ArrowDown" && hasNext) {
         event.preventDefault();
         const next = props.traces[currentIndex + 1];
+
         if (next) props.onSelectTrace(next.traceId);
       }
     };
@@ -120,6 +124,7 @@ export function TracePeekDrawer(props: {
                 variant="outline"
                 onClick={() => {
                   const prev = props.traces[currentIndex - 1];
+
                   if (prev) props.onSelectTrace(prev.traceId);
                 }}
               >
@@ -134,6 +139,7 @@ export function TracePeekDrawer(props: {
                 variant="outline"
                 onClick={() => {
                   const next = props.traces[currentIndex + 1];
+
                   if (next) props.onSelectTrace(next.traceId);
                 }}
               >
@@ -170,58 +176,68 @@ export function TracePeekDrawer(props: {
           ) : null}
         </div>
         <div className="min-h-0 flex-1 overflow-hidden">
-          {trace.isLoading ? (
-            <div className="grid h-full place-items-center text-base text-muted-foreground">
-              <span className="flex items-center gap-2">
-                <Spinner /> Loading trace
-              </span>
-            </div>
-          ) : detail ? (
-            <ResizablePanelGroup
-              key={stacked ? "stacked" : "split"}
-              orientation={stacked ? "vertical" : "horizontal"}
-              className="min-h-0 overflow-hidden"
-            >
-              <ResizablePanel
-                defaultSize={stacked ? "40" : "46"}
-                minSize="25"
-                className="min-h-0 overflow-hidden"
-              >
-                <TraceNavigator
-                  allowGraph={false}
-                  collapsed={collapsed}
-                  detail={detail}
-                  forest={forest}
-                  projectId={props.projectId}
-                  search={search}
-                  selectedSpanId={resolvedSpan?.spanId}
-                  view={view}
-                  onCollapsedChange={setCollapsed}
-                  onSearchChange={setSearch}
-                  onSelectSpan={setSelectedSpanId}
-                  onViewChange={changeView}
-                />
-              </ResizablePanel>
-              <ResizableHandle withHandle />
-              <ResizablePanel
-                defaultSize={stacked ? "60" : "54"}
-                minSize="35"
-                className="min-h-0 overflow-hidden"
-              >
-                <SpanInspectorState
-                  error={span.error}
-                  loading={span.isLoading}
-                  selectedSpanId={resolvedSpan?.spanId}
-                  span={span.data}
-                  onRetry={() => void span.refetch()}
-                />
-              </ResizablePanel>
-            </ResizablePanelGroup>
-          ) : (
-            <div className="grid h-full place-items-center text-base text-muted-foreground">
-              Trace not found
-            </div>
-          )}
+          {(() => {
+            if (trace.isLoading) {
+              return (
+                <div className="grid h-full place-items-center text-base text-muted-foreground">
+                  <span className="flex items-center gap-2">
+                    <Spinner /> Loading trace
+                  </span>
+                </div>
+              );
+            }
+
+            if (detail) {
+              return (
+                <ResizablePanelGroup
+                  key={stacked ? "stacked" : "split"}
+                  orientation={stacked ? "vertical" : "horizontal"}
+                  className="min-h-0 overflow-hidden"
+                >
+                  <ResizablePanel
+                    defaultSize={stacked ? "40" : "46"}
+                    minSize="25"
+                    className="min-h-0 overflow-hidden"
+                  >
+                    <TraceNavigator
+                      allowGraph={false}
+                      collapsed={collapsed}
+                      detail={detail}
+                      forest={forest}
+                      projectId={props.projectId}
+                      search={search}
+                      selectedSpanId={resolvedSpan?.spanId}
+                      view={view}
+                      onCollapsedChange={setCollapsed}
+                      onSearchChange={setSearch}
+                      onSelectSpan={setSelectedSpanId}
+                      onViewChange={changeView}
+                    />
+                  </ResizablePanel>
+                  <ResizableHandle withHandle />
+                  <ResizablePanel
+                    defaultSize={stacked ? "60" : "54"}
+                    minSize="35"
+                    className="min-h-0 overflow-hidden"
+                  >
+                    <SpanInspectorState
+                      error={span.error}
+                      loading={span.isLoading}
+                      selectedSpanId={resolvedSpan?.spanId}
+                      span={span.data}
+                      onRetry={() => void span.refetch()}
+                    />
+                  </ResizablePanel>
+                </ResizablePanelGroup>
+              );
+            }
+
+            return (
+              <div className="grid h-full place-items-center text-base text-muted-foreground">
+                Trace not found
+              </div>
+            );
+          })()}
         </div>
       </SheetContent>
     </Sheet>

@@ -1,10 +1,14 @@
-// @vitest-environment happy-dom
-
 import type { SessionDetail } from "@lens/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   extractSessionMessageText,
   formatCost,
@@ -15,11 +19,15 @@ import {
 } from "../utils/session";
 import { SessionConversation } from "./session-conversation";
 
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
-}));
-
 afterEach(cleanup);
+
+function renderWithRouter(ui: ReactNode) {
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  return render(<RouterContextProvider router={router}>{ui}</RouterContextProvider>);
+}
 
 describe("session conversation", () => {
   it("extracts the current user prompt and final assistant response", () => {
@@ -79,7 +87,7 @@ describe("session conversation", () => {
   });
 
   it("renders a clear empty trajectory state and thread details", () => {
-    render(<SessionConversation detail={emptySession()} projectId="project-1" />);
+    renderWithRouter(<SessionConversation detail={emptySession()} projectId="project-1" />);
     expect(screen.getByRole("heading", { name: "session-1" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Thread" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Overview" })).toBeTruthy();
@@ -90,14 +98,14 @@ describe("session conversation", () => {
   it("keeps successful session status outcome-only when child spans failed", () => {
     const detail = emptySession();
     detail.summary.spanErrorCount = 3;
-    render(<SessionConversation detail={detail} projectId="project-1" />);
+    renderWithRouter(<SessionConversation detail={detail} projectId="project-1" />);
     expect(screen.getByText("Success")).toBeTruthy();
     expect(screen.queryByText(/recovered/i)).toBeNull();
   });
 
   it("renders inline tool steps in Trajectory mode and switches to Traces tree mode", () => {
     const detail = populatedSession();
-    render(
+    renderWithRouter(
       <QueryClientProvider client={new QueryClient()}>
         <SessionConversation detail={detail} projectId="project-1" />
       </QueryClientProvider>,

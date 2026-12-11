@@ -1,4 +1,4 @@
-import type { EvaluationResult } from "./evaluations.js";
+import type { EvaluationResult } from "./evaluations-core.js";
 import type { FacetValue } from "./shared.js";
 import { spanStatuses, type TraceSpanSummary } from "./telemetry-spans.js";
 
@@ -44,9 +44,9 @@ export type TraceDetail = {
   summary: TraceSummary;
   spans: TraceSpanSummary[];
   evaluations: EvaluationResult[];
-  /** Total matching evaluations; use the evaluations endpoint with traceId to page through all results. */
+
   evaluationsTotal: number;
-  /** Whether evaluations contains only the newest subset of results. */
+
   evaluationsTruncated: boolean;
 };
 

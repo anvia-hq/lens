@@ -9,7 +9,6 @@ type CaseChangeRow = Omit<EvaluationCaseChange, "candidateValue" | "baselineValu
   removed: string | number;
 };
 
-/** Compare lean case/metric tuples in ClickHouse; only 100 inspection rows cross the wire. */
 export async function queryCaseChanges(
   client: ClickHouseClient,
   projectId: string,
@@ -21,8 +20,7 @@ export async function queryCaseChanges(
 > {
   const result = await client.query({
     ...readCancellation(options.signal),
-    // Preserve the existing reader's duplicate-key rule: last in timestamp DESC, id ASC order.
-    // Tuple wrapping retains nullable values in argMax and anyIf.
+
     query: `WITH per_run AS (
               SELECT run_id, ifNull(case_id, '') AS case_key, metric_name,
                      argMax(tuple(outcome, numeric_value, categorical_value, trace_id, case_id),

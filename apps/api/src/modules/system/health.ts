@@ -18,30 +18,48 @@ import { readIngestionRejections } from "../ingestion/counters.js";
 
 const PROBE_TIMEOUT_MS = 2_000;
 
-export async function collectSystemHealth(deps: ApiDependencies): Promise<SystemHealth> {
+export type SystemHealthOverrides = {
+  queryClickHouseCapacity?: typeof queryClickHouseCapacity;
+  queryPostgresDatabaseBytes?: typeof queryPostgresDatabaseBytes;
+  queryIngestionThroughput?: typeof queryIngestionThroughput;
+  listWorkerHeartbeats?: typeof listWorkerHeartbeats;
+  queryQueueHealth?: typeof queryQueueHealth;
+  readIngestionRejections?: typeof readIngestionRejections;
+};
+
+export async function collectSystemHealth(
+  deps: ApiDependencies,
+  overrides?: SystemHealthOverrides,
+): Promise<SystemHealth> {
+  const readPostgresBytes = overrides?.queryPostgresDatabaseBytes ?? queryPostgresDatabaseBytes;
+  const readClickHouseCapacity = overrides?.queryClickHouseCapacity ?? queryClickHouseCapacity;
+  const readWorkerHeartbeats = overrides?.listWorkerHeartbeats ?? listWorkerHeartbeats;
+  const readQueueHealth = overrides?.queryQueueHealth ?? queryQueueHealth;
+  const readThroughput = overrides?.queryIngestionThroughput ?? queryIngestionThroughput;
+  const readRejections = overrides?.readIngestionRejections ?? readIngestionRejections;
   const [monitor, postgres, clickhouse, redis, workers, queues, ingestMetrics] = await Promise.all([
     probeMonitor(deps.config.SYSTEM_MONITOR_URL),
-    probe("PostgreSQL is unavailable", (signal) =>
-      queryPostgresDatabaseBytes(deps.postgres.sql, signal),
-    ),
+    probe("PostgreSQL is unavailable", (signal) => readPostgresBytes(deps.postgres.sql, signal)),
     probe("ClickHouse is unavailable", (signal) =>
-      queryClickHouseCapacity(deps.clickhouse, deps.config.CLICKHOUSE_DATABASE, signal),
+      readClickHouseCapacity(deps.clickhouse, deps.config.CLICKHOUSE_DATABASE, signal),
     ),
     probe("Redis is unavailable", async () => {
       const [pong, info] = await Promise.all([
         deps.systemHealthRedis.ping(),
         deps.systemHealthRedis.info("memory"),
       ]);
+
       if (pong !== "PONG") throw new Error("Unexpected Redis response");
+
       const memory = parseRedisMemory(info);
       return memory;
     }),
-    probe("Worker heartbeat is unavailable", () => listWorkerHeartbeats(deps.systemHealthRedis)),
-    probe("Queue metrics are unavailable", () => queryQueueHealth(deps.systemHealthQueues)),
+    probe("Worker heartbeat is unavailable", () => readWorkerHeartbeats(deps.systemHealthRedis)),
+    probe("Queue metrics are unavailable", () => readQueueHealth(deps.systemHealthQueues)),
     probe("Ingestion metrics are unavailable", (signal) =>
       Promise.all([
-        queryIngestionThroughput(deps.clickhouse, new Date(), signal),
-        readIngestionRejections(deps.systemHealthRedis),
+        readThroughput(deps.clickhouse, new Date(), signal),
+        readRejections(deps.systemHealthRedis),
       ]),
     ),
   ]);
@@ -65,11 +83,12 @@ export async function collectSystemHealth(deps: ApiDependencies): Promise<System
           redis.value.maxMemoryBytes - redis.value.usedMemoryBytes,
         )
       : null;
-  const redisStatus = redis.ok
-    ? redisCapacity === null
-      ? "healthy"
-      : capacityStatus(redisCapacity.usagePercent)
-    : "critical";
+  let redisStatus: SystemHealthOverallStatus = "critical";
+
+  if (redis.ok) {
+    redisStatus = redisCapacity === null ? "healthy" : capacityStatus(redisCapacity.usagePercent);
+  }
+
   const workerStatus = workers.ok && workers.value.length > 0 ? "healthy" : "critical";
   const queueStatus = queues.ok ? "healthy" : "unavailable";
   const ingestionQueue = queues.ok
@@ -121,12 +140,7 @@ export async function collectSystemHealth(deps: ApiDependencies): Promise<System
       },
       worker: {
         status: workerStatus,
-        message:
-          workers.ok && workers.value.length === 0
-            ? "No active worker heartbeat"
-            : workers.ok
-              ? null
-              : workers.message,
+        message: workerMessage(workers),
         activeInstances: workers.ok ? workers.value.length : 0,
         lastHeartbeatAt: workers.ok ? (workers.value[0] ?? null) : null,
       },
@@ -163,6 +177,7 @@ function ingestionHealth(
       rejected: [],
     };
   }
+
   const now = Date.now();
   const staleSeconds =
     throughput.lastEventAt === null
@@ -217,7 +232,9 @@ function ingestionStatus(
     ) {
       return "critical";
     }
+
     if (queue.failed >= INGEST_FAILED_CRITICAL_COUNT) return "critical";
+
     if (
       queue.oldestWaitingSeconds !== null &&
       queue.oldestWaitingSeconds >= OLDEST_WAITING_WARNING_SECONDS
@@ -225,9 +242,11 @@ function ingestionStatus(
       return "warning";
     }
   }
+
   if (staleSeconds !== null && staleSeconds >= STALE_WARNING_SECONDS && spansLast24h > 0) {
     return "warning";
   }
+
   return "healthy";
 }
 
@@ -241,6 +260,7 @@ function ingestionMessage(
   if (queue !== null && queue.failed >= INGEST_FAILED_CRITICAL_COUNT) {
     return `${queue.failed} ingestion jobs have failed`;
   }
+
   if (
     queue !== null &&
     queue.oldestWaitingSeconds !== null &&
@@ -248,18 +268,25 @@ function ingestionMessage(
   ) {
     return "Ingestion queue is backing up";
   }
+
   if (status === "warning" && staleSeconds !== null && staleSeconds >= STALE_WARNING_SECONDS) {
     return `No telemetry received in the last ${formatDuration(staleSeconds)}`;
   }
+
   if (lastEventAt === null) return "No telemetry received yet";
+
   if (rejectedTotal > 0) return `${rejectedTotal} ingestion requests rejected in the last 24h`;
+
   return null;
 }
 
 export function formatDuration(seconds: number): string {
   if (seconds >= 86_400) return `${Math.floor(seconds / 86_400)}d`;
+
   if (seconds >= 3_600) return `${Math.floor(seconds / 3_600)}h`;
+
   if (seconds >= 60) return `${Math.floor(seconds / 60)}m`;
+
   return `${seconds}s`;
 }
 
@@ -294,6 +321,7 @@ async function probe<T>(
 
 async function probeMonitor(url: string | undefined): Promise<Probe<SystemMonitorSnapshot> | null> {
   if (url === undefined) return null;
+
   return probe("Machine metrics collector is unavailable", (signal) =>
     fetchMonitorSnapshot(url, signal),
   );
@@ -305,7 +333,9 @@ export async function fetchMonitorSnapshot(
 ): Promise<SystemMonitorSnapshot> {
   const endpoint = new URL("snapshot", `${url.replace(/\/$/, "")}/`);
   const response = await fetch(endpoint, { signal });
+
   if (!response.ok) throw new Error("Monitor request failed");
+
   return systemMonitorSnapshotSchema.parse(await response.json());
 }
 
@@ -320,7 +350,9 @@ function machineHealth(
       snapshot: null,
     };
   }
+
   if (!monitor.ok) return { status: "unavailable", message: monitor.message, snapshot: null };
+
   const disks = monitor.value.disks ?? [monitor.value.disk];
   const statuses = [
     monitor.value.cpu.usagePercent === null ? "healthy" : cpuStatus(monitor.value.cpu.usagePercent),
@@ -331,27 +363,50 @@ function machineHealth(
 }
 
 export function cpuStatus(percent: number): SystemHealthOverallStatus {
-  return percent >= 95 ? "critical" : percent >= 85 ? "warning" : "healthy";
+  if (percent >= 95) return "critical";
+
+  if (percent >= 85) return "warning";
+
+  return "healthy";
 }
 
 export function memoryStatus(percent: number): SystemHealthOverallStatus {
-  return percent >= 90 ? "critical" : percent >= 80 ? "warning" : "healthy";
+  if (percent >= 90) return "critical";
+
+  if (percent >= 80) return "warning";
+
+  return "healthy";
 }
 
 export function capacityStatus(percent: number): SystemHealthOverallStatus {
-  return percent >= 90 ? "critical" : percent >= 80 ? "warning" : "healthy";
+  if (percent >= 90) return "critical";
+
+  if (percent >= 80) return "warning";
+
+  return "healthy";
+}
+
+function workerMessage(workers: Probe<readonly unknown[]>): string | null {
+  if (!workers.ok) return workers.message;
+
+  return workers.value.length === 0 ? "No active worker heartbeat" : null;
 }
 
 function overallStatus(statuses: SystemHealthStatus[]): SystemHealthOverallStatus {
-  const normalized = statuses
-    .filter((status) => status !== "not_configured")
-    .map((status) => (status === "unavailable" ? "warning" : status));
+  const normalized: SystemHealthStatus[] = [];
+  for (const status of statuses) {
+    if (status === "not_configured") continue;
+
+    normalized.push(status === "unavailable" ? "warning" : status);
+  }
   return highestStatus(normalized);
 }
 
 function highestStatus(statuses: SystemHealthStatus[]): SystemHealthOverallStatus {
   if (statuses.includes("critical")) return "critical";
+
   if (statuses.includes("warning") || statuses.includes("unavailable")) return "warning";
+
   return "healthy";
 }
 
@@ -371,8 +426,11 @@ function parseRedisMemory(value: string) {
   const fields = new Map<string, number>();
   for (const line of value.split("\n")) {
     const [key, raw] = line.trim().split(":");
+
     if (!key || !raw) continue;
+
     const parsed = Number(raw);
+
     if (Number.isFinite(parsed)) fields.set(key, parsed);
   }
   return {

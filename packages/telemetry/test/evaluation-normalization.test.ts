@@ -233,7 +233,6 @@ describe("evaluation normalization", () => {
         ],
       },
       {
-        // Year > 9999 would produce "+010000-..." which fails ISO datetime validation.
         timeUnixNano: "315569520000000000000",
         eventName: "gen_ai.evaluation.result",
         attributes: [attribute("gen_ai.evaluation.name", { stringValue: "metric" })],
@@ -358,7 +357,7 @@ describe("evaluation normalization", () => {
     expect(result.rejectedLogRecords).toBe(0);
     expect(result.evaluations[0]).toMatchObject({ trial: null, trialCount: null, cached: true });
     expect(result.evaluations[1]).toMatchObject({ trial: null, trialCount: null, cached: false });
-    // Untrialed records preserve identical fallback IDs.
+
     expect(result.evaluations[0]?.id).toBe(result.evaluations[1]?.id);
   });
 });

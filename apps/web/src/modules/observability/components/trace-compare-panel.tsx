@@ -30,7 +30,7 @@ export function TraceComparePanel(props: { detail: TraceDetail; projectId: strin
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [search, setSearch] = useState("");
   const [selectedSpanId, setSelectedSpanId] = useState<string>();
-  // Compare reads the user's stored view so a tree-first workflow stays tree-first here too.
+
   const [view, setView] = useState<TraceSpanView>(readStoredTraceView);
   const changeView = (next: TraceSpanView) => {
     writeStoredTraceView(next);

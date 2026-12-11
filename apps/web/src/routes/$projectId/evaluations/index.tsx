@@ -18,6 +18,7 @@ export const Route = createFileRoute("/$projectId/evaluations/")({
         replace: true,
       });
     }
+
     if (search.view === "results") {
       throw redirect({
         to: "/$projectId/evaluations/results",
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/$projectId/evaluations/")({
         replace: true,
       });
     }
+
     if (search.view === "compare") {
       throw redirect({
         to: "/$projectId/evaluations/compare",
@@ -50,6 +52,7 @@ export const Route = createFileRoute("/$projectId/evaluations/")({
         replace: true,
       });
     }
+
     if (search.view === "gates") {
       throw redirect({
         to: "/$projectId/evaluations/gates",
@@ -57,6 +60,7 @@ export const Route = createFileRoute("/$projectId/evaluations/")({
         replace: true,
       });
     }
+
     throw redirect({
       to: "/$projectId/evaluations/runs",
       params: { projectId: params.projectId },

@@ -17,6 +17,7 @@ export class IngestionBodyError extends Error {
 
 export async function readIngestionBody(request: Request, maxBytes: number): Promise<Uint8Array> {
   const encoding = (request.headers.get("content-encoding") ?? "identity").trim().toLowerCase();
+
   if (encoding !== "identity" && encoding !== "gzip") {
     throw new IngestionBodyError(
       "unsupported_content_encoding",
@@ -24,12 +25,17 @@ export async function readIngestionBody(request: Request, maxBytes: number): Pro
       "Use identity or gzip content encoding",
     );
   }
+
   const contentLength = Number(request.headers.get("content-length"));
+
   if (Number.isFinite(contentLength) && contentLength > maxBytes) {
     throw tooLarge("body_size", "OTLP request exceeds the configured body limit");
   }
+
   const compressed = await readBounded(request.body, maxBytes);
+
   if (encoding === "identity") return compressed;
+
   return gunzipBounded(compressed, maxBytes);
 }
 
@@ -38,18 +44,23 @@ async function readBounded(
   maxBytes: number,
 ): Promise<Uint8Array> {
   if (stream === null) return new Uint8Array();
+
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
   try {
     while (true) {
       const { done, value } = await reader.read();
+
       if (done) break;
+
       total += value.byteLength;
+
       if (total > maxBytes) {
         await reader.cancel("body limit exceeded").catch(() => undefined);
         throw tooLarge("body_size", "OTLP request exceeds the configured body limit");
       }
+
       chunks.push(value);
     }
   } finally {
@@ -82,6 +93,7 @@ async function gunzipBounded(bytes: Uint8Array, maxBytes: number): Promise<Uint8
     ) {
       throw tooLarge("decompressed_size", "Decompressed OTLP request exceeds the body limit");
     }
+
     throw new IngestionBodyError("invalid_gzip", "gzip", "Unable to decompress request body");
   }
 }

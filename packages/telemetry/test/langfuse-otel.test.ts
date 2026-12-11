@@ -61,6 +61,7 @@ describe("@langfuse/otel compatibility", () => {
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
+
     if (address === null || typeof address === "string")
       throw new Error("Test server did not bind");
 
@@ -87,6 +88,7 @@ describe("@langfuse/otel compatibility", () => {
             : { input: { type } },
           { asType: type },
         );
+
         if (type !== "event") observation.end?.();
       }
       await processor.forceFlush();

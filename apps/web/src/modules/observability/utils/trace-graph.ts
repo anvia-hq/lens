@@ -46,9 +46,11 @@ export function buildExpandedTraceGraph(spans: TraceSpanSummary[]): ExpandedTrac
   const included = [...allById.values()]
     .filter((span) => span.observationKind !== "event")
     .sort(compareGraphSpans);
+
   if (included.length === 0) {
     return { nodes: [], edges: [], spanToNodeId: new Map() };
   }
+
   if (included.length > MAX_TRACE_GRAPH_NODES) {
     return limitedGraph(included.length, 0);
   }
@@ -58,6 +60,7 @@ export function buildExpandedTraceGraph(spans: TraceSpanSummary[]): ExpandedTrac
   for (const span of included) {
     const parentId = nearestIncludedParent(span, allById, includedIds);
     const group = groups.get(parentId);
+
     if (group) group.push(span);
     else groups.set(parentId, [span]);
   }
@@ -76,7 +79,9 @@ export function buildExpandedTraceGraph(spans: TraceSpanSummary[]): ExpandedTrac
 
     for (let currentIndex = 0; currentIndex < ordered.length; currentIndex += 1) {
       const current = ordered[currentIndex];
+
       if (!current) continue;
+
       const currentStart = starts[currentIndex] ?? 0n;
       let finishedCount = 0;
       let latestEnd = -1n;
@@ -88,12 +93,16 @@ export function buildExpandedTraceGraph(spans: TraceSpanSummary[]): ExpandedTrac
       for (let candidateIndex = 0; candidateIndex < currentIndex; candidateIndex += 1) {
         const candidateEnd = ends[candidateIndex] ?? 0n;
         const candidateStart = starts[candidateIndex] ?? 0n;
+
         if (candidateEnd > currentStart) continue;
+
         finishedCount += 1;
+
         if (candidateEnd >= latestEnd) {
           latestEnd = candidateEnd;
           fallbackIndex = candidateIndex;
         }
+
         if (candidateStart > greatestStart) {
           secondGreatestStart = greatestStart;
           greatestStart = candidateStart;
@@ -107,6 +116,7 @@ export function buildExpandedTraceGraph(spans: TraceSpanSummary[]): ExpandedTrac
         if (parentId !== null && !pushEdge(parentId, current.spanId)) {
           return limitedGraph(included.length, edgeDrafts.length);
         }
+
         continue;
       }
 
@@ -114,23 +124,32 @@ export function buildExpandedTraceGraph(spans: TraceSpanSummary[]): ExpandedTrac
       for (let candidateIndex = 0; candidateIndex < currentIndex; candidateIndex += 1) {
         const candidate = ordered[candidateIndex];
         const candidateEnd = ends[candidateIndex] ?? 0n;
+
         if (!candidate || candidateEnd > currentStart) continue;
+
         const otherGreatestStart =
           candidateIndex === greatestStartIndex ? secondGreatestStart : greatestStart;
+
         if (candidateEnd <= otherGreatestStart) continue;
+
         if (!pushEdge(candidate.spanId, current.spanId)) {
           return limitedGraph(included.length, edgeDrafts.length);
         }
+
         if (parentId === null) rootSiblingSources.add(candidate.spanId);
+
         emitted = true;
       }
 
       if (!emitted && fallbackIndex >= 0) {
         const fallback = ordered[fallbackIndex];
+
         if (!fallback) continue;
+
         if (!pushEdge(fallback.spanId, current.spanId)) {
           return limitedGraph(included.length, edgeDrafts.length);
         }
+
         if (parentId === null) rootSiblingSources.add(fallback.spanId);
       }
     }
@@ -152,6 +171,7 @@ export function buildExpandedTraceGraph(spans: TraceSpanSummary[]): ExpandedTrac
   }
 
   const edges = dedupeEdges(edgeDrafts);
+
   if (edges.length > MAX_TRACE_GRAPH_EDGES) {
     return limitedGraph(included.length, edges.length);
   }
@@ -159,7 +179,9 @@ export function buildExpandedTraceGraph(spans: TraceSpanSummary[]): ExpandedTrac
   const spanToNodeId = new Map(included.map((span) => [span.spanId, span.spanId]));
   for (const span of allById.values()) {
     if (spanToNodeId.has(span.spanId)) continue;
+
     const ancestor = nearestIncludedParent(span, allById, includedIds);
+
     if (ancestor !== null) spanToNodeId.set(span.spanId, ancestor);
   }
 
@@ -176,7 +198,9 @@ export function buildExpandedTraceGraph(spans: TraceSpanSummary[]): ExpandedTrac
 
 export function traceGraphNodeMatches(node: TraceGraphNode, query: string): boolean {
   const normalized = query.trim().toLowerCase();
+
   if (normalized.length === 0) return true;
+
   return [node.label, node.kind, node.spanId, node.serviceName, node.model]
     .filter((value): value is string => typeof value === "string")
     .some((value) => value.toLowerCase().includes(normalized));
@@ -192,7 +216,9 @@ function nearestIncludedParent(
   let parentId = span.parentSpanId;
   while (parentId !== null) {
     if (seen.has(parentId)) return null;
+
     if (nearest === null && includedIds.has(parentId)) nearest = parentId;
+
     seen.add(parentId);
     parentId = allById.get(parentId)?.parentSpanId ?? null;
   }
@@ -239,7 +265,9 @@ function dedupeEdges(edges: EdgeDraft[]): TraceGraphEdge[] {
   const unique = new Map<string, TraceGraphEdge>();
   for (const edge of edges) {
     if (edge.from === edge.to) continue;
+
     const id = `${edge.from}->${edge.to}`;
+
     if (!unique.has(id)) unique.set(id, { id, ...edge });
   }
   return [...unique.values()];
@@ -248,8 +276,11 @@ function dedupeEdges(edges: EdgeDraft[]): TraceGraphEdge[] {
 function compareGraphSpans(left: TraceSpanSummary, right: TraceSpanSummary): number {
   const leftTimes = spanTimes(left);
   const rightTimes = spanTimes(right);
+
   if (leftTimes.start !== rightTimes.start) return leftTimes.start < rightTimes.start ? -1 : 1;
+
   if (leftTimes.end !== rightTimes.end) return leftTimes.end < rightTimes.end ? -1 : 1;
+
   return left.spanId.localeCompare(right.spanId);
 }
 

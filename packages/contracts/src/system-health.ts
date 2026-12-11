@@ -40,9 +40,7 @@ export const systemMonitorSnapshotSchema = z
     }),
     memory: capacitySchema,
     swap: capacitySchema,
-    // `disk` is retained for compatibility with monitor/API versions that only
-    // reported the host root filesystem. New collectors also return every
-    // configured filesystem in `disks`.
+
     disk: monitorDiskSchema,
     disks: z.array(monitorDiskSchema).min(1).optional(),
   })

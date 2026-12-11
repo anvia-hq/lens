@@ -127,6 +127,7 @@ function metricsClient(options: { populated: boolean }): ClickHouseClient {
 
 function responseForQuery(query: string, populated: boolean): unknown[] {
   if (!populated) return [];
+
   if (query.includes("GROUP BY period") && query.includes("trace_summaries")) {
     return [
       {
@@ -155,12 +156,14 @@ function responseForQuery(query: string, populated: boolean): unknown[] {
       },
     ];
   }
+
   if (query.includes("GROUP BY period") && query.includes("FROM spans")) {
     return [
       { period: "current", generations: 36, errors: 1, p50: 350, p95: 850, active_models: 2 },
       { period: "previous", generations: 20, errors: 2, p50: 400, p95: 1_000, active_models: 1 },
     ];
   }
+
   if (query.includes("GROUP BY timestamp") && query.includes("trace_summaries")) {
     return [
       {
@@ -173,9 +176,11 @@ function responseForQuery(query: string, populated: boolean): unknown[] {
       },
     ];
   }
+
   if (query.includes("GROUP BY timestamp") && query.includes("FROM spans")) {
     return [{ timestamp: "2026-08-05 11:00:00", p50: 300, p95: 700 }];
   }
+
   if (query.includes("GROUP BY model")) {
     return [
       {
@@ -198,6 +203,7 @@ function responseForQuery(query: string, populated: boolean): unknown[] {
       },
     ];
   }
+
   if (query.includes("GROUP BY service_name")) {
     return [
       {
@@ -210,11 +216,14 @@ function responseForQuery(query: string, populated: boolean): unknown[] {
       },
     ];
   }
+
   if (query.includes("observation_kind = 'tool'")) {
     return [{ tool_name: "search", calls: 10, errors: 2, p95: 420 }];
   }
+
   if (query.includes("maxOrNull(ingested_at)")) {
     return [{ last_event_at: "2026-08-05 12:00:00.000" }];
   }
+
   return [];
 }

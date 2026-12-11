@@ -31,30 +31,24 @@ const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
 const DEMO_EMAIL = "demo@lens.local";
 const DEMO_ACCOUNT_ID = "seed-account-demo";
 const DEMO_API_KEY_ID = "22222222-2222-4222-8222-222222222222";
-/**
- * Credentials shipped by older seed versions (now removed). Only used to detect
- * databases seeded before this fix so the operator can be warned; never written
- * back. The secret is compared by hash, using the same HMAC construction the old
- * seed used.
- */
+
 const LEGACY_DEMO_SECRET_PLAINTEXT = "sk-lens-demo-4Yp9Xq7Wm2Ns8Kd5Rt3Vh6Bj1Lc0ZaEeFuGiPoUyQ";
 const LEGACY_DEMO_PUBLIC_KEY = "pk-lens-demo-production-agents";
 const LEGACY_DEMO_PASSWORD = "LensDemo2026!";
 
-/** Explicit opt-in required to run the demo seed in production. */
 const SEED_PRODUCTION_OPT_IN = "LENS_ALLOW_SEED";
-/** Optional caller-supplied demo password (no default is shipped). */
+
 const SEED_DEMO_PASSWORD_ENV = "LENS_SEED_DEMO_PASSWORD";
-/** Optional caller-supplied demo ingestion secret key (no default is shipped). */
+
 const SEED_DEMO_SECRET_KEY_ENV = "LENS_SEED_DEMO_SECRET_KEY";
 
 export type SeedCredentials = {
   email: string;
-  /** Present only on the run that creates the demo login. */
+
   password: string | null;
-  /** Present only on the run that creates the demo API key. */
+
   publicKey: string | null;
-  /** Present only on the run that creates the demo API key. */
+
   secretKey: string | null;
 };
 
@@ -79,15 +73,39 @@ function hashIngestionSecret(secretKey: string, pepper: string): string {
   return createHmac("sha256", pepper).update(secretKey).digest("hex");
 }
 
-export async function runSeed(config: LensConfig = loadConfig()): Promise<SeedCredentials> {
+export type SeedDependencies = {
+  createPostgres: typeof createPostgres;
+  createClickHouse: typeof createClickHouse;
+  insertSpans: typeof insertSpans;
+  materializeTrace: typeof materializeTrace;
+  insertEvaluationRuns: typeof insertEvaluationRuns;
+  insertEvaluations: typeof insertEvaluations;
+  queryMetrics: typeof queryMetrics;
+};
+
+const defaultSeedDependencies: SeedDependencies = {
+  createPostgres,
+  createClickHouse,
+  insertSpans,
+  materializeTrace,
+  insertEvaluationRuns,
+  insertEvaluations,
+  queryMetrics,
+};
+
+export async function runSeed(
+  config: LensConfig = loadConfig(),
+  deps: Partial<SeedDependencies> = {},
+): Promise<SeedCredentials> {
   if (config.NODE_ENV === "production" && readSeedEnv(SEED_PRODUCTION_OPT_IN) !== "1") {
     throw new Error(
       `Refusing to run the demo seed in production. Set ${SEED_PRODUCTION_OPT_IN}=1 to confirm this is intentional.`,
     );
   }
 
-  const postgres = createPostgres(config);
-  const clickhouse = createClickHouse(config);
+  const resolvedDeps: SeedDependencies = { ...defaultSeedDependencies, ...deps };
+  const postgres = resolvedDeps.createPostgres(config);
+  const clickhouse = resolvedDeps.createClickHouse(config);
 
   try {
     const now = new Date();
@@ -108,9 +126,6 @@ export async function runSeed(config: LensConfig = loadConfig()): Promise<SeedCr
       .where(eq(projectApiKey.id, DEMO_API_KEY_ID))
       .limit(1);
 
-    // Credentials exist only in memory for this run: prefer caller-supplied values,
-    // otherwise generate fresh random ones. Nothing is hardcoded, and re-runs never
-    // rotate existing auth data.
     const accountExists = existingAccount.length > 0;
     const apiKeyExists = existingApiKey.length > 0;
     const demoPassword = accountExists
@@ -126,9 +141,6 @@ export async function runSeed(config: LensConfig = loadConfig()): Promise<SeedCr
         ? null
         : hashIngestionSecret(demoSecretKey, config.INGESTION_KEY_PEPPER);
 
-    // Databases seeded by an older release still hold the publicly known demo
-    // password and ingestion key. Flag them without touching them: rotation is an
-    // explicit operator action (change the password, revoke the key).
     const legacyPasswordInUse =
       existingAccount[0]?.password !== undefined &&
       existingAccount[0]?.password !== null &&
@@ -158,9 +170,7 @@ export async function runSeed(config: LensConfig = loadConfig()): Promise<SeedCr
           target: user.id,
           set: { name: "Alex Morgan", emailVerified: true, updatedAt: now },
         });
-      // An existing credential row keeps its password hash: re-running the seed
-      // must never silently rotate the demo login. When the row already exists the
-      // pre-check found it, so the insert below is a no-op (onConflictDoNothing).
+
       await tx
         .insert(account)
         .values(
@@ -249,10 +259,7 @@ export async function runSeed(config: LensConfig = loadConfig()): Promise<SeedCr
             updatedAt: now,
           },
         });
-      // A re-run never rotates the stored secret hash and never clears revokedAt,
-      // so it cannot silently rotate or revive the demo API key. The pre-check
-      // above only computes fresh key material when the row is absent, so the
-      // insert below is a no-op (onConflictDoNothing) whenever the key exists.
+
       if (demoPublicKey !== null && demoSecretHash !== null) {
         await tx
           .insert(projectApiKey)
@@ -271,32 +278,23 @@ export async function runSeed(config: LensConfig = loadConfig()): Promise<SeedCr
     });
 
     if (demoPassword !== null || demoPublicKey !== null || demoSecretKey !== null) {
-      // Surface freshly created credentials immediately after the Postgres
-      // transaction commits, before the ClickHouse steps below: if those throw,
-      // the one-time values are already shown and never lost.
       if (demoPassword !== null) {
-        // One-time generated value the operator needs to sign in; printed only on
-        // the run that creates the credential.
         console.log(`  Password:      (generated for this seed run only) ${demoPassword}`);
       }
+
       if (demoPublicKey !== null && demoSecretKey !== null) {
-        // One-time generated values the operator needs to send telemetry; printed
-        // only on the run that creates the key.
         console.log(`  Public key:    (generated for this seed run only) ${demoPublicKey}`);
         console.log(`  Secret key:    (generated for this seed run only) ${demoSecretKey}`);
       }
     } else {
       if (legacyPasswordInUse) {
-        // No rotation: the fix for a previously published password is an explicit
-        // operator action, not a silent seed rewrite.
         console.warn(
           "  WARNING: the demo login still uses the previously published demo password. " +
             "Change it and treat any prior value as compromised.",
         );
       }
+
       if (legacyKeyInUse) {
-        // No rotation or revival: revoking the compromised key is an explicit
-        // operator action, not a silent seed rewrite.
         console.warn(
           "  WARNING: the demo API key still uses previously published key material. " +
             "Revoke it and treat any prior value as compromised.",
@@ -312,26 +310,28 @@ export async function runSeed(config: LensConfig = loadConfig()): Promise<SeedCr
     }
 
     const telemetry = buildSeedTelemetry(PROJECT_ID, now);
-    await insertSpans(clickhouse, telemetry.spans);
+    await resolvedDeps.insertSpans(clickhouse, telemetry.spans);
     for (const traceId of telemetry.traceIds) {
-      await materializeTrace(clickhouse, PROJECT_ID, traceId);
+      await resolvedDeps.materializeTrace(clickhouse, PROJECT_ID, traceId);
     }
 
     const evaluations = buildSeedEvaluations(PROJECT_ID, telemetry.traces, now);
-    await insertEvaluationRuns(clickhouse, evaluations.runs);
-    await insertEvaluations(clickhouse, evaluations.results);
+    await resolvedDeps.insertEvaluationRuns(clickhouse, evaluations.runs);
+    await resolvedDeps.insertEvaluations(clickhouse, evaluations.results);
     await seedEvaluationConfig(postgres.db, now);
 
-    const metrics = await queryMetrics(clickhouse, PROJECT_ID, "24h", now);
+    const metrics = await resolvedDeps.queryMetrics(clickhouse, PROJECT_ID, "24h", now);
 
     console.log("Anvia Lens realistic demo data is ready.");
     console.log(`  Web:           ${config.PUBLIC_APP_URL}`);
     console.log(`  Login:         ${DEMO_EMAIL}`);
     console.log(`  Team:          Acme AI`);
     console.log(`  Project:       Production Agents (${PROJECT_ID})`);
+
     if (demoPassword === null && demoPublicKey === null && demoSecretKey === null) {
       console.log(`  Credentials:   (unchanged — demo login and API key already exist)`);
     }
+
     console.log(
       `  Seeded:        ${metrics.current.traces} traces, ${metrics.current.spans} spans, ${metrics.current.errors} errors`,
     );
@@ -351,10 +351,6 @@ export async function runSeed(config: LensConfig = loadConfig()): Promise<SeedCr
   }
 }
 
-/**
- * Quality gates are upserted by name so re-runs pick up rule changes. The managed dataset is
- * created only when missing, so edits made in the app survive a re-seed.
- */
 async function seedEvaluationConfig(
   db: ReturnType<typeof createPostgres>["db"],
   now: Date,
@@ -386,6 +382,7 @@ async function seedEvaluationConfig(
         ),
       )
       .limit(1);
+
     if (existing.length > 0) return;
 
     const [dataset] = await tx
@@ -398,7 +395,9 @@ async function seedEvaluationConfig(
         createdBy: DEMO_USER_ID,
       })
       .returning({ id: managedDataset.id });
+
     if (!dataset) return;
+
     for (const [index, entry] of seedManagedDataset.versions.entries()) {
       const createdAt = new Date(
         now.getTime() - (seedManagedDataset.versions.length - index) * 7 * 86_400_000,
@@ -415,7 +414,9 @@ async function seedEvaluationConfig(
           publishedAt: entry.status === "published" ? createdAt : null,
         })
         .returning({ id: managedDatasetVersion.id });
+
       if (!version) continue;
+
       await tx.insert(managedDatasetCase).values(
         entry.cases.map((item, position) => ({
           versionId: version.id,

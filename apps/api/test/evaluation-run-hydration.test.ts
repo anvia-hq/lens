@@ -1,18 +1,9 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createEvaluationRunsRouter } from "../src/modules/evaluation-runs/router.js";
 import type { ApiDependencies, AppEnv } from "../src/utils/types.js";
 
-const mocks = vi.hoisted(() => ({ detail: vi.fn(), cases: vi.fn(), fullDataset: vi.fn() }));
-vi.mock("@lens/db", async (original) => ({
-  ...(await original()),
-  getEvaluationRunDetail: mocks.detail,
-  getPublishedManagedDatasetCases: mocks.cases,
-  getPublishedManagedDataset: mocks.fullDataset,
-}));
-vi.mock("../src/utils/access.js", () => ({
-  requireProjectAccess: vi.fn(async () => ({ project: { id: "project" }, role: "owner" })),
-}));
-import { createEvaluationRunsRouter } from "../src/modules/evaluation-runs/router.js";
+const mocks = { detail: vi.fn(), cases: vi.fn(), fullDataset: vi.fn() };
 
 function app() {
   const router = new Hono<AppEnv>();
@@ -22,7 +13,16 @@ function app() {
   });
   router.route(
     "/projects",
-    createEvaluationRunsRouter({ postgres: { db: {} }, clickhouse: {} } as ApiDependencies),
+    createEvaluationRunsRouter({ postgres: { db: {} }, clickhouse: {} } as ApiDependencies, {
+      requireProjectAccess: vi.fn(async () => ({
+        project: { id: "project" },
+        role: "owner",
+      })) as never,
+      detail: {
+        getEvaluationRunDetail: mocks.detail as never,
+        getPublishedManagedDatasetCases: mocks.cases as never,
+      },
+    }),
   );
   return router;
 }

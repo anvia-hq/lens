@@ -6,7 +6,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { createAlertsRouter } from "./modules/alerts/router.js";
 import { createApiKeysRouter } from "./modules/api-keys/router.js";
 import { createAuthRouter, createSetupRouter } from "./modules/auth/router.js";
-import { createSessionMiddleware } from "./modules/auth/services.js";
+import { createSessionMiddleware } from "./middleware/session.js";
 import { createDataDeletionsRouter } from "./modules/data-deletions/router.js";
 import { createEvaluationDatasetsRouter } from "./modules/evaluation-datasets/router.js";
 import { createEvaluationRunsRouter } from "./modules/evaluation-runs/router.js";
@@ -32,7 +32,7 @@ import { createSystemHealthRouter } from "./modules/system/health-router.js";
 import { createSystemRouter } from "./modules/system/router.js";
 import { createTracesRouter } from "./modules/traces/router.js";
 import { createUsersRouter } from "./modules/users/router.js";
-import { apiError } from "./utils/http.js";
+import { apiError } from "./middleware/http.js";
 import { createApiMetrics } from "./utils/metrics.js";
 import type { ApiDependencies, AppEnv } from "./utils/types.js";
 
@@ -92,10 +92,12 @@ export function createApp(deps: ApiDependencies) {
     .use("/api/v1/*", async (c, next) => {
       if (c.req.method !== "GET" && c.req.method !== "HEAD" && c.req.method !== "OPTIONS") {
         const origin = c.req.header("origin");
+
         if (origin !== undefined && !allowedOrigins.has(origin)) {
           return apiError(c, 403, "forbidden_origin", "Origin is not allowed");
         }
       }
+
       await next();
     })
     .use("/api/v1/*", createSessionMiddleware(deps))

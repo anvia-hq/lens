@@ -1,26 +1,30 @@
-// @vitest-environment happy-dom
-
 import type { PromptDetail, PromptVersion } from "@lens/contracts";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { ComponentProps } from "react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { PromptDetailState, PromptsState } from "../hooks/use-prompts";
 import { PromptDetailView, PromptsView } from "./prompts-view";
 
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({
-    to,
-    params: _params,
-    search: _search,
-    ...props
-  }: ComponentProps<"a"> & {
-    to: string;
-    params?: unknown;
-    search?: unknown;
-  }) => <a href={to} {...props} />,
-}));
-
 afterEach(cleanup);
+
+function renderWithRouter(ui: ReactNode) {
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  const view = render(<RouterContextProvider router={router}>{ui}</RouterContextProvider>);
+  return {
+    ...view,
+    rerender: (next: ReactNode) =>
+      view.rerender(<RouterContextProvider router={router}>{next}</RouterContextProvider>),
+  };
+}
 
 const configLabel = "Config (JSON object)";
 const config = { model: "test-model", temperature: 0.4, nested: { enabled: true } };
@@ -30,7 +34,7 @@ describe("prompt config editing", () => {
     "blocks create and commit for invalid object config %s without clearing it",
     (invalid) => {
       const create = vi.fn();
-      const created = render(<PromptsView state={listState(create)} />);
+      const created = renderWithRouter(<PromptsView state={listState(create)} />);
       fireEvent.click(screen.getByRole("button", { name: "Create prompt" }));
       change("Name", "support");
       change("Template", "Hello {{name}}");
@@ -44,7 +48,7 @@ describe("prompt config editing", () => {
       created.unmount();
 
       const commit = vi.fn();
-      render(<PromptDetailView state={detailState(commit)} />);
+      renderWithRouter(<PromptDetailView state={detailState(commit)} />);
       fireEvent.click(screen.getByRole("button", { name: "New version" }));
       change(configLabel, invalid);
       fireEvent.click(screen.getByRole("button", { name: "Commit version" }));
@@ -56,7 +60,7 @@ describe("prompt config editing", () => {
 
   it("creates with JSON config, retains a failed draft, and resets on reopen", async () => {
     const create = vi.fn();
-    const view = render(<PromptsView state={listState(create)} />);
+    const view = renderWithRouter(<PromptsView state={listState(create)} />);
     fireEvent.click(screen.getByRole("button", { name: "Create prompt" }));
     change("Name", "support");
     change("Template", "Hello {{name}}");
@@ -83,7 +87,7 @@ describe("prompt config editing", () => {
 
   it("seeds content and config from the highest version and preserves draft on refetch failure", () => {
     const commit = vi.fn();
-    const view = render(<PromptDetailView state={detailState(commit)} />);
+    const view = renderWithRouter(<PromptDetailView state={detailState(commit)} />);
     fireEvent.click(screen.getByRole("button", { name: "New version" }));
     expect(input("Template").value).toBe("Latest template");
     expect(JSON.parse(input(configLabel).value)).toEqual(config);
@@ -117,7 +121,7 @@ describe("prompt config editing", () => {
 
   it("keeps remaining chat rows mounted after deletion and saves their config", () => {
     const commit = vi.fn();
-    render(
+    renderWithRouter(
       <PromptDetailView
         state={detailState(commit, null, {
           ...prompt,
@@ -158,7 +162,7 @@ describe("prompt config editing", () => {
     );
     const state = detailState(vi.fn());
     state.archivePrompt = { mutate: archive, isPending: false } as never;
-    const view = render(<PromptDetailView state={state} />);
+    const view = renderWithRouter(<PromptDetailView state={state} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
     fireEvent.click(screen.getByRole("button", { name: "Archive prompt" }));
@@ -191,7 +195,9 @@ function change(label: string, value: string) {
 
 function closeDialog() {
   const close = within(screen.getByRole("dialog")).getAllByRole("button", { name: "Close" })[0];
+
   if (!close) throw new Error("Expected a dialog close button");
+
   fireEvent.click(close);
 }
 

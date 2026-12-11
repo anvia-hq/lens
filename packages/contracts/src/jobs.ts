@@ -6,7 +6,7 @@ import {
   evaluateAlertsJobSchema,
 } from "./alerts.js";
 import { type DeleteDataJob, deleteDataJobSchema } from "./data-deletions.js";
-import { type IngestEvaluationsJob, ingestEvaluationsJobSchema } from "./evaluations.js";
+import { type IngestEvaluationsJob, ingestEvaluationsJobSchema } from "./evaluations-core.js";
 import {
   type DeleteProjectTelemetryJob,
   deleteProjectTelemetryJobSchema,
@@ -20,7 +20,7 @@ import {
   ingestTraceJobSchema,
   type MaterializeTraceJob,
   materializeTraceJobSchema,
-} from "./telemetry.js";
+} from "./telemetry-spans.js";
 
 export const queueJobNames = {
   ingest: "ingest",

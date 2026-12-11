@@ -1,4 +1,4 @@
-import { Button, buttonVariants } from "@lens/ui/components/button";
+import { Button, ButtonPrimitive, buttonVariants } from "@lens/ui/components/button";
 import { cn } from "@lens/ui/lib/utils";
 import {
   ChevronRight,
@@ -115,7 +115,7 @@ function TrajectoryTurnBlock(props: {
   const steps = props.search ? filterTrajectorySteps(turn.steps, props.search) : turn.steps;
   const turnSelected = props.selectedTraceId === undefined || props.selectedTraceId === traceId;
   const firstSpanId = turn.allSpans[0]?.spanId;
-  // A manual toggle is remembered; until then the heuristic decides (short or failing turns open).
+
   const heuristicOpen =
     props.mode === "trace" ||
     steps.length <= 4 ||
@@ -129,7 +129,6 @@ function TrajectoryTurnBlock(props: {
   const setStepsOpen = (next: boolean | ((current: boolean) => boolean)) =>
     setStepsPreference(typeof next === "function" ? next(stepsOpen) : next);
 
-  // Input and output often map to the same root span; only highlight the slot that was clicked.
   const sameRootSpan =
     Boolean(turn.userInput?.spanId) && turn.userInput?.spanId === turn.assistantOutput?.spanId;
   const anchorMatchesTurn =
@@ -147,6 +146,7 @@ function TrajectoryTurnBlock(props: {
 
   const selectMessage = (slot: "input" | "output", message: TrajectoryMessage) => () => {
     const spanId = message.spanId || firstSpanId;
+
     if (spanId) props.onSelectSlot(traceId, slot, spanId);
   };
   const maxDurationMs = Math.max(0, ...steps.map((step) => step.durationMs));
@@ -154,6 +154,7 @@ function TrajectoryTurnBlock(props: {
 
   const items: RailItem[] = [];
   const userInput = turn.userInput;
+
   if (userInput) {
     items.push({
       key: "input",
@@ -171,12 +172,13 @@ function TrajectoryTurnBlock(props: {
       ),
     });
   }
+
   if (steps.length > 0 && props.mode === "thread") {
     items.push({
       key: "steps",
       render: (first, last) => (
         <RailRow first={first} last={last && !stepsOpen} marker={<RailDot />}>
-          <button
+          <ButtonPrimitive
             type="button"
             aria-expanded={stepsOpen}
             className="flex h-5 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
@@ -189,11 +191,12 @@ function TrajectoryTurnBlock(props: {
             <ChevronRight
               className={cn("size-3.5 transition-transform", stepsOpen && "rotate-90")}
             />
-          </button>
+          </ButtonPrimitive>
         </RailRow>
       ),
     });
   }
+
   if (stepsOpen) {
     for (const step of steps) {
       items.push({
@@ -210,7 +213,9 @@ function TrajectoryTurnBlock(props: {
       });
     }
   }
+
   const assistantOutput = turn.assistantOutput;
+
   if (assistantOutput) {
     items.push({
       key: "output",
@@ -263,7 +268,6 @@ function TrajectoryTurnBlock(props: {
   );
 }
 
-/** Sticky per-turn heading shared by the thread's Trajectory and Traces modes. */
 export function TurnHeader(props: { index: number; projectId: string; trace: TraceSummary }) {
   const { trace } = props;
   return (
@@ -295,10 +299,6 @@ export function TurnHeader(props: { index: number; projectId: string; trace: Tra
   );
 }
 
-/**
- * Input or output on the rail. In the narrow trace pane text is clamped; in thread view it is
- * rendered as Markdown with a Show more toggle for long messages.
- */
 function MessageRow(props: {
   first: boolean;
   last: boolean;
@@ -317,7 +317,7 @@ function MessageRow(props: {
       selected={props.selected}
       onSelect={props.onSelect}
     >
-      <button
+      <ButtonPrimitive
         type="button"
         className="flex h-5 min-w-0 max-w-full items-center gap-2 text-left text-xs outline-none focus-visible:underline"
         title={props.message.spanName}
@@ -327,7 +327,7 @@ function MessageRow(props: {
         }}
       >
         <span className="shrink-0 font-medium text-muted-foreground">{props.label}</span>
-      </button>
+      </ButtonPrimitive>
       <MessageBody text={props.message.text} mode={props.mode} />
     </RailRow>
   );
@@ -362,6 +362,7 @@ function MessageBody(props: { text: string; mode: Mode }) {
       </dl>
     );
   }
+
   if (looksLikeJsonPreview(props.text)) {
     return (
       <p
@@ -374,6 +375,7 @@ function MessageBody(props: { text: string; mode: Mode }) {
       </p>
     );
   }
+
   if (compact) {
     return (
       <p className="m-0 mt-0.5 line-clamp-4 min-w-0 text-sm break-words [overflow-wrap:anywhere]">
@@ -381,13 +383,14 @@ function MessageBody(props: { text: string; mode: Mode }) {
       </p>
     );
   }
+
   return (
     <div className="mt-0.5 min-w-0">
       <div className={cn(isLong && !expanded && "max-h-48 overflow-hidden mask-b-from-60%")}>
         <MarkdownContent className="text-sm" content={props.text} />
       </div>
       {isLong ? (
-        <button
+        <ButtonPrimitive
           type="button"
           className="mt-1 text-xs font-medium text-muted-foreground hover:text-foreground"
           onClick={(event) => {
@@ -396,7 +399,7 @@ function MessageBody(props: { text: string; mode: Mode }) {
           }}
         >
           {expanded ? "Show less" : "Show more"}
-        </button>
+        </ButtonPrimitive>
       ) : null}
     </div>
   );

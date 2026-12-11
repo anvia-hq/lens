@@ -1,18 +1,17 @@
-// @vitest-environment happy-dom
-
 import type { RunListItem } from "@lens/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProjectContext } from "../../projects/hooks/use-project";
 import type { ProjectWithRole } from "../../projects/types";
 import { defaultRunColumns, type ResolvedRunsSearch } from "../types";
 import { RunExplorerTable } from "./run-explorer-table";
-
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
-}));
 
 afterEach(cleanup);
 
@@ -84,23 +83,30 @@ describe("RunExplorerTable", () => {
     const onChange = vi.fn();
     const onSelectRun = vi.fn();
 
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+    });
+
     render(
-      <QueryClientProvider client={new QueryClient()}>
-        <ProjectContext.Provider value={{ project, projects: [project] }}>
-          <RunExplorerTable
-            filters={baseFilters}
-            searchDraft=""
-            onSearchChange={vi.fn()}
-            data={{ items: [sampleRun], total: 1, page: 1, pageSize: 50, pageCount: 1 }}
-            loading={false}
-            error={null}
-            activeFilterCount={0}
-            onOpenMobileFilters={vi.fn()}
-            onChange={onChange}
-            onSelectRun={onSelectRun}
-          />
-        </ProjectContext.Provider>
-      </QueryClientProvider>,
+      <RouterContextProvider router={router}>
+        <QueryClientProvider client={new QueryClient()}>
+          <ProjectContext.Provider value={{ project, projects: [project] }}>
+            <RunExplorerTable
+              filters={baseFilters}
+              searchDraft=""
+              onSearchChange={vi.fn()}
+              data={{ items: [sampleRun], total: 1, page: 1, pageSize: 50, pageCount: 1 }}
+              loading={false}
+              error={null}
+              activeFilterCount={0}
+              onOpenMobileFilters={vi.fn()}
+              onChange={onChange}
+              onSelectRun={onSelectRun}
+            />
+          </ProjectContext.Provider>
+        </QueryClientProvider>
+      </RouterContextProvider>,
     );
 
     expect(screen.getByText("get_ticket")).toBeTruthy();

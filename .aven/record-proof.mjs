@@ -21,10 +21,12 @@ const { chromium } = await import(
 );
 
 const [flowPath, outArg] = process.argv.slice(2);
+
 if (!flowPath) {
   console.error("usage: node .aven/record-proof.mjs <flow.mjs> [outDir]");
   process.exit(2);
 }
+
 const outDir = resolve(outArg ?? ".aven/proof");
 const videoTmp = join(outDir, ".video-tmp");
 await mkdir(videoTmp, { recursive: true });
@@ -59,10 +61,14 @@ try {
   await browser.close();
 }
 const [video] = (await readdir(videoTmp)).filter((name) => name.endsWith(".webm"));
+
 if (video) await rename(join(videoTmp, video), join(outDir, "flow.webm"));
+
 await rm(videoTmp, { recursive: true, force: true });
+
 if (failed) {
   console.error(failed);
   process.exit(1);
 }
+
 console.log(`proof saved in ${outDir}`);

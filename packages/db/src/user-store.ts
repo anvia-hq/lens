@@ -98,22 +98,27 @@ function userAggregateSql(
   const filters = ["project_id = {projectId:UUID}", "user_id IS NOT NULL", "user_id != ''"];
   const activity = ["1"];
   const params: Record<string, string> = { projectId };
+
   if (options.search !== undefined) {
     filters.push("positionCaseInsensitive(ifNull(user_id, ''), {search:String}) > 0");
     params.search = options.search;
   }
+
   if (options.exactUserId !== undefined) {
     filters.push("user_id = {exactUserId:String}");
     params.exactUserId = options.exactUserId;
   }
+
   if (options.from !== undefined) {
     activity.push("started_at >= {from:DateTime64(3)}");
     params.from = clickHouseDateTimeParam(options.from);
   }
+
   if (options.to !== undefined) {
     activity.push("started_at <= {to:DateTime64(3)}");
     params.to = clickHouseDateTimeParam(options.to);
   }
+
   const inRange = activity.join(" AND ");
   return {
     query: `SELECT

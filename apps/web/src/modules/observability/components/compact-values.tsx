@@ -3,6 +3,7 @@ import { WithTooltip } from "@lens/ui/components/with-tooltip";
 
 export function CompactValues({ values }: { values: string[] }) {
   if (values.length === 0) return "—";
+
   const remaining = values.slice(1);
   return (
     <div className="flex items-center gap-1">

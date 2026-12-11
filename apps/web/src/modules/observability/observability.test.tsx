@@ -1,5 +1,3 @@
-// @vitest-environment happy-dom
-
 import { ChartContainer } from "@lens/ui/components/chart";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";

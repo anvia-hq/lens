@@ -9,6 +9,7 @@ export async function until(label, operation, timeout = 60_000) {
   do {
     try {
       const value = await operation();
+
       if (value) return value;
     } catch (cause) {
       error = cause;
@@ -25,20 +26,27 @@ export class Fixture {
     this.password = randomBytes(24).toString("hex");
   }
   async request(path, body, authorization) {
+    const headers = {
+      "Content-Type": "application/json",
+      Origin: origin,
+      Cookie: this.cookie,
+    };
+
+    if (authorization) {
+      headers.Authorization = authorization;
+    }
+
     const response = await fetch(`${this.url}${path}`, {
       method: body === undefined ? "GET" : "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: origin,
-        Cookie: this.cookie,
-        ...(authorization ? { Authorization: authorization } : {}),
-      },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(10_000),
     });
     assert(response.ok, `${path}: HTTP ${response.status}`);
     const cookies = response.headers.getSetCookie();
+
     if (cookies.length) this.cookie = cookies.map((value) => value.split(";")[0]).join("; ");
+
     const value = await response.json();
     assert(!value.partialSuccess?.rejectedSpans, "OTLP rejected spans");
     assert(!value.partialSuccess?.rejectedLogRecords, "OTLP rejected evaluations");
@@ -137,7 +145,9 @@ export class Fixture {
     // The list uses materialized summaries; raw-span acceptance alone cannot pass.
     const base = `/api/v1/projects/${this.projectId}`;
     const traces = await this.request(`${base}/traces?traceId=${traceId}`);
+
     if (!traces.items.some((item) => item.traceId === traceId)) return false;
+
     const detail = await this.request(`${base}/traces/${traceId}`);
     assert.equal(detail.spans.length, 1);
     const evaluations = await this.request(`${base}/evaluations?traceId=${traceId}`);

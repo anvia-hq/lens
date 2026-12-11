@@ -1,4 +1,5 @@
 import type { TraceFacets } from "@lens/contracts";
+import { LabelPrimitive } from "@lens/ui/components/label";
 import { SelectField } from "@lens/ui/components/select";
 import type { ResolvedTracesSearch, TracesSearch } from "../types";
 import { traceFacetSections } from "../utils/observability-view";
@@ -38,7 +39,7 @@ export function TraceFilterPanel(props: {
       onClear={props.onClear}
       onCollapse={props.onCollapse}
     >
-      <label className="grid gap-1.5 text-sm font-medium">
+      <LabelPrimitive className="grid gap-1.5 text-sm font-medium">
         Review
         <SelectField
           className="w-full text-sm"
@@ -53,7 +54,7 @@ export function TraceFilterPanel(props: {
             { value: "fail", label: "Fail" },
           ]}
         />
-      </label>
+      </LabelPrimitive>
       <CommittedFilterInput
         label="Trace ID contains"
         value={props.filters.traceId}

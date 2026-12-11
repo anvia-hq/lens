@@ -30,12 +30,16 @@ export function evaluateQualityGate(
         ),
     ...gate.rules.map((rule) => evaluateRule(rule, comparison)),
   ];
-  const verdict = rules.some((item) => item.verdict === "fail")
-    ? "fail"
-    : rules.some((item) => item.verdict === "insufficient_data")
-      ? "insufficient_data"
-      : "pass";
+  const verdict = overallVerdict(rules);
   return { gate, verdict, rules };
+}
+
+function overallVerdict(rules: QualityGateRuleResult[]): QualityGateEvaluation["verdict"] {
+  if (rules.some((item) => item.verdict === "fail")) return "fail";
+
+  if (rules.some((item) => item.verdict === "insufficient_data")) return "insufficient_data";
+
+  return "pass";
 }
 
 function evaluateRule(
@@ -46,8 +50,10 @@ function evaluateRule(
     if (comparison.candidate.traceCoverage < 1 || comparison.baseline.traceCoverage < 1) {
       return result(rule, "insufficient_data", "Complete trace coverage is required", null, null);
     }
+
     const values =
       rule.measure === "p95_latency_ms" ? comparison.p95LatencyMs : comparison.averageTotalTokens;
+
     if (values.candidate === null || values.baseline === null || values.baseline <= 0) {
       return result(
         rule,
@@ -57,6 +63,7 @@ function evaluateRule(
         values.baseline,
       );
     }
+
     const increase = ((values.candidate - values.baseline) / values.baseline) * 100;
     const verdict = increase <= rule.maxIncreasePercent ? "pass" : "fail";
     return result(
@@ -69,6 +76,7 @@ function evaluateRule(
   }
 
   const metric = comparison.metrics.find((item) => item.metricName === rule.metricName);
+
   if (metric === undefined) {
     return result(
       rule,
@@ -78,6 +86,7 @@ function evaluateRule(
       null,
     );
   }
+
   if (rule.evidence !== undefined) {
     const candidateIssue = evidenceIssue(metric.candidate, rule, "Candidate");
     const baselineIssue =
@@ -85,13 +94,16 @@ function evaluateRule(
         ? evidenceIssue(metric.baseline, rule, "Baseline")
         : null;
     const issue = candidateIssue ?? baselineIssue;
+
     if (issue !== null) return result(rule, "insufficient_data", issue, null, null);
   }
+
   const measureLabel =
     rule.evidence !== undefined && rule.measure === "average_score"
       ? "valid average score"
       : label(rule.measure);
   const values = metricValues(metric, rule.measure, rule.evidence !== undefined);
+
   if (values.candidate === null) {
     return result(
       rule,
@@ -101,6 +113,7 @@ function evaluateRule(
       values.baseline,
     );
   }
+
   if (rule.type === "evaluation_threshold") {
     const passed =
       rule.operator === "gte" ? values.candidate >= rule.value : values.candidate <= rule.value;
@@ -112,6 +125,7 @@ function evaluateRule(
       values.baseline,
     );
   }
+
   if (values.baseline === null) {
     return result(
       rule,
@@ -121,6 +135,7 @@ function evaluateRule(
       null,
     );
   }
+
   const change = values.candidate - values.baseline;
   const regression = rule.direction === "decrease" ? -change : change;
   const passed = regression <= rule.maxAbsoluteChange;
@@ -139,17 +154,23 @@ function evidenceIssue(
   side: string,
 ): string | null {
   const evidence = rule.evidence;
+
   if (evidence === undefined) return null;
+
   const count = rule.measure === "pass_rate" ? metric?.validCaseCount : metric?.validScoreCaseCount;
+
   if (count === undefined || count < evidence.minimumValidCases) {
     return `${side} ${rule.metricName} has ${count ?? 0} valid cases for ${label(rule.measure)}; ${evidence.minimumValidCases} required`;
   }
+
   if (metric === null || metric.results <= 0) return `${side} ${rule.metricName} has no judgments`;
+
   for (const [outcome, maximum] of [
     ["invalid", evidence.maxInvalidRate],
     ["unknown", evidence.maxUnknownRate],
   ] as const) {
     const rate = metric[outcome] / metric.results;
+
     if (rate > maximum)
       return `${side} ${rule.metricName} ${outcome} rate is ${format(rate * 100)}%; maximum ${format(maximum * 100)}%`;
   }
@@ -173,6 +194,7 @@ function metricValues(
           : metric.baseline.passRate,
     };
   }
+
   return {
     candidate:
       (requireEvidence

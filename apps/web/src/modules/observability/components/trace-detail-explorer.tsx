@@ -48,6 +48,7 @@ export function TraceDetailExplorer(props: {
 
   const selectSpan = (spanId: string) => {
     props.onSelectSpan(spanId);
+
     if (isMobile) setMobileTab("data");
   };
   return (
@@ -85,6 +86,7 @@ export function TraceDetailExplorer(props: {
             onRetrySelectedSpan={() => props.onRetrySelectedSpan?.()}
             onTabChange={(tab) => {
               setMobileTab(tab);
+
               if (tab !== "data") props.onViewChange(tab);
             }}
           />
@@ -96,7 +98,7 @@ export function TraceDetailExplorer(props: {
             defaultLayout={layout}
             onLayoutChanged={(next, meta) => {
               if (!meta.isUserInteraction) return;
-              // `requestedLayout` is the user's intent; `next` may be constraint-clamped.
+
               writeStoredLayout(meta.requestedLayout ?? next);
             }}
           >

@@ -55,10 +55,13 @@ const runTabs = ["cases", "metrics"] as const;
 export function EvaluationRunDetailView({ state }: { state: EvaluationRunDetailState }) {
   const isMobile = useIsMobile();
   const [deleteOpen, setDeleteOpen] = useState(false);
+
   if (state.detail.isLoading)
     return <FullPageMessage icon={<Flask />} text="Loading evaluation run" contained />;
+
   if (state.detail.error || !state.detail.data)
     return <FullPageMessage icon={<Flask />} text="Evaluation run not found" contained />;
+
   const detail = state.detail.data;
   const run = detail.run;
   const orderedCases = sortEvaluationCases(detail.cases);
@@ -200,29 +203,20 @@ export function EvaluationRunDetailView({ state }: { state: EvaluationRunDetailS
         </div>
       ) : null}
       <div className="min-h-0 flex-1 overflow-hidden">
-        {isMobile ? (
-          selected ? (
-            <CaseInspector
-              key={caseSearchValue(selected)}
-              item={selected}
-              projectId={state.project.id}
-              onBack={() => state.selectCase(null)}
-            />
-          ) : (
-            <ScrollArea className="h-full">
-              <div className="grid gap-4 p-4">
-                <RunNavigation
-                  detail={detail}
+        {(() => {
+          if (isMobile) {
+            if (selected) {
+              return (
+                <CaseInspector
+                  key={caseSearchValue(selected)}
+                  item={selected}
                   projectId={state.project.id}
-                  selected={selected}
-                  onSelect={state.selectCase}
+                  onBack={() => state.selectCase(null)}
                 />
-              </div>
-            </ScrollArea>
-          )
-        ) : (
-          <ResizablePanelGroup orientation="horizontal" id="evaluation-run-detail-layout">
-            <ResizablePanel minSize={360} defaultSize="40" className="min-h-0 min-w-0">
+              );
+            }
+
+            return (
               <ScrollArea className="h-full">
                 <div className="grid gap-4 p-4">
                   <RunNavigation
@@ -233,25 +227,42 @@ export function EvaluationRunDetailView({ state }: { state: EvaluationRunDetailS
                   />
                 </div>
               </ScrollArea>
-            </ResizablePanel>
-            <ResizableHandle withHandle />
-            <ResizablePanel minSize={420} defaultSize="60" className="min-h-0 min-w-0">
-              {selected ? (
-                <CaseInspector
-                  key={caseSearchValue(selected)}
-                  item={selected}
-                  projectId={state.project.id}
-                />
-              ) : (
-                <div className="grid h-full place-items-center text-base text-muted-foreground">
-                  {selectedCaseMissing
-                    ? "Select a case from this page to inspect it."
-                    : "This result page has no evaluation cases."}
-                </div>
-              )}
-            </ResizablePanel>
-          </ResizablePanelGroup>
-        )}
+            );
+          }
+
+          return (
+            <ResizablePanelGroup orientation="horizontal" id="evaluation-run-detail-layout">
+              <ResizablePanel minSize={360} defaultSize="40" className="min-h-0 min-w-0">
+                <ScrollArea className="h-full">
+                  <div className="grid gap-4 p-4">
+                    <RunNavigation
+                      detail={detail}
+                      projectId={state.project.id}
+                      selected={selected}
+                      onSelect={state.selectCase}
+                    />
+                  </div>
+                </ScrollArea>
+              </ResizablePanel>
+              <ResizableHandle withHandle />
+              <ResizablePanel minSize={420} defaultSize="60" className="min-h-0 min-w-0">
+                {selected ? (
+                  <CaseInspector
+                    key={caseSearchValue(selected)}
+                    item={selected}
+                    projectId={state.project.id}
+                  />
+                ) : (
+                  <div className="grid h-full place-items-center text-base text-muted-foreground">
+                    {selectedCaseMissing
+                      ? "Select a case from this page to inspect it."
+                      : "This result page has no evaluation cases."}
+                  </div>
+                )}
+              </ResizablePanel>
+            </ResizablePanelGroup>
+          );
+        })()}
       </div>
       <DataDeletionDialog
         entityType="evaluation_run"
@@ -272,6 +283,7 @@ export function selectEvaluationCase(
   if (selectedCase !== undefined) {
     return cases.find((item) => caseSearchValue(item) === selectedCase);
   }
+
   return isMobile ? undefined : cases[0];
 }
 
@@ -281,7 +293,6 @@ function RunNavigation(props: {
   selected: EvaluationRunCaseDetail | undefined;
   onSelect: (caseId: string | null) => void;
 }) {
-  // Cases versus metrics is the page's primary mode and outlives one run.
   const [tab, setTab] = useStoredState<"cases" | "metrics">(
     "evaluation-run-tab",
     "cases",
@@ -299,6 +310,7 @@ function RunNavigation(props: {
 
   useEffect(() => {
     if (!selected || visibleCases.includes(selected)) return;
+
     onSelect(visibleCases[0] ? caseSearchValue(visibleCases[0]) : null);
   }, [onSelect, selected, visibleCases]);
 
@@ -365,6 +377,7 @@ function RunNavigation(props: {
                       onClick={() => props.onSelect(caseSearchValue(item))}
                       onKeyDown={(event) => {
                         if (event.key !== "Enter" && event.key !== " ") return;
+
                         event.preventDefault();
                         props.onSelect(caseSearchValue(item));
                       }}
@@ -377,22 +390,7 @@ function RunNavigation(props: {
                       </TableCell>
                       <TableCell>{formatNumber(item.results.length)}</TableCell>
                       <TableCell className="pr-4">
-                        {traces.length > 1 ? (
-                          <span className="font-mono text-xs text-muted-foreground">
-                            {formatNumber(traces.length)} traces
-                          </span>
-                        ) : singleTraceId ? (
-                          <Link
-                            className="font-mono text-primary hover:underline"
-                            to="/$projectId/traces/$traceId"
-                            params={{ projectId: props.projectId, traceId: singleTraceId }}
-                            onClick={(event) => event.stopPropagation()}
-                          >
-                            {shortId(singleTraceId)}
-                          </Link>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
+                        {renderCaseTraceCell(traces, singleTraceId, props.projectId)}
                       </TableCell>
                     </TableRow>
                   );
@@ -527,16 +525,49 @@ export function formatMetricExplanation(
   if (result.explanation !== null && result.explanation.trim().length > 0) {
     return result.explanation;
   }
+
   return result.metricModel ? "No judge explanation was provided." : "No explanation provided.";
 }
 
 export function caseTraceIds(item: EvaluationRunCaseDetail): string[] {
   if (item.traceIds !== undefined) return item.traceIds;
-  const fromResults = item.results
-    .map((result) => result.traceId)
-    .filter((traceId): traceId is string => traceId !== null && traceId !== undefined);
+
+  const fromResults = item.results.flatMap((result) =>
+    result.traceId !== null && result.traceId !== undefined ? [result.traceId] : [],
+  );
+
   if (fromResults.length > 0) return Array.from(new Set(fromResults));
+
   return item.traceId ? [item.traceId] : [];
+}
+
+function renderCaseTraceCell(
+  traces: string[],
+  singleTraceId: string | undefined,
+  projectId: string,
+) {
+  if (traces.length > 1) {
+    return (
+      <span className="font-mono text-xs text-muted-foreground">
+        {formatNumber(traces.length)} traces
+      </span>
+    );
+  }
+
+  if (singleTraceId) {
+    return (
+      <Link
+        className="font-mono text-primary hover:underline"
+        to="/$projectId/traces/$traceId"
+        params={{ projectId, traceId: singleTraceId }}
+        onClick={(event) => event.stopPropagation()}
+      >
+        {shortId(singleTraceId)}
+      </Link>
+    );
+  }
+
+  return <span className="text-muted-foreground">—</span>;
 }
 
 function maxTrialNumber(item: EvaluationRunCaseDetail): number {
@@ -553,24 +584,27 @@ function isMultiTrialCase(item: EvaluationRunCaseDetail): boolean {
 
 function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+
   if (typeof value === "object" && value !== null) {
     return `{${Object.entries(value)
       .toSorted(([left], [right]) => left.localeCompare(right))
       .map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`)
       .join(",")}}`;
   }
+
   return JSON.stringify(value);
 }
 
 function aggregateResultOutcome(results: EvaluationResult[]): EvaluationOutcome {
   const outcomes = new Set(results.map((result) => result.outcome));
-  return outcomes.has("fail")
-    ? "fail"
-    : outcomes.has("invalid")
-      ? "invalid"
-      : outcomes.has("unknown")
-        ? "unknown"
-        : "pass";
+
+  if (outcomes.has("fail")) return "fail";
+
+  if (outcomes.has("invalid")) return "invalid";
+
+  if (outcomes.has("unknown")) return "unknown";
+
+  return "pass";
 }
 
 function CaseInspector(props: {
@@ -603,7 +637,9 @@ function CaseInspector(props: {
 
   const [selectedTrial, setSelectedTrial] = useState<string>(() => String(trials[0]?.trial ?? 1));
   const validTabValues = new Set(trials.map((trial) => String(trial.trial)));
+
   if (untrialedResults.length > 0) validTabValues.add("case");
+
   const activeTrialValue = validTabValues.has(selectedTrial)
     ? selectedTrial
     : String(trials[0]?.trial ?? 1);
@@ -625,23 +661,37 @@ function CaseInspector(props: {
                   {item.caseId ?? "Unspecified case"}
                 </h2>
                 <EvaluationStatusBadge status={item.outcome} />
-                {multiTrial ? (
-                  <>
-                    <Badge variant="secondary">
-                      {passedTrials}/{totalTrials} trials passed
-                    </Badge>
-                    {passedTrials > 0 ? <Badge variant="outline">pass@{totalTrials}</Badge> : null}
-                    {cachedTrialCount === trials.length && cachedTrialCount > 0 ? (
-                      <Badge variant="secondary">Cached</Badge>
-                    ) : cachedTrialCount > 0 ? (
-                      <Badge variant="secondary">
-                        {cachedTrialCount}/{totalTrials} cached
-                      </Badge>
-                    ) : null}
-                  </>
-                ) : caseCached ? (
-                  <Badge variant="secondary">Cached</Badge>
-                ) : null}
+                {(() => {
+                  if (multiTrial) {
+                    let cachedBadge = null;
+
+                    if (cachedTrialCount === trials.length && cachedTrialCount > 0) {
+                      cachedBadge = <Badge variant="secondary">Cached</Badge>;
+                    } else if (cachedTrialCount > 0) {
+                      cachedBadge = (
+                        <Badge variant="secondary">
+                          {cachedTrialCount}/{totalTrials} cached
+                        </Badge>
+                      );
+                    }
+
+                    return (
+                      <>
+                        <Badge variant="secondary">
+                          {passedTrials}/{totalTrials} trials passed
+                        </Badge>
+                        {passedTrials > 0 ? (
+                          <Badge variant="outline">pass@{totalTrials}</Badge>
+                        ) : null}
+                        {cachedBadge}
+                      </>
+                    );
+                  }
+
+                  if (caseCached) return <Badge variant="secondary">Cached</Badge>;
+
+                  return null;
+                })()}
               </div>
               <span className="text-xs text-muted-foreground">
                 {multiTrial
@@ -781,15 +831,18 @@ function CaseInspector(props: {
   );
 }
 
+function trialOutcomeTone(outcome: EvaluationOutcome) {
+  if (outcome === "pass") return "bg-status-success";
+
+  if (outcome === "fail") return "bg-status-error";
+
+  if (outcome === "invalid") return "bg-status-warning";
+
+  return "bg-muted-foreground";
+}
+
 function TrialOutcomeDot({ outcome }: { outcome: EvaluationOutcome }) {
-  const tone =
-    outcome === "pass"
-      ? "bg-status-success"
-      : outcome === "fail"
-        ? "bg-status-error"
-        : outcome === "invalid"
-          ? "bg-status-warning"
-          : "bg-muted-foreground";
+  const tone = trialOutcomeTone(outcome);
   return <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", tone)} />;
 }
 
@@ -897,6 +950,8 @@ function SummaryMetric(props: { label: string; value: string }) {
 
 function payloadStatusMessage(status: EvaluationRunCaseDetail["payloadStatus"]): string {
   if (status === "size_limit") return "The evaluation payload exceeded the capture-size limit.";
+
   if (status === "serialization_error") return "The evaluation payload could not be serialized.";
+
   return "Evaluation payload capture was not enabled for this run.";
 }

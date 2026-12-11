@@ -7,6 +7,7 @@ export function encodeCursor(startedAt: string, traceId: string): string {
 export function decodeCursor(cursor: string): TraceCursor | undefined {
   try {
     const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+
     if (
       !Array.isArray(parsed) ||
       parsed.length !== 2 ||
@@ -15,6 +16,7 @@ export function decodeCursor(cursor: string): TraceCursor | undefined {
     ) {
       return undefined;
     }
+
     return { startedAt: parsed[0], traceId: parsed[1] };
   } catch {
     return undefined;

@@ -32,15 +32,19 @@ export function useInvitation(invitationId: string) {
   });
   const submit = () => {
     setValidationError("");
+
     if (password !== passwordConfirmation) {
       setValidationError("Passwords do not match");
       return;
     }
+
     claim.mutate();
   };
   const signInWithOidc = async () => {
     const oidc = setup.data?.oidc;
+
     if (oidc === null || oidc === undefined) return;
+
     setOidcError(undefined);
     setIsOidcSubmitting(true);
     try {
@@ -49,6 +53,7 @@ export function useInvitation(invitationId: string) {
         callbackURL: "/",
         errorCallbackURL: window.location.pathname,
       });
+
       if (result.error) {
         setOidcError(new Error(result.error.message ?? "OIDC authentication failed"));
       }

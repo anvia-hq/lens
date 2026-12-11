@@ -31,13 +31,22 @@ export function WorkspaceSidebar({ user }: { user: AuthenticatedUser }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { project } = useProject();
   const canManage = project.role === "owner" || project.role === "admin";
-  const links = [
-    { to: "/" as const, label: "Projects", icon: Layers3 },
-    { to: "/members" as const, label: "Members", icon: Users },
-    { to: "/cost-settings" as const, label: "Cost Settings", icon: Database },
-    ...(canManage ? [{ to: "/mcp" as const, label: "MCP Access", icon: Robot }] : []),
-    ...(canManage ? [{ to: "/system" as const, label: "System Health", icon: Activity }] : []),
+  const links: Array<{
+    to: "/" | "/members" | "/cost-settings" | "/mcp" | "/system";
+    label: string;
+    icon: typeof Layers3;
+  }> = [
+    { to: "/", label: "Projects", icon: Layers3 },
+    { to: "/members", label: "Members", icon: Users },
+    { to: "/cost-settings", label: "Cost Settings", icon: Database },
   ];
+
+  if (canManage) {
+    links.push(
+      { to: "/mcp", label: "MCP Access", icon: Robot },
+      { to: "/system", label: "System Health", icon: Activity },
+    );
+  }
 
   return (
     <Sidebar className="h-svh min-h-0 shrink-0 border-r border-sidebar-border" collapsible="none">

@@ -10,10 +10,13 @@ export const Route = createFileRoute("/$projectId/threads/$sessionId")({
 
 function ThreadDetailPage() {
   const { deleteSession, deletionPending, detail, project, session } = useSessionDetail();
+
   if (session.isLoading)
     return <FullPageMessage icon={<MessagesSquare />} text="Loading thread" contained />;
+
   if (detail === undefined)
     return <FullPageMessage icon={<AlertCircle />} text="Thread not found" contained />;
+
   return (
     <SessionConversation
       detail={detail}

@@ -1,5 +1,8 @@
 import type { JsonValue } from "@lens/contracts";
+import { ButtonPrimitive } from "@lens/ui/components/button";
+import { FieldSetPrimitive } from "@lens/ui/components/field";
 import { Input } from "@lens/ui/components/input";
+import { LabelPrimitive } from "@lens/ui/components/label";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import { ChevronRight as CaretRight, Search as MagnifyingGlass } from "@mynaui/icons-react";
@@ -25,7 +28,6 @@ const payloadModes = ["readable", "structured", "table", "raw"] as const;
 
 type ViewOption = { id: SpanPayloadMode; label: string };
 
-/** What each payload rendering actually shows; the labels alone are ambiguous. */
 const payloadModeDescriptions: Record<SpanPayloadMode, string> = {
   readable: "Rendered messages with roles, reasoning, and tool calls",
   structured: "Nested field tree you can collapse",
@@ -50,12 +52,14 @@ export function SpanPayloadSection(props: {
   );
   const options = useMemo<ViewOption[]>(() => {
     if (tooLarge) return [{ id: "raw", label: "Raw" }];
+
     if (props.field === "metadata") {
       return [
         { id: "table", label: "Table" },
         { id: "raw", label: "JSON" },
       ];
     }
+
     if (analysis?.hasMessages) {
       return [
         {
@@ -66,12 +70,13 @@ export function SpanPayloadSection(props: {
         { id: "raw", label: "Raw" },
       ];
     }
+
     return [
       { id: "structured", label: "Structure" },
       { id: "raw", label: "Raw" },
     ];
   }, [analysis?.hasMessages, props.field, tooLarge]);
-  // Remembered per field: someone reading raw JSON for `metadata` usually wants raw output too.
+
   const [preferredMode, setPreferredMode] = useStoredState<SpanPayloadMode>(
     `payload-mode:${props.field}`,
     options[0]?.id ?? "raw",
@@ -81,26 +86,37 @@ export function SpanPayloadSection(props: {
     ? preferredMode
     : (options[0]?.id ?? "raw");
 
-  const content =
-    props.value === null || props.value === undefined ? (
-      <EmptyPayload />
-    ) : tooLarge && serialized !== undefined ? (
-      <div className="p-3.5">
-        <LargePayloadBlock json={serialized} title={props.title} />
-      </div>
-    ) : mode === "raw" ? (
-      <RawJsonBlock embedded title={props.title} value={props.value} />
-    ) : mode === "table" ? (
-      <MetadataTable value={props.value} />
-    ) : mode === "readable" && analysis?.hasMessages ? (
-      <ReadableMessages
-        additional={analysis.additional}
-        messages={analysis.messages}
-        tools={analysis.tools}
-      />
-    ) : (
-      <StructuredPayload value={props.value} />
-    );
+  function renderContent() {
+    if (props.value === null || props.value === undefined) return <EmptyPayload />;
+
+    if (tooLarge && serialized !== undefined) {
+      return (
+        <div className="p-3.5">
+          <LargePayloadBlock json={serialized} title={props.title} />
+        </div>
+      );
+    }
+
+    if (mode === "raw") {
+      return <RawJsonBlock embedded title={props.title} value={props.value} />;
+    }
+
+    if (mode === "table") return <MetadataTable value={props.value} />;
+
+    if (mode === "readable" && analysis?.hasMessages) {
+      return (
+        <ReadableMessages
+          additional={analysis.additional}
+          messages={analysis.messages}
+          tools={analysis.tools}
+        />
+      );
+    }
+
+    return <StructuredPayload value={props.value} />;
+  }
+
+  const content = renderContent();
 
   if (props.field === "metadata") {
     return (
@@ -145,8 +161,9 @@ function PayloadModeSwitch(props: {
   onChange: (mode: SpanPayloadMode) => void;
 }) {
   if (props.options.length < 2) return null;
+
   return (
-    <fieldset
+    <FieldSetPrimitive
       className="flex h-6 shrink-0 items-center rounded-md border bg-background p-0.5"
       aria-label="Field view"
     >
@@ -157,7 +174,7 @@ function PayloadModeSwitch(props: {
           label={option.label}
           side="bottom"
         >
-          <button
+          <ButtonPrimitive
             aria-pressed={props.value === option.id}
             className={cn(
               "h-5 rounded px-2 font-mono text-xs font-medium uppercase tracking-wide text-muted-foreground transition-colors",
@@ -167,10 +184,10 @@ function PayloadModeSwitch(props: {
             onClick={() => props.onChange(option.id)}
           >
             {option.label}
-          </button>
+          </ButtonPrimitive>
         </WithTooltip>
       ))}
-    </fieldset>
+    </FieldSetPrimitive>
   );
 }
 
@@ -202,17 +219,27 @@ function ReadableMessages(props: {
                 />
               </div>
             ) : null}
-            {message.content ? (
-              looksLikeJsonPreview(message.content) ? (
-                <p className="m-0 min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-mono text-xs leading-5">
-                  {message.content}
-                </p>
-              ) : (
-                <MarkdownContent compact content={message.content} />
-              )
-            ) : !message.reasoning && message.toolCalls.length === 0 ? (
-              <span className="text-xs italic text-muted-foreground">No text content</span>
-            ) : null}
+            {(() => {
+              if (message.content) {
+                if (looksLikeJsonPreview(message.content)) {
+                  return (
+                    <p className="m-0 min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-mono text-xs leading-5">
+                      {message.content}
+                    </p>
+                  );
+                }
+
+                return <MarkdownContent compact content={message.content} />;
+              }
+
+              if (!message.reasoning && message.toolCalls.length === 0) {
+                return (
+                  <span className="text-xs italic text-muted-foreground">No text content</span>
+                );
+              }
+
+              return null;
+            })()}
             {message.toolCalls.map((tool) => (
               <ToolDisclosure key={tool.key} tool={tool} label="Tool call" />
             ))}
@@ -279,7 +306,7 @@ function MetadataTable({ value }: { value: unknown }) {
     : entries;
   return (
     <div className="grid gap-2 p-3">
-      <label className="relative block" htmlFor={searchId}>
+      <LabelPrimitive className="relative block" htmlFor={searchId}>
         <MagnifyingGlass className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
           aria-label="Search metadata"
@@ -289,7 +316,7 @@ function MetadataTable({ value }: { value: unknown }) {
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
-      </label>
+      </LabelPrimitive>
       <div className="min-w-0 overflow-hidden">
         {visible.length > 0 ? (
           <dl className="grid divide-y divide-border/40">
@@ -320,6 +347,7 @@ function StructuredPayload({ compact, value }: { compact?: boolean; value: unkno
     "grid min-w-0 grid-cols-1 divide-y divide-border/40",
     !compact && "px-3.5 py-1",
   );
+
   if (Array.isArray(value)) {
     if (value.length === 0) {
       return (
@@ -328,6 +356,7 @@ function StructuredPayload({ compact, value }: { compact?: boolean; value: unkno
         </div>
       );
     }
+
     return (
       <div className={containerClass}>
         {value.map((item, index) => (
@@ -341,8 +370,10 @@ function StructuredPayload({ compact, value }: { compact?: boolean; value: unkno
       </div>
     );
   }
+
   if (isRecord(value)) {
     const entries = Object.entries(value);
+
     if (entries.length === 0) {
       return (
         <div className={cn(!compact && "px-3.5 py-2.5")}>
@@ -350,6 +381,7 @@ function StructuredPayload({ compact, value }: { compact?: boolean; value: unkno
         </div>
       );
     }
+
     return (
       <div className={containerClass}>
         {entries.map(([key, item]) => (
@@ -358,6 +390,7 @@ function StructuredPayload({ compact, value }: { compact?: boolean; value: unkno
       </div>
     );
   }
+
   return (
     <div className={cn(!compact && "px-3.5 py-2.5")}>
       <PrimitiveValue value={value} />
@@ -365,8 +398,17 @@ function StructuredPayload({ compact, value }: { compact?: boolean; value: unkno
   );
 }
 
+function structuredEntries(value: unknown): ReadonlyArray<readonly [string, unknown]> {
+  if (Array.isArray(value)) return value.map((item, index) => [String(index), item] as const);
+
+  if (isRecord(value)) return Object.entries(value);
+
+  return [];
+}
+
 function StructuredRow(props: { label: string; value: unknown; depth: number }) {
   const nested = Array.isArray(props.value) || isRecord(props.value);
+
   if (!nested) {
     return (
       <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 py-2 text-xs leading-5">
@@ -379,11 +421,8 @@ function StructuredRow(props: { label: string; value: unknown; depth: number }) 
       </div>
     );
   }
-  const entries = Array.isArray(props.value)
-    ? props.value.map((item, index) => [String(index), item] as const)
-    : isRecord(props.value)
-      ? Object.entries(props.value)
-      : [];
+
+  const entries = structuredEntries(props.value);
   return (
     <details open={props.depth < 1} className="group/row py-2">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-mono text-xs leading-5 [&::-webkit-details-marker]:hidden">

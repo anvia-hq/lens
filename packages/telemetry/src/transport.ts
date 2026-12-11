@@ -10,9 +10,11 @@ export type OtlpContentType = "application/json" | "application/x-protobuf";
 
 export function parseOtlpContentType(value: string | undefined): OtlpContentType | undefined {
   const contentType = value?.split(";", 1)[0]?.trim().toLowerCase();
+
   if (contentType === "application/json" || contentType === "application/x-protobuf") {
     return contentType;
   }
+
   return undefined;
 }
 
@@ -42,6 +44,7 @@ export function encodeOtlpResponse(
   if (contentType === "application/x-protobuf") {
     return encodeProtobufPartialSuccess(rejectedSpans, errorMessage);
   }
+
   const response =
     rejectedSpans === 0 && errorMessage.length === 0
       ? {}
@@ -57,6 +60,7 @@ export function encodeOtlpLogsResponse(
   if (contentType === "application/x-protobuf") {
     return encodeProtobufPartialSuccess(rejectedLogRecords, errorMessage);
   }
+
   const response =
     rejectedLogRecords === 0 && errorMessage.length === 0
       ? {}

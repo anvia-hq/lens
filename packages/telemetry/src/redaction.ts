@@ -32,9 +32,11 @@ export function createAttributeRedactor(
 
   const redactValue = (value: JsonValue, path: string, depth = 0, jsonDepth = 0): JsonValue => {
     if (depth >= MAX_REDACTION_DEPTH) return value;
+
     if (Array.isArray(value)) {
       return value.map((item) => redactValue(item, path, depth + 1, jsonDepth));
     }
+
     if (typeof value === "object" && value !== null) {
       return Object.fromEntries(
         Object.entries(value).map(([key, item]) => {
@@ -46,11 +48,15 @@ export function createAttributeRedactor(
         }),
       );
     }
+
     if (typeof value !== "string") return value;
+
     if (jsonDepth >= MAX_JSON_REPARSE_DEPTH) return value;
 
     const trimmed = value.trim();
+
     if (!(trimmed.startsWith("{") || trimmed.startsWith("["))) return value;
+
     try {
       return JSON.stringify(
         redactValue(JSON.parse(value) as JsonValue, path, depth + 1, jsonDepth + 1),

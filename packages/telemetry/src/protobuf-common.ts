@@ -11,6 +11,7 @@ export function decodeAnyValue(reader: ProtobufReader): JsonValue {
   let value: JsonValue = null;
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       expectWire(wire, 2, "AnyValue.string_value");
       value = reader.string();
@@ -41,6 +42,7 @@ function decodeArrayValue(reader: ProtobufReader): JsonValue[] {
   const values: JsonValue[] = [];
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       expectWire(wire, 2, "ArrayValue.values");
       values.push(reader.message(decodeAnyValue));
@@ -54,6 +56,7 @@ export function decodeKeyValue(reader: ProtobufReader): OtlpKeyValue {
   let value: JsonValue = null;
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       expectWire(wire, 2, "KeyValue.key");
       key = reader.string();
@@ -69,6 +72,7 @@ function decodeKeyValueList(reader: ProtobufReader): Record<string, JsonValue> {
   const entries: Array<[string, JsonValue]> = [];
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       expectWire(wire, 2, "KeyValueList.values");
       const item = reader.message(decodeKeyValue);
@@ -82,6 +86,7 @@ export function decodeResource(reader: ProtobufReader): { attributes: OtlpKeyVal
   const attributes: OtlpKeyValue[] = [];
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       expectWire(wire, 2, "Resource.attributes");
       attributes.push(reader.message(decodeKeyValue));
@@ -97,6 +102,7 @@ export function decodeScope(reader: ProtobufReader): OtlpScopeSpans["scope"] {
   const scope: OtlpScopeSpans["scope"] = { name: "", version: "", attributes: [] };
   while (!reader.done) {
     const { field, wire } = reader.tag();
+
     if (field === 1) {
       expectWire(wire, 2, "InstrumentationScope.name");
       scope.name = reader.string();

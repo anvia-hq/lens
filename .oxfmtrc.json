@@ -1,4 +1,11 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": ["**/routeTree.gen.ts", ".github/workflows/pullfrog.yml"]
+  "ignorePatterns": [
+    "node_modules",
+    "dist",
+    "coverage",
+    "**/routeTree.gen.ts",
+    "packages/db/migrations",
+    ".github/workflows/pullfrog.yml"
+  ]
 }

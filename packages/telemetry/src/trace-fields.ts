@@ -9,18 +9,27 @@ export function classifySpan(
   langfuseKind: ObservationKind | undefined,
 ): ObservationKind {
   if (langfuseKind !== undefined) return langfuseKind;
+
   if (hasPrefix(attributes, "anvia.generation.")) return "generation";
+
   if (hasPrefix(attributes, "anvia.tool.")) return "tool";
+
   if (hasPrefix(attributes, "anvia.run.") || hasPrefix(attributes, "anvia.child_agent.")) {
     return "agent";
   }
+
   if (hasPrefix(attributes, "anvia.pipeline.")) {
     return "chain";
   }
+
   const operation = stringAttribute(attributes, "gen_ai.operation.name")?.toLowerCase();
+
   if (operation?.includes("tool")) return "tool";
+
   if (operation !== undefined || hasPrefix(attributes, "gen_ai.request.")) return "generation";
+
   if (span.name.startsWith("agent.")) return "agent";
+
   return "span";
 }
 
@@ -31,15 +40,13 @@ export function langfuseObservationKind(
   return observationKinds.find((kind) => kind === value);
 }
 
-/**
- * `@anvia/otel` 1.2.2 and earlier parented an agent or pipeline run that supplied its own trace ID
- * to this placeholder span ID, which is never exported. Such a span is the run's root.
- */
 const legacyAnviaRootParentSpanId = "0000000000000001";
 
 export function parentSpanId(parent: string, attributes: Record<string, JsonValue>): string | null {
   if (parent.length === 0) return null;
+
   if (parent === legacyAnviaRootParentSpanId && isAnviaRunSpan(attributes)) return null;
+
   return parent;
 }
 
@@ -55,8 +62,11 @@ export function spanStatus(
   isLangfuseObservation: boolean,
 ): SpanStatus {
   const level = stringAttribute(attributes, "langfuse.observation.level")?.toUpperCase();
+
   if (code === 2 || level === "ERROR") return "error";
+
   if (code === 1 || isLangfuseObservation) return "ok";
+
   return "unset";
 }
 
@@ -70,6 +80,7 @@ export function reportedCosts(
     "anvia.usage.total_cost",
     "gen_ai.usage.cost",
   ]);
+
   if (details === undefined) {
     return {
       inputCost: scalarInput ?? null,
@@ -83,12 +94,7 @@ export function reportedCosts(
   }
 
   const entries = Object.entries(details).flatMap(([key, value]) => {
-    const parsed =
-      typeof value === "number"
-        ? value
-        : typeof value === "string" && value.trim().length > 0
-          ? Number(value)
-          : Number.NaN;
+    const parsed = parseCostDetailValue(value);
     return Number.isFinite(parsed) && parsed >= 0 ? [[key, parsed] as const] : [];
   });
   const explicitTotal = optionalDecimalAttribute(details, ["total", "totalCost", "total_cost"]);
@@ -109,56 +115,76 @@ export function reportedCosts(
   };
 }
 
+function parseCostDetailValue(value: JsonValue): number {
+  if (typeof value === "number") return value;
+
+  if (typeof value === "string" && value.trim().length > 0) return Number(value);
+
+  return Number.NaN;
+}
+
+function inputPayloadKeys(kind: ObservationKind): readonly string[] {
+  if (kind === "generation") {
+    return [
+      "langfuse.observation.input",
+      "langfuse.trace.input",
+      "anvia.generation.input",
+      "gen_ai.input.messages",
+    ];
+  }
+
+  if (kind === "tool") {
+    return ["langfuse.observation.input", "langfuse.trace.input", "anvia.tool.args"];
+  }
+
+  return [
+    "langfuse.observation.input",
+    "langfuse.trace.input",
+    "anvia.run.prompt",
+    "anvia.pipeline.stage.input",
+    "anvia.pipeline.input",
+  ];
+}
+
+function outputPayloadKeys(kind: ObservationKind): readonly string[] {
+  if (kind === "generation") {
+    return [
+      "langfuse.observation.output",
+      "langfuse.trace.output",
+      "anvia.generation.output",
+      "anvia.generation.output_text",
+      "gen_ai.output.messages",
+    ];
+  }
+
+  if (kind === "tool") {
+    return ["langfuse.observation.output", "langfuse.trace.output", "anvia.tool.result"];
+  }
+
+  return [
+    "langfuse.observation.output",
+    "langfuse.trace.output",
+    "anvia.run.output",
+    "anvia.run.text",
+    "anvia.child_agent.output",
+    "anvia.child_agent.text",
+    "anvia.pipeline.stage.output",
+    "anvia.pipeline.output",
+  ];
+}
+
 export function extractedInput(
   kind: ObservationKind,
   attributes: Record<string, JsonValue>,
 ): JsonValue | null {
-  const keys =
-    kind === "generation"
-      ? [
-          "langfuse.observation.input",
-          "langfuse.trace.input",
-          "anvia.generation.input",
-          "gen_ai.input.messages",
-        ]
-      : kind === "tool"
-        ? ["langfuse.observation.input", "langfuse.trace.input", "anvia.tool.args"]
-        : [
-            "langfuse.observation.input",
-            "langfuse.trace.input",
-            "anvia.run.prompt",
-            "anvia.pipeline.stage.input",
-            "anvia.pipeline.input",
-          ];
-  return firstPayload(attributes, keys);
+  return firstPayload(attributes, inputPayloadKeys(kind));
 }
 
 export function extractedOutput(
   kind: ObservationKind,
   attributes: Record<string, JsonValue>,
 ): JsonValue | null {
-  const keys =
-    kind === "generation"
-      ? [
-          "langfuse.observation.output",
-          "langfuse.trace.output",
-          "anvia.generation.output",
-          "anvia.generation.output_text",
-          "gen_ai.output.messages",
-        ]
-      : kind === "tool"
-        ? ["langfuse.observation.output", "langfuse.trace.output", "anvia.tool.result"]
-        : [
-            "langfuse.observation.output",
-            "langfuse.trace.output",
-            "anvia.run.output",
-            "anvia.run.text",
-            "anvia.child_agent.output",
-            "anvia.child_agent.text",
-            "anvia.pipeline.stage.output",
-            "anvia.pipeline.output",
-          ];
-  return firstPayload(attributes, keys);
+  return firstPayload(attributes, outputPayloadKeys(kind));
 }
 
 export function generationModel(attributes: Record<string, JsonValue>): string | null {

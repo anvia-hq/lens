@@ -28,6 +28,7 @@ export function useSessionDetail() {
   const uniqueTraceIds = new Set<string>();
   const uniqueTraces = traces.filter((trace) => {
     if (uniqueTraceIds.has(trace.traceId)) return false;
+
     uniqueTraceIds.add(trace.traceId);
     return true;
   });
@@ -35,6 +36,7 @@ export function useSessionDetail() {
   const uniqueTurnIds = new Set<string>();
   const uniqueTurns = turns.filter((turn) => {
     if (uniqueTurnIds.has(turn.trace.traceId)) return false;
+
     uniqueTurnIds.add(turn.trace.traceId);
     return true;
   });

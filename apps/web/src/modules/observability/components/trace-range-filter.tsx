@@ -1,3 +1,4 @@
+import { FieldSetPrimitive } from "@lens/ui/components/field";
 import { Input } from "@lens/ui/components/input";
 
 export function TraceRangeFilter(props: {
@@ -15,7 +16,7 @@ export function TraceRangeFilter(props: {
     props.onCommit(values[0], values[1]);
   };
   return (
-    <fieldset
+    <FieldSetPrimitive
       key={`${props.minimum ?? ""}-${props.maximum ?? ""}`}
       className="grid gap-1.5 text-xs font-medium"
       onBlur={(event) => {
@@ -40,6 +41,6 @@ export function TraceRangeFilter(props: {
           placeholder="Max"
         />
       </div>
-    </fieldset>
+    </FieldSetPrimitive>
   );
 }

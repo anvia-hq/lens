@@ -52,9 +52,11 @@ export default function TraceGraph(props: {
     [props.spans],
   );
   const graphRequestRef = useRef({ shapeKey: graphShapeKey, spans: props.spans });
+
   if (graphRequestRef.current.shapeKey !== graphShapeKey) {
     graphRequestRef.current = { shapeKey: graphShapeKey, spans: props.spans };
   }
+
   const [layoutState, setLayoutState] = useState<{
     attempt: number;
     shapeKey: string;
@@ -76,11 +78,13 @@ export default function TraceGraph(props: {
       : undefined;
   const graph = useMemo(() => {
     if (!current?.graph) return undefined;
+
     const spans = new Map(props.spans.map((span) => [span.spanId, span]));
     return {
       ...current.graph,
       nodes: current.graph.nodes.map((node) => {
         if (!node.spanId) return node;
+
         const span = spans.get(node.spanId);
         return span
           ? {
@@ -109,6 +113,7 @@ export default function TraceGraph(props: {
       (result) => setLayoutState({ attempt: layoutAttempt, shapeKey: graphShapeKey, result }),
       (error: unknown) => {
         if (error instanceof TraceGraphLayoutCancelledError) return;
+
         setLayoutError(true);
       },
     );
@@ -117,24 +122,31 @@ export default function TraceGraph(props: {
 
   const writeTransform = useCallback((transform: Viewport) => {
     const world = worldRef.current;
+
     if (!world) return;
+
     world.style.transform = `translate(${transform.x}px, ${transform.y}px) scale(${transform.k})`;
     world.style.setProperty("--trace-graph-stroke-scale", String(Math.max(1, 1 / transform.k)));
   }, []);
 
   useEffect(() => {
     const container = containerRef.current;
+
     if (!container) return;
+
     const selection = select<HTMLDivElement, unknown>(container);
     const behavior = createZoom<HTMLDivElement, unknown>()
       .scaleExtent([MIN_SCALE, MAX_SCALE])
       .filter((event) => {
         if (event.type === "wheel") return true;
+
         return !(event.target instanceof Element && event.target.closest("[data-graph-node]"));
       })
       .on("zoom", (event: { transform: ZoomTransform }) => {
         if (!programmaticRef.current) userOverrideRef.current = true;
+
         writeTransform(event.transform);
+
         if (!fittedRef.current) {
           fittedRef.current = true;
           setFitted(true);
@@ -152,16 +164,20 @@ export default function TraceGraph(props: {
 
   useEffect(() => {
     const container = containerRef.current;
+
     if (!container) return;
+
     const measure = () => {
       const bounds = container.getBoundingClientRect();
       setSize({ width: bounds.width, height: bounds.height });
     };
     measure();
+
     if (typeof ResizeObserver === "undefined") {
       window.addEventListener("resize", measure);
       return () => window.removeEventListener("resize", measure);
     }
+
     const observer = new ResizeObserver(measure);
     observer.observe(container);
     return () => observer.disconnect();
@@ -171,12 +187,14 @@ export default function TraceGraph(props: {
     (viewport: Viewport) => {
       const selection = selectionRef.current;
       const behavior = zoomRef.current;
+
       if (!selection || !behavior) {
         writeTransform(viewport);
         fittedRef.current = true;
         setFitted(true);
         return;
       }
+
       programmaticRef.current = true;
       selection.call(
         behavior.transform,
@@ -189,6 +207,7 @@ export default function TraceGraph(props: {
 
   const fitGraph = useCallback(() => {
     if (!layout || size.width <= 0 || size.height <= 0) return;
+
     const availableWidth = Math.max(1, size.width - FIT_PADDING * 2);
     const availableHeight = Math.max(1, size.height - FIT_PADDING * 2);
     const scale = Math.max(
@@ -208,13 +227,16 @@ export default function TraceGraph(props: {
 
   useEffect(() => {
     if (!layout || userOverrideRef.current) return;
+
     fitGraph();
   }, [fitGraph, layout]);
 
   const zoomBy = (factor: number) => {
     const selection = selectionRef.current;
     const behavior = zoomRef.current;
+
     if (!selection || !behavior) return;
+
     selection.call(behavior.scaleBy, factor);
   };
   const selectedNodeId = props.selectedSpanId
@@ -230,6 +252,7 @@ export default function TraceGraph(props: {
       />
     );
   }
+
   if (graph && graph.nodes.length === 0) {
     return (
       <GraphMessage
@@ -239,6 +262,7 @@ export default function TraceGraph(props: {
       />
     );
   }
+
   if (layoutError) {
     return (
       <GraphMessage
@@ -312,7 +336,9 @@ export default function TraceGraph(props: {
           ) : null}
           {layout?.nodes.map((position) => {
             const node = nodeById.get(position.id);
+
             if (!node) return null;
+
             return (
               <TraceGraphNode
                 dimmed={!traceGraphNodeMatches(node, props.search)}

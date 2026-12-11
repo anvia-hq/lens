@@ -53,11 +53,13 @@ export function formatObserved(kind: AlertRuleKind, value: number): string {
 
 export function renderAlertMessage(input: AlertDeliveryInput): string {
   const lines = [`[Anvia Lens] ${input.ruleName}`, input.summary, `Project: ${input.projectName}`];
+
   if (input.observedValue !== null) {
     const threshold =
       input.threshold !== null ? ` / threshold ${formatObserved(input.kind, input.threshold)}` : "";
     lines.push(`Observed: ${formatObserved(input.kind, input.observedValue)}${threshold}`);
   }
+
   lines.push(input.incidentUrl);
   return lines.join("\n");
 }
@@ -92,6 +94,7 @@ export function alertDeliveryBackoffStrategy(
   if (type !== alertDeliveryBackoffType) {
     throw new Error(`Unsupported backoff strategy: ${type}`);
   }
+
   const exponentialMs = 2 ** Math.max(0, attemptsMade - 1) * 1_000;
   const retryAfterMs = error instanceof AlertDeliveryError ? (error.retryAfterMs ?? 0) : 0;
   return Math.max(exponentialMs, retryAfterMs);
@@ -108,11 +111,13 @@ async function postJson(
     response = await options.transport({ url, body, headers, timeoutMs: options.timeoutMs });
   } catch (error) {
     if (error instanceof AlertDeliveryError) throw error;
+
     const detail = sanitizeErrorDetail(error instanceof Error ? error.message : String(error));
     throw new AlertDeliveryError(`request failed: ${detail}`, true, undefined, undefined, {
       cause: error,
     });
   }
+
   if (response.status < 200 || response.status >= 300) {
     const detail = sanitizeErrorDetail(response.body.slice(0, maxErrorMessageLength));
     const retryable =
@@ -137,9 +142,11 @@ export async function deliverAlert(
 ): Promise<void> {
   const transport = options.transport ?? sendPublicHttpRequest;
   const timeoutMs = options.timeoutMs ?? 10_000;
+
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) {
     throw new RangeError("Alert delivery timeout must be a positive safe integer");
   }
+
   const requestOptions = { transport, timeoutMs };
   switch (target.type) {
     case "slack":
@@ -162,6 +169,7 @@ export async function deliverAlert(
       if (!telegramBotTokenPattern.test(target.config.botToken)) {
         throw new AlertDeliveryError("Telegram bot token format is invalid", false);
       }
+
       const url = `https://api.telegram.org/bot${target.config.botToken}/sendMessage`;
       await postJson(
         url,
@@ -175,6 +183,7 @@ export async function deliverAlert(
       if (webhookPayload === undefined) {
         throw new AlertDeliveryError("Webhook delivery payload is required", false);
       }
+
       const body = JSON.stringify({ ...webhookPayload, message });
       const timestamp = Math.floor((options.now?.() ?? new Date()).getTime() / 1_000).toString();
       const headers: Record<string, string> = {
@@ -182,10 +191,12 @@ export async function deliverAlert(
         "x-lens-timestamp": timestamp,
       };
       const { secret } = target.config;
+
       if (secret) {
         const signature = createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
         headers["x-lens-signature"] = `t=${timestamp},v1=${signature}`;
       }
+
       await postJson(target.config.url, body, headers, requestOptions);
     }
   }
@@ -251,25 +262,44 @@ function withDeadline<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   });
 }
 
+export type PublicHttpDependencies = {
+  lookup: typeof lookup;
+  httpRequest: typeof httpRequest;
+  httpsRequest: typeof httpsRequest;
+};
+
+const defaultPublicHttpDependencies: PublicHttpDependencies = {
+  lookup,
+  httpRequest,
+  httpsRequest,
+};
+
 type ResolvedAddress = { address: string; family: 4 | 6 };
 
-async function publicAddresses(hostname: string): Promise<ResolvedAddress[]> {
+async function publicAddresses(
+  hostname: string,
+  resolveHostname: PublicHttpDependencies["lookup"],
+): Promise<ResolvedAddress[]> {
   const normalizedHostname =
     hostname.startsWith("[") && hostname.endsWith("]") ? hostname.slice(1, -1) : hostname;
   const literalFamily = isIP(normalizedHostname);
   const addresses = literalFamily
     ? [{ address: normalizedHostname, family: literalFamily }]
-    : await lookup(normalizedHostname, { all: true, verbatim: true });
+    : await resolveHostname(normalizedHostname, { all: true, verbatim: true });
+
   if (addresses.length === 0) throw new Error("Webhook hostname did not resolve");
+
   const validated: ResolvedAddress[] = [];
   for (const address of addresses) {
     const family = address.family === 6 ? "ipv6" : "ipv4";
+
     if (
       address.address.toLowerCase().startsWith("::ffff:") ||
       blockedAddresses.check(address.address, family)
     ) {
       throw new AlertDeliveryError("Webhook target resolves to a non-public address", false);
     }
+
     validated.push({ address: address.address, family: address.family === 6 ? 6 : 4 });
   }
   return validated;
@@ -280,10 +310,12 @@ function createPinnedLookup(
 ): NonNullable<RequestOptions["lookup"]> {
   return (_hostname, options, callback) => {
     const all = typeof options === "object" && options !== null && options.all === true;
+
     if (all) {
       callback(null, [...addresses]);
       return;
     }
+
     const first = addresses[0]!;
     callback(null, first.address, first.family);
   };
@@ -291,7 +323,9 @@ function createPinnedLookup(
 
 export async function sendPublicHttpRequest(
   input: AlertTransportRequest,
+  deps: Partial<PublicHttpDependencies> = {},
 ): Promise<AlertTransportResponse> {
+  const resolvedDeps: PublicHttpDependencies = { ...defaultPublicHttpDependencies, ...deps };
   let url: URL;
   try {
     url = new URL(input.url);
@@ -300,21 +334,29 @@ export async function sendPublicHttpRequest(
       cause: error,
     });
   }
+
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new AlertDeliveryError("Webhook URL must use HTTP or HTTPS", false);
   }
+
   if (url.username || url.password) {
     throw new AlertDeliveryError("Webhook URL cannot contain credentials", false);
   }
+
   const deadlineAt = Date.now() + input.timeoutMs;
-  const addresses = await withDeadline(publicAddresses(url.hostname), input.timeoutMs);
+  const addresses = await withDeadline(
+    publicAddresses(url.hostname, resolvedDeps.lookup),
+    input.timeoutMs,
+  );
   const remainingMs = deadlineAt - Date.now();
+
   if (remainingMs <= 0) throw new Error("request timed out");
+
   const originalHostname =
     url.hostname.startsWith("[") && url.hostname.endsWith("]")
       ? url.hostname.slice(1, -1)
       : url.hostname;
-  const request = url.protocol === "https:" ? httpsRequest : httpRequest;
+  const request = url.protocol === "https:" ? resolvedDeps.httpsRequest : resolvedDeps.httpRequest;
   const requestOptions: RequestOptions = {
     protocol: url.protocol,
     hostname: originalHostname,
@@ -336,6 +378,7 @@ export async function sendPublicHttpRequest(
     let settled = false;
     const finish = (callback: () => void) => {
       if (settled) return;
+
       settled = true;
       clearTimeout(deadlineTimer);
       callback();
@@ -356,11 +399,14 @@ export async function sendPublicHttpRequest(
         );
       response.on("data", (chunk: string) => {
         if (settled) return;
+
         if (body.length < maxErrorMessageLength) {
           body += chunk.slice(0, maxErrorMessageLength - body.length);
         }
+
         if (body.length >= maxErrorMessageLength) {
           resolveResponse();
+
           if (typeof response.destroy === "function") response.destroy();
         }
       });
@@ -370,6 +416,7 @@ export async function sendPublicHttpRequest(
     const abortOnTimeout = () => {
       const error = new Error("request timed out");
       finish(() => reject(error));
+
       if (typeof outgoing.destroy === "function") outgoing.destroy(error);
     };
     const deadlineTimer = setTimeout(abortOnTimeout, remainingMs);
@@ -382,8 +429,11 @@ export async function sendPublicHttpRequest(
 
 function parseRetryAfter(value: string | undefined): number | undefined {
   if (value === undefined) return undefined;
+
   const seconds = Number(value);
   const delay = Number.isFinite(seconds) ? seconds * 1_000 : Date.parse(value) - Date.now();
+
   if (!Number.isFinite(delay) || delay <= 0) return undefined;
+
   return Math.min(Math.round(delay), maxRetryAfterMs);
 }

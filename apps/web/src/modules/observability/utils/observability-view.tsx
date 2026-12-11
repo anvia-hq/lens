@@ -798,7 +798,11 @@ export function timeRange(hours: number) {
   };
 }
 export function _timeRangeForPreset(range: MetricsRangePreset) {
-  return timeRange(range === "24h" ? 24 : range === "7d" ? 24 * 7 : 24 * 30);
+  if (range === "24h") return timeRange(24);
+
+  if (range === "7d") return timeRange(24 * 7);
+
+  return timeRange(24 * 30);
 }
 export function parseMetricsRange(value: unknown): MetricsRangePreset {
   return metricsRangePresets.includes(value as MetricsRangePreset)
@@ -809,24 +813,34 @@ export function optionalSearchValue(value: unknown): string | undefined {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
 }
 export function searchValues(value: unknown): string[] {
-  const values = Array.isArray(value) ? value : typeof value === "string" ? [value] : [];
-  return Array.from(
-    new Set(
-      values
-        .filter((item): item is string => typeof item === "string")
-        .map((item) => item.trim())
-        .filter(Boolean),
-    ),
-  ).slice(0, 50);
+  let values: unknown[] = [];
+
+  if (Array.isArray(value)) values = value;
+  else if (typeof value === "string") values = [value];
+
+  const result = new Set<string>();
+  for (const item of values) {
+    if (typeof item !== "string") continue;
+
+    const trimmed = item.trim();
+
+    if (trimmed) result.add(trimmed);
+  }
+  return Array.from(result).slice(0, 50);
+}
+function parseNumberInput(value: unknown): number {
+  if (typeof value === "number") return value;
+
+  if (typeof value === "string") return Number(value);
+
+  return Number.NaN;
 }
 export function optionalNonNegativeNumber(value: unknown): number | undefined {
-  const parsed =
-    typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  const parsed = parseNumberInput(value);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
 }
 export function positiveInteger(value: unknown, fallback: number): number {
-  const parsed =
-    typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  const parsed = parseNumberInput(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 export function isTraceSortField(value: unknown): value is TraceSortField {
@@ -834,13 +848,17 @@ export function isTraceSortField(value: unknown): value is TraceSortField {
 }
 export function validTraceColumns(value: unknown): TraceColumnId[] {
   const selected = new Set(searchValues(value));
+
   if (selected.size === 0) return defaultTraceColumns;
+
   selected.add("trace");
   return traceColumnIds.filter((column) => selected.has(column));
 }
 export function validSessionColumns(value: unknown): SessionColumnId[] {
   const selected = new Set(searchValues(value));
+
   if (selected.size === 0) return defaultSessionColumns;
+
   selected.add("session");
   return sessionColumnIds.filter((column) => selected.has(column));
 }
@@ -886,7 +904,9 @@ export function formatCompactAxis(value: number | string) {
 }
 export function formatMetricTimestamp(value: string, range: MetricsRangePreset, detailed: boolean) {
   const date = new Date(value);
+
   if (!Number.isFinite(date.getTime())) return value;
+
   if (detailed) {
     return date.toLocaleString([], {
       month: "short",
@@ -895,6 +915,7 @@ export function formatMetricTimestamp(value: string, range: MetricsRangePreset, 
       minute: "2-digit",
     });
   }
+
   return range === "24h"
     ? date.toLocaleTimeString([], { hour: "2-digit" })
     : date.toLocaleDateString([], { month: "short", day: "numeric" });
@@ -907,21 +928,29 @@ export function formatPercent(value?: number) {
 }
 export function formatDuration(value?: number) {
   if (value === undefined) return "—";
+
   if (value < 1) return `${Math.round(value * 1_000)}µs`;
+
   if (value < 1_000) return `${Math.round(value)}ms`;
+
   return `${(value / 1_000).toFixed(2)}s`;
 }
 export function formatListDuration(value?: number) {
   if (value === undefined || value < 60_000) return formatDuration(value);
+
   const totalSeconds = Math.floor(value / 1_000);
+
   if (totalSeconds < 3_600) {
     return `${Math.floor(totalSeconds / 60)}m ${totalSeconds % 60}s`;
   }
+
   return `${Math.floor(totalSeconds / 3_600)}h ${Math.floor((totalSeconds % 3_600) / 60)}m`;
 }
 export function formatCost(value: number | null | undefined) {
   if (value === null || value === undefined) return "—";
+
   if (value > 0 && value < 0.0001) return "<$0.0001";
+
   return (value < 0.01 ? smallUsdFormat : standardUsdFormat).format(value);
 }
 export function formatTimestamp(value: string) {
@@ -932,8 +961,12 @@ export function shortId(value: string) {
 }
 export function relativeTime(value: string) {
   const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(value)) / 1_000));
+
   if (seconds < 60) return `${seconds}s ago`;
+
   if (seconds < 3_600) return `${Math.floor(seconds / 60)}m ago`;
+
   if (seconds < 86_400) return `${Math.floor(seconds / 3_600)}h ago`;
+
   return `${Math.floor(seconds / 86_400)}d ago`;
 }

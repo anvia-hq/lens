@@ -5,6 +5,12 @@ import { Check, Copy } from "@mynaui/icons-react";
 import { useState } from "react";
 import { jsonSyntaxTokens, rawTraceJson } from "../utils/trace-detail";
 
+function copyTooltipLabel(failed: boolean, copied: boolean) {
+  if (failed) return "Copy failed";
+
+  return copied ? "Copied" : "Copy JSON";
+}
+
 export function RawJsonBlock({
   embedded,
   title,
@@ -23,7 +29,7 @@ export function RawJsonBlock({
         description={
           failed ? "Clipboard access was blocked; select the text and copy it manually." : undefined
         }
-        label={failed ? "Copy failed" : copied ? "Copied" : "Copy JSON"}
+        label={copyTooltipLabel(failed, copied)}
         side="left"
       >
         <Button

@@ -5,7 +5,9 @@ export function observeVirtualElementRect<TScrollElement extends HTMLElement>(
   callback: (rect: Rect) => void,
 ): (() => void) | undefined {
   const element = instance.scrollElement;
+
   if (!element) return undefined;
+
   const measure = () => {
     const bounds = element.getBoundingClientRect();
     callback({
@@ -14,10 +16,12 @@ export function observeVirtualElementRect<TScrollElement extends HTMLElement>(
     });
   };
   measure();
+
   if (typeof ResizeObserver === "undefined") {
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }
+
   const observer = new ResizeObserver(measure);
   observer.observe(element);
   return () => observer.disconnect();

@@ -1,12 +1,7 @@
 import type { ReactNode } from "react";
 import { FilterPanelPanelGroup } from "./filter-panel-panel-group";
 
-/**
- * Evaluation pages share the observability filter layout, including the collapsed rail tooltip and
- * the persisted drag width, so they cannot drift from Traces, Runs and Threads.
- */
 export function EvaluationExplorerLayout(props: {
-  /** Storage suffix: `evaluation-results` or `evaluation-runs`. */
   storageKey: string;
   activeFilterCount: number;
   filterPanel: ReactNode;

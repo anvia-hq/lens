@@ -14,7 +14,9 @@ export async function queryPostgresDatabaseBytes(sql: Sql, signal?: AbortSignal)
   `;
   const cancel = () => query.cancel();
   signal?.addEventListener("abort", cancel, { once: true });
+
   if (signal?.aborted) cancel();
+
   try {
     const [row] = await query;
     return numeric(row?.database_bytes);
@@ -28,26 +30,41 @@ export async function queryClickHouseCapacity(
   database: string,
   signal?: AbortSignal,
 ): Promise<{ databaseBytes: number; disks: ClickHouseDiskCapacity[] }> {
-  const [sizeResult, disksResult] = await Promise.all([
-    client.query({
-      query: `
+  const sizeQuery: {
+    query: string;
+    query_params: { database: string };
+    format: "JSONEachRow";
+    abort_signal?: AbortSignal;
+  } = {
+    query: `
         SELECT sum(bytes_on_disk) AS database_bytes
         FROM system.parts
         WHERE active AND database = {database:String}
       `,
-      query_params: { database },
-      format: "JSONEachRow",
-      ...(signal === undefined ? {} : { abort_signal: signal }),
-    }),
-    client.query({
-      query: `
+    query_params: { database },
+    format: "JSONEachRow",
+  };
+  const disksQuery: {
+    query: string;
+    format: "JSONEachRow";
+    abort_signal?: AbortSignal;
+  } = {
+    query: `
         SELECT name, path, total_space, free_space
         FROM system.disks
         ORDER BY name
       `,
-      format: "JSONEachRow",
-      ...(signal === undefined ? {} : { abort_signal: signal }),
-    }),
+    format: "JSONEachRow",
+  };
+
+  if (signal !== undefined) {
+    sizeQuery.abort_signal = signal;
+    disksQuery.abort_signal = signal;
+  }
+
+  const [sizeResult, disksResult] = await Promise.all([
+    client.query(sizeQuery),
+    client.query(disksQuery),
   ]);
   const sizes = await sizeResult.json<Array<{ database_bytes: number | string }>[number]>();
   const disks = await disksResult.json<

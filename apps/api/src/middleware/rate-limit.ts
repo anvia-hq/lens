@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import type IORedis from "ioredis";
+import type { ApiDependencies, AppEnv } from "../utils/types.js";
 import { apiError } from "./http.js";
-import type { ApiDependencies, AppEnv } from "./types.js";
 
 export async function withinFixedWindowRateLimit(
   redis: IORedis,
@@ -34,9 +34,11 @@ export async function enforcePublicApiRateLimit(
     c.header("Retry-After", "5");
     return apiError(c, 503, "service_unavailable", "Public API is temporarily unavailable");
   }
+
   if (!withinLimit) {
     c.header("Retry-After", "60");
     return apiError(c, 429, "rate_limited", "Project API rate limit exceeded");
   }
+
   return undefined;
 }

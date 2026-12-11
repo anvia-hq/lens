@@ -9,19 +9,12 @@ import type {
 } from "@lens/contracts";
 import type { SeedTraceRef } from "./seed-data.js";
 
-/**
- * Demo evaluation data: offline experiment runs over versioned datasets (Experiments, Compare,
- * Datasets), online scores and human reviews on the seeded traces (Results), plus the quality
- * gates and a managed dataset that reference them. Everything is derived deterministically from
- * `now` and the seeded traces, so re-running the seed yields the same picture.
- */
-
 type MetricKind = "NUMERIC" | "BOOLEAN" | "CATEGORICAL";
 
 type MetricSpec = {
   name: string;
   kind: MetricKind;
-  /** Per-metric offset applied to the run's base pass probability. */
+
   bias: number;
   passNote: string;
   failNote: string;
@@ -35,7 +28,7 @@ type RunPlan = {
   datasetVersion: string;
   promptVersion: string;
   quality: number;
-  /** Seconds the run took; each case is spaced across it. */
+
   seconds: number;
   status?: "running" | "failed";
 };
@@ -46,7 +39,7 @@ type SuitePlan = {
   datasetName: string;
   promptName: string;
   metrics: MetricSpec[];
-  /** Cases per dataset version; later versions extend earlier ones. */
+
   cases: Record<string, CaseSpec[]>;
   runs: RunPlan[];
 };
@@ -458,21 +451,14 @@ export function buildSeedEvaluations(
   const base = { projectId, ingestedAt, ingestVersion: version, expiresAt };
 
   for (const suite of suites) {
-    // Experiment cases link to production traces of the same service so the run shows trace
-    // coverage, latency and token figures.
     const serviceTraces = traces.filter(
       (trace) => trace.serviceName === suite.serviceName && !trace.failed,
     );
     for (const [runIndex, plan] of suite.runs.entries()) {
       const runId = `seed-${suite.suiteName}-${runIndex + 1}`;
       const allCases = suite.cases[plan.datasetVersion] ?? [];
-      // A crashed run stops a third of the way in; a running one is half done.
-      const finished =
-        plan.status === "failed"
-          ? Math.ceil(allCases.length / 3)
-          : plan.status === "running"
-            ? Math.ceil(allCases.length / 2)
-            : allCases.length;
+
+      const finished = plannedFinishedCases(plan.status, allCases.length);
       const cases = allCases.slice(0, finished);
       const startedMs =
         plan.daysAgo === 0
@@ -487,12 +473,7 @@ export function buildSeedEvaluations(
         for (const metric of suite.metrics) {
           const key = `${runId}:${testCase.id}:${metric.name}`;
           const roll = unit(key);
-          const outcome: EvaluationOutcome =
-            unit(`${key}:invalid`) < 0.025
-              ? "invalid"
-              : roll < Math.min(0.98, plan.quality + metric.bias)
-                ? "pass"
-                : "fail";
+          const outcome = resolveSeedOutcome(key, roll, plan.quality + metric.bias);
           counts[outcome] += 1;
           results.push({
             ...base,
@@ -512,12 +493,7 @@ export function buildSeedEvaluations(
             metricModel: "gpt-4.1",
             outcome,
             ...metricValue(metric, outcome, key),
-            explanation:
-              outcome === "invalid"
-                ? "The judge response could not be parsed as a score."
-                : outcome === "pass"
-                  ? metric.passNote
-                  : metric.failNote,
+            explanation: resolveSeedExplanation(outcome, metric.passNote, metric.failNote),
             payload: {
               input: testCase.input,
               expected: testCase.expected,
@@ -537,6 +513,16 @@ export function buildSeedEvaluations(
 
       const status = plan.status ?? "completed";
       const durationMs = status === "running" ? null : Math.round(cases.length * caseSpacing);
+      const runMetadata: Record<string, JsonValue> = {
+        trigger: plan.daysAgo === 0 ? "manual" : "ci",
+        branch: plan.daysAgo % 2 === 0 ? "main" : `release/${plan.release}`,
+        commit: hex(`${runId}:commit`, 7),
+      };
+
+      if (status === "failed") {
+        runMetadata.error = "Judge provider returned 429 after 3 retries.";
+      }
+
       runs.push({
         ...base,
         id: runId,
@@ -557,13 +543,8 @@ export function buildSeedEvaluations(
         datasetVersion: plan.datasetVersion,
         promptName: suite.promptName,
         promptVersion: plan.promptVersion,
-        metadata: {
-          trigger: plan.daysAgo === 0 ? "manual" : "ci",
-          branch: plan.daysAgo % 2 === 0 ? "main" : `release/${plan.release}`,
-          commit: hex(`${runId}:commit`, 7),
-          ...(status === "failed" ? { error: "Judge provider returned 429 after 3 retries." } : {}),
-        },
-        // Later state wins in ReplacingMergeTree; terminal runs sort above running ones.
+        metadata: runMetadata,
+
         stateVersion: String(now.getTime() + (status === "running" ? 0 : 1)),
       });
     }
@@ -573,7 +554,45 @@ export function buildSeedEvaluations(
   return { runs, results };
 }
 
-/** Online scores on production traces, end-user feedback, and a few human reviews. */
+function plannedFinishedCases(status: string | undefined, total: number): number {
+  if (status === "failed") return Math.ceil(total / 3);
+
+  if (status === "running") return Math.ceil(total / 2);
+
+  return total;
+}
+
+function resolveSeedOutcome(
+  key: string,
+  roll: number,
+  threshold: number,
+): "pass" | "fail" | "invalid" {
+  if (unit(`${key}:invalid`) < 0.025) return "invalid";
+
+  return roll < Math.min(0.98, threshold) ? "pass" : "fail";
+}
+
+function resolveSeedExplanation(
+  outcome: EvaluationOutcome,
+  passNote: string,
+  failNote: string,
+): string {
+  if (outcome === "invalid") return "The judge response could not be parsed as a score.";
+
+  return outcome === "pass" ? passNote : failNote;
+}
+
+function resolveOnlineHelpfulnessExplanation(
+  outcome: EvaluationOutcome,
+  traceFailed: boolean,
+): string {
+  if (outcome === "pass") return "Resolves the request with a concrete next step.";
+
+  if (traceFailed) return "The run errored before a resolution was produced.";
+
+  return "Answers the question but leaves the customer without a next step.";
+}
+
 function onlineResults(
   base: { projectId: string; ingestedAt: string; ingestVersion: string; expiresAt: string },
   traces: SeedTraceRef[],
@@ -599,6 +618,7 @@ function onlineResults(
       release: trace.release,
       metadata: {} as Record<string, JsonValue>,
     };
+
     if (index % 4 !== 3) {
       const score = trace.failed
         ? 0.2 + unit(`help:${index}`) * 0.3
@@ -613,12 +633,7 @@ function onlineResults(
         dataType: "NUMERIC",
         numericValue: round(score),
         categoricalValue: null,
-        explanation:
-          outcome === "pass"
-            ? "Resolves the request with a concrete next step."
-            : trace.failed
-              ? "The run errored before a resolution was produced."
-              : "Answers the question but leaves the customer without a next step.",
+        explanation: resolveOnlineHelpfulnessExplanation(outcome, trace.failed),
         payload: { input: trace.prompt, output: trace.failed ? "" : trace.resolution },
         payloadStatus: "captured",
         source: "telemetry",
@@ -626,6 +641,7 @@ function onlineResults(
         metadata: { judge: "gpt-4.1-mini", sampleRate: 0.75 },
       });
     }
+
     if (index % 6 === 1) {
       const liked = !trace.failed && unit(`thumb:${index}`) < 0.82;
       results.push({
@@ -645,6 +661,7 @@ function onlineResults(
         metadata: { channel: "widget" },
       });
     }
+
     if (index % 11 === 2) {
       const pass = !trace.failed && unit(`review:${index}`) < 0.75;
       results.push({
@@ -678,6 +695,7 @@ function metricValue(
   if (outcome === "invalid") {
     return { dataType: metric.kind, numericValue: null, categoricalValue: null };
   }
+
   if (metric.kind === "BOOLEAN") {
     return {
       dataType: "BOOLEAN",
@@ -685,6 +703,7 @@ function metricValue(
       categoricalValue: null,
     };
   }
+
   if (metric.kind === "CATEGORICAL") {
     return {
       dataType: "CATEGORICAL",
@@ -692,6 +711,7 @@ function metricValue(
       categoricalValue: outcome === "pass" ? "professional" : "too_casual",
     };
   }
+
   const score =
     outcome === "pass" ? 0.72 + unit(`${key}:score`) * 0.26 : 0.28 + unit(`${key}:score`) * 0.38;
   return { dataType: "NUMERIC", numericValue: round(score), categoricalValue: null };
@@ -758,7 +778,6 @@ export const seedQualityGates: Array<{
   },
 ];
 
-/** The support golden set as a managed dataset: v1 published, v2 as the working draft. */
 export const seedManagedDataset = {
   name: "support-golden-set",
   description: "Curated customer-support conversations with expected resolutions.",

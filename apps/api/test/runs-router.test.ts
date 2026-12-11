@@ -3,21 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createRunsRouter } from "../src/modules/runs/router.js";
 import type { ApiDependencies, AppEnv } from "../src/utils/types.js";
 
-const mocks = vi.hoisted(() => ({
+const mocks = {
   listRuns: vi.fn(),
   listRunFacets: vi.fn(),
   requireProjectAccess: vi.fn(),
-}));
-
-vi.mock("@lens/db", async (original) => ({
-  ...(await original()),
-  listRuns: mocks.listRuns,
-  listRunFacets: mocks.listRunFacets,
-}));
-
-vi.mock("../src/utils/access.js", () => ({
-  requireProjectAccess: mocks.requireProjectAccess,
-}));
+};
 
 function makeApp() {
   const app = new Hono<AppEnv>();
@@ -27,10 +17,19 @@ function makeApp() {
   });
   app.route(
     "/projects",
-    createRunsRouter({
-      postgres: { db: {} },
-      clickhouse: {},
-    } as unknown as ApiDependencies),
+    createRunsRouter(
+      {
+        postgres: { db: {} },
+        clickhouse: {},
+      } as unknown as ApiDependencies,
+      {
+        requireProjectAccess: mocks.requireProjectAccess as never,
+        service: {
+          listRuns: mocks.listRuns as never,
+          listRunFacets: mocks.listRunFacets as never,
+        },
+      },
+    ),
   );
   return app;
 }

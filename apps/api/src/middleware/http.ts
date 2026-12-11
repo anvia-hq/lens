@@ -1,7 +1,7 @@
 import { zValidator } from "@hono/zod-validator";
 import type { Context, MiddlewareHandler, Next } from "hono";
 import type { z } from "zod";
-import type { AppEnv, SessionValue } from "./types.js";
+import type { AppEnv, SessionValue } from "../utils/types.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -31,7 +31,9 @@ export async function safeJson(c: Context): Promise<Record<string, unknown> | un
 
 export function requiredSession(c: Context<AppEnv>): NonNullable<SessionValue> {
   const session = c.get("session");
+
   if (session === null) throw new Error("Session middleware invariant failed");
+
   return session;
 }
 
@@ -51,10 +53,10 @@ function resolveInvalidMessage(
   error?: { issues: Array<{ message: string }> },
 ): string {
   if (typeof message === "string") return message;
+
   return error?.issues[0]?.message ?? "Invalid request body";
 }
 
-/** zValidator middleware narrowed to the concrete context these routers use. */
 type RouteMiddleware = (c: Context<AppEnv>, next: Next) => Promise<Response | undefined>;
 
 type JsonInputHandler<S extends z.ZodType> = MiddlewareHandler<
@@ -63,38 +65,32 @@ type JsonInputHandler<S extends z.ZodType> = MiddlewareHandler<
   { in: { json?: z.input<S> }; out: { json: z.output<S> } }
 >;
 
-/**
- * JSON body validation middleware with the request-envelope behavior these
- * endpoints had under `safeJson` + `schema.safeParse`:
- * - bodies are parsed regardless of content type (hono/validator skips
- *   non-JSON content types, so those take the legacy path below);
- * - unparsable or non-object bodies fail the schema and answer with the
- *   endpoint's 400 envelope instead of throwing into the 500 error handler.
- */
 export function jsonInput<S extends z.ZodType>(
   schema: S,
   code: string,
   message: InvalidMessage,
 ): JsonInputHandler<S> {
   const jsonContentType = /^application\/([a-z-.]+\+)?json(;\s*[a-zA-Z0-9-]+=([^;]+))*$/i;
-  const validate = zValidator("json", schema, (result, c) =>
+  const rawValidate: unknown = zValidator("json", schema, (result, c) =>
     result.success
       ? undefined
       : apiError(c, 400, code, resolveInvalidMessage(message, result.error)),
-  ) as unknown as RouteMiddleware;
+  );
+  const validate = rawValidate as RouteMiddleware;
   return (async (c, next) => {
     if (!jsonContentType.test(c.req.header("content-type") ?? "")) {
       const parsed = schema.safeParse(await safeJson(c));
+
       if (!parsed.success) {
         return apiError(c, 400, code, resolveInvalidMessage(message, parsed.error));
       }
-      // Every body schema is an object or a union of objects, so parsed data is
-      // a validated object; zValidator's channel just needs it untyped.
+
       const validated = parsed.data as object;
       c.req.addValidatedData("json", validated);
       await next();
       return;
     }
+
     try {
       await c.req.json();
     } catch {
@@ -110,7 +106,6 @@ export function jsonInput<S extends z.ZodType>(
   }) as JsonInputHandler<S>;
 }
 
-/** Query validation middleware; `code` defaults to the historic `invalid_query`. */
 export function queryInput<S extends z.ZodType>(schema: S, code = "invalid_query") {
   return zValidator("query", schema, (result, c) =>
     result.success

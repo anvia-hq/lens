@@ -1,5 +1,5 @@
 import type { SessionDetail, SpanDetail } from "@lens/contracts";
-import { Button, buttonVariants } from "@lens/ui/components/button";
+import { Button, ButtonPrimitive, buttonVariants } from "@lens/ui/components/button";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -40,7 +40,7 @@ export function SessionConversation(props: {
 }) {
   const summary = props.detail.summary;
   const isMobile = useIsMobile();
-  // Both are personal reading habits rather than shared state, so they outlive a single thread.
+
   const [viewMode, setViewMode] = useStoredState<ThreadViewMode>(
     "thread-view-mode",
     "trajectory",
@@ -68,6 +68,7 @@ export function SessionConversation(props: {
         }),
       );
     }
+
     return props.detail.traces.map((trace) =>
       buildTrajectoryTurn({ trace, spans: [], prompt: null, response: null }),
     );
@@ -97,7 +98,7 @@ export function SessionConversation(props: {
                 ["traces", "Traces", ListTree],
               ] as const
             ).map(([mode, label, Icon]) => (
-              <button
+              <ButtonPrimitive
                 key={mode}
                 type="button"
                 aria-pressed={viewMode === mode}
@@ -109,7 +110,7 @@ export function SessionConversation(props: {
               >
                 <Icon className="size-3.5" />
                 <span>{label}</span>
-              </button>
+              </ButtonPrimitive>
             ))}
           </div>
         </div>
@@ -200,7 +201,7 @@ export function SessionConversation(props: {
               ["step", "Step details"],
             ] as const
           ).map(([tab, label]) => (
-            <button
+            <ButtonPrimitive
               key={tab}
               type="button"
               aria-pressed={rightTab === tab}
@@ -211,7 +212,7 @@ export function SessionConversation(props: {
               onClick={() => setRightTab(tab)}
             >
               {label}
-            </button>
+            </ButtonPrimitive>
           ))}
         </div>
         {rightTab === "step" && selectedSpan ? (
@@ -226,19 +227,27 @@ export function SessionConversation(props: {
         ) : null}
       </div>
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
-        {rightTab === "step" && selectedSpan ? (
-          <ThreadStepInspector
-            projectId={props.projectId}
-            traceId={selectedSpan.traceId}
-            spanId={selectedSpan.spanId}
-          />
-        ) : rightTab === "step" ? (
-          <div className="grid h-full place-items-center p-6 text-center text-xs text-muted-foreground">
-            Select a step or span on the left to inspect its full input, output, and metadata.
-          </div>
-        ) : (
-          <SessionMetadata detail={props.detail} embedded />
-        )}
+        {(() => {
+          if (rightTab === "step" && selectedSpan) {
+            return (
+              <ThreadStepInspector
+                projectId={props.projectId}
+                traceId={selectedSpan.traceId}
+                spanId={selectedSpan.spanId}
+              />
+            );
+          }
+
+          if (rightTab === "step") {
+            return (
+              <div className="grid h-full place-items-center p-6 text-center text-xs text-muted-foreground">
+                Select a step or span on the left to inspect its full input, output, and metadata.
+              </div>
+            );
+          }
+
+          return <SessionMetadata detail={props.detail} embedded />;
+        })()}
       </div>
     </div>
   );

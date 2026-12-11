@@ -249,10 +249,15 @@ function PromoteTraceButton(props: {
         input: JSON.parse(form.input),
         metadata: original?.metadata,
       };
+
       if (form.expected.trim()) candidate.expected = JSON.parse(form.expected);
+
       const parsed = managedDatasetCaseInputSchema.safeParse(candidate);
+
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Invalid case");
+
       if (!selected?.draft) throw new Error("Choose a dataset with a draft");
+
       promote.mutate(parsed.data);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Invalid JSON");
@@ -278,64 +283,80 @@ function PromoteTraceButton(props: {
             </DialogDescription>
           </DialogHeader>
           {error ? <p className="text-base text-destructive">{error}</p> : null}
-          {datasets.isLoading || rootSpan.isLoading ? (
-            <p className="text-base text-muted-foreground">Loading trace and datasets…</p>
-          ) : rootSpan.isError ? (
-            <p className="text-base text-destructive">Unable to load the trace input.</p>
-          ) : !original ? (
-            <p className="text-base text-muted-foreground">The root span has no captured input.</p>
-          ) : drafts.length === 0 ? (
-            <p className="text-base text-muted-foreground">
-              No dataset has an open draft. Create one in{" "}
-              <Link
-                className="text-primary hover:underline"
-                to="/$projectId/evaluations/datasets"
-                params={{ projectId: props.projectId }}
-                search={{ tab: "managed", page: 1 }}
-              >
-                Datasets
-              </Link>
-              .
-            </p>
-          ) : (
-            <div className="grid max-h-[60vh] gap-3 overflow-y-auto p-1 sm:grid-cols-2">
-              <Field className="sm:col-span-2">
-                <FieldLabel>Dataset draft</FieldLabel>
-                <SelectField
-                  className="w-full"
-                  value={datasetId}
-                  onValueChange={setDatasetId}
-                  options={drafts.map((dataset) => ({
-                    value: dataset.id,
-                    label: `${dataset.name} · ${dataset.draft?.version ?? ""}`,
-                  }))}
-                />
-              </Field>
-              <Field className="sm:col-span-2">
-                <FieldLabel>Case ID</FieldLabel>
-                <Input
-                  value={form.id}
-                  onChange={(event) => setForm({ ...form, id: event.target.value })}
-                />
-              </Field>
-              <Field>
-                <FieldLabel>Input JSON</FieldLabel>
-                <Textarea
-                  rows={10}
-                  value={form.input}
-                  onChange={(event) => setForm({ ...form, input: event.target.value })}
-                />
-              </Field>
-              <Field>
-                <FieldLabel>Expected JSON (optional)</FieldLabel>
-                <Textarea
-                  rows={10}
-                  value={form.expected}
-                  onChange={(event) => setForm({ ...form, expected: event.target.value })}
-                />
-              </Field>
-            </div>
-          )}
+          {(() => {
+            if (datasets.isLoading || rootSpan.isLoading) {
+              return <p className="text-base text-muted-foreground">Loading trace and datasets…</p>;
+            }
+
+            if (rootSpan.isError) {
+              return <p className="text-base text-destructive">Unable to load the trace input.</p>;
+            }
+
+            if (!original) {
+              return (
+                <p className="text-base text-muted-foreground">
+                  The root span has no captured input.
+                </p>
+              );
+            }
+
+            if (drafts.length === 0) {
+              return (
+                <p className="text-base text-muted-foreground">
+                  No dataset has an open draft. Create one in{" "}
+                  <Link
+                    className="text-primary hover:underline"
+                    to="/$projectId/evaluations/datasets"
+                    params={{ projectId: props.projectId }}
+                    search={{ tab: "managed", page: 1 }}
+                  >
+                    Datasets
+                  </Link>
+                  .
+                </p>
+              );
+            }
+
+            return (
+              <div className="grid max-h-[60vh] gap-3 overflow-y-auto p-1 sm:grid-cols-2">
+                <Field className="sm:col-span-2">
+                  <FieldLabel>Dataset draft</FieldLabel>
+                  <SelectField
+                    className="w-full"
+                    value={datasetId}
+                    onValueChange={setDatasetId}
+                    options={drafts.map((dataset) => ({
+                      value: dataset.id,
+                      label: `${dataset.name} · ${dataset.draft?.version ?? ""}`,
+                    }))}
+                  />
+                </Field>
+                <Field className="sm:col-span-2">
+                  <FieldLabel>Case ID</FieldLabel>
+                  <Input
+                    value={form.id}
+                    onChange={(event) => setForm({ ...form, id: event.target.value })}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel>Input JSON</FieldLabel>
+                  <Textarea
+                    rows={10}
+                    value={form.input}
+                    onChange={(event) => setForm({ ...form, input: event.target.value })}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel>Expected JSON (optional)</FieldLabel>
+                  <Textarea
+                    rows={10}
+                    value={form.expected}
+                    onChange={(event) => setForm({ ...form, expected: event.target.value })}
+                  />
+                </Field>
+              </div>
+            );
+          })()}
           <DialogFooter showCloseButton>
             <Button disabled={!selected?.draft || !original || promote.isPending} onClick={submit}>
               {promote.isPending ? "Adding…" : "Add case"}

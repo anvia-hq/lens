@@ -1,31 +1,17 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { collectSystemHealth } from "../src/modules/system/health.js";
 import { createSystemHealthRouter } from "../src/modules/system/health-router.js";
 import type { ApiDependencies, AppEnv } from "../src/utils/types.js";
 
-const access = vi.hoisted(() => ({ role: "owner" }));
-
-vi.mock("../src/utils/access.js", () => ({
-  appMembership: vi.fn().mockImplementation(() =>
-    Promise.resolve({
-      membership: { role: access.role },
-      organization: { id: "organization-1" },
-    }),
-  ),
-  canManage: (role: string) => role === "owner" || role === "admin",
-}));
-
-vi.mock("../src/modules/system/health.js", () => ({ collectSystemHealth: vi.fn() }));
+const access = { role: "owner" };
+const collectSystemHealth = vi.fn();
 
 beforeEach(() => {
   access.role = "owner";
-  vi.mocked(collectSystemHealth)
-    .mockReset()
-    .mockResolvedValue({
-      sampledAt: "2026-08-17T00:00:00.000Z",
-      overall: "healthy",
-    } as never);
+  collectSystemHealth.mockReset().mockResolvedValue({
+    sampledAt: "2026-08-17T00:00:00.000Z",
+    overall: "healthy",
+  } as never);
 });
 
 describe("system health API access", () => {
@@ -55,6 +41,14 @@ function app() {
   });
   return api.route(
     "/system",
-    createSystemHealthRouter({ postgres: { db: {} } } as ApiDependencies),
+    createSystemHealthRouter({ postgres: { db: {} } } as ApiDependencies, {
+      appMembership: vi.fn().mockImplementation(() =>
+        Promise.resolve({
+          membership: { role: access.role },
+          organization: { id: "organization-1" },
+        }),
+      ) as never,
+      collectSystemHealth: collectSystemHealth as never,
+    }),
   );
 }

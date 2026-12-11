@@ -39,8 +39,6 @@ export class HostCollector {
         try {
           return await collectDisk(disk);
         } catch {
-          // Root metrics remain useful when an optional host mount is absent or
-          // inaccessible. The next sample will retry the additional disk.
           return null;
         }
       }),
@@ -86,6 +84,7 @@ export function deduplicateDisks(disks: CollectedDisk[]): CollectedDisk[] {
   const devices = new Set<number>();
   return disks.filter((disk) => {
     if (devices.has(disk.device)) return false;
+
     devices.add(disk.device);
     return true;
   });
@@ -98,14 +97,17 @@ function withoutDevice({ device: _device, ...disk }: CollectedDisk) {
 export function parseCpuStat(value: string): CpuSample {
   const lines = value.trim().split("\n");
   const aggregate = lines[0]?.trim().split(/\s+/);
+
   if (aggregate?.[0] !== "cpu") throw new Error("Host CPU statistics are unavailable");
+
   const values = aggregate.slice(1).map((item) => parseNonNegativeNumber(item));
   const idle = (values[3] ?? 0) + (values[4] ?? 0);
-  // Linux includes guest and guest_nice in user and nice, so only the first eight
-  // counters contribute to the aggregate total.
+
   const total = values.slice(0, 8).reduce((sum, item) => sum + item, 0);
   const logicalCores = lines.filter((line) => /^cpu\d+\s/.test(line)).length;
+
   if (logicalCores === 0 || total === 0) throw new Error("Host CPU statistics are invalid");
+
   return { idle, total, logicalCores };
 }
 
@@ -114,9 +116,12 @@ export function cpuUsagePercent(
   current: CpuSample,
 ): number | null {
   if (previous === undefined) return null;
+
   const totalDelta = current.total - previous.total;
   const idleDelta = current.idle - previous.idle;
+
   if (totalDelta <= 0) return null;
+
   return roundPercent(((totalDelta - idleDelta) / totalDelta) * 100);
 }
 
@@ -124,13 +129,16 @@ export function parseMeminfo(value: string) {
   const entries = new Map<string, number>();
   for (const line of value.split("\n")) {
     const match = /^([^:]+):\s+(\d+)\s+kB$/.exec(line.trim());
+
     if (match?.[1] && match[2]) entries.set(match[1], Number(match[2]) * 1024);
   }
   const total = entries.get("MemTotal") ?? 0;
   const available =
     entries.get("MemAvailable") ??
     (entries.get("MemFree") ?? 0) + (entries.get("Buffers") ?? 0) + (entries.get("Cached") ?? 0);
+
   if (total <= 0) throw new Error("Host memory statistics are unavailable");
+
   return {
     total,
     available,

@@ -63,10 +63,13 @@ export function ManagedDatasetsView({ state }: { state: EvaluationDatasetsState 
   const [createOpen, setCreateOpen] = useState(false);
   const [searchDraft, setSearchDraft] = useState("");
   const canManage = state.project.role === "owner" || state.project.role === "admin";
+
   if (state.managed.isLoading)
     return <FullPageMessage icon={<Database />} text="Loading managed datasets" contained />;
+
   if (state.managed.error || !state.managed.data)
     return <FullPageMessage icon={<Database />} text="Unable to load managed datasets" contained />;
+
   const error = state.createDataset.error;
   const normalizedSearch = searchDraft.trim().toLocaleLowerCase();
   const datasets = normalizedSearch
@@ -127,6 +130,7 @@ export function ManagedDatasetsView({ state }: { state: EvaluationDatasetsState 
                   }
                   onKeyDown={(event) => {
                     if (event.key !== "Enter" && event.key !== " ") return;
+
                     event.preventDefault();
                     state.openManagedDataset(
                       dataset.id,
@@ -180,10 +184,13 @@ export function ManagedDatasetDetailView({ state }: { state: ManagedDatasetDetai
   const [caseItem, setCaseItem] = useState<ManagedDatasetCaseInput | "new" | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const canManage = state.project.role === "owner" || state.project.role === "admin";
+
   if (state.detail.isLoading)
     return <FullPageMessage icon={<Database />} text="Loading dataset" contained />;
+
   if (state.detail.error || !state.detail.data)
     return <FullPageMessage icon={<Database />} text="Dataset not found" contained />;
+
   const dataset = state.detail.data;
   const version = state.version.data;
   const error =
@@ -252,20 +259,28 @@ export function ManagedDatasetDetailView({ state }: { state: ManagedDatasetDetai
         </div>
       ) : null}
       <ScrollArea className="min-h-0 flex-1">
-        {state.version.isLoading ? (
-          <div className="p-4 text-base text-muted-foreground">Loading version…</div>
-        ) : version ? (
-          <ManagedVersion
-            state={state}
-            version={version}
-            canManage={canManage}
-            onAdd={() => setCaseItem("new")}
-            onEdit={setCaseItem}
-            onImport={() => setImportOpen(true)}
-          />
-        ) : (
-          <div className="p-4 text-base text-muted-foreground">This dataset has no versions.</div>
-        )}
+        {(() => {
+          if (state.version.isLoading) {
+            return <div className="p-4 text-base text-muted-foreground">Loading version…</div>;
+          }
+
+          if (version) {
+            return (
+              <ManagedVersion
+                state={state}
+                version={version}
+                canManage={canManage}
+                onAdd={() => setCaseItem("new")}
+                onEdit={setCaseItem}
+                onImport={() => setImportOpen(true)}
+              />
+            );
+          }
+
+          return (
+            <div className="p-4 text-base text-muted-foreground">This dataset has no versions.</div>
+          );
+        })()}
       </ScrollArea>
       <VersionDialog
         open={versionOpen}
@@ -280,6 +295,7 @@ export function ManagedDatasetDetailView({ state }: { state: ManagedDatasetDetai
         onClose={() => setCaseItem(null)}
         onSave={(item) => {
           if (!version) return;
+
           state.upsertCase.mutate(
             { versionId: version.id, item },
             { onSuccess: () => setCaseItem(null) },
@@ -291,6 +307,7 @@ export function ManagedDatasetDetailView({ state }: { state: ManagedDatasetDetai
         onClose={() => setImportOpen(false)}
         onSave={(items) => {
           if (!version) return;
+
           state.importCases.mutate(
             { versionId: version.id, items },
             { onSuccess: () => setImportOpen(false) },
@@ -468,6 +485,7 @@ function CreateDatasetDialog(props: {
   const [description, setDescription] = useState("");
   useEffect(() => {
     if (!props.open) return;
+
     setName("");
     setDescription("");
   }, [props.open]);
@@ -490,12 +508,15 @@ function CreateDatasetDialog(props: {
         <DialogFooter showCloseButton>
           <Button
             disabled={!name.trim()}
-            onClick={() =>
-              props.onSave({
-                name: name.trim(),
-                ...(description.trim() ? { description: description.trim() } : {}),
-              })
-            }
+            onClick={() => {
+              const input: { name: string; description?: string } = { name: name.trim() };
+
+              if (description.trim()) {
+                input.description = description.trim();
+              }
+
+              props.onSave(input);
+            }}
           >
             Create dataset
           </Button>
@@ -553,13 +574,20 @@ function CaseDialog(props: {
         id: value.id,
         input: JSON.parse(value.input),
       };
+
       if (value.expected.trim()) candidate.expected = JSON.parse(value.expected);
+
       if (value.context.trim()) candidate.context = JSON.parse(value.context);
+
       if (value.retrievalContext.trim())
         candidate.retrievalContext = JSON.parse(value.retrievalContext);
+
       if (value.metadata.trim()) candidate.metadata = JSON.parse(value.metadata);
+
       const parsed = managedDatasetCaseInputSchema.safeParse(candidate);
+
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Invalid case");
+
       props.onSave(parsed.data);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Invalid JSON");
@@ -638,10 +666,11 @@ function ImportDialog(props: {
     try {
       const items = source
         .split(/\r?\n/)
-        .filter((line) => line.trim())
-        .map((line) => JSON.parse(line));
+        .flatMap((line) => (line.trim() ? [JSON.parse(line)] : []));
       const parsed = managedDatasetCaseImportSchema.safeParse({ items });
+
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Invalid JSONL");
+
       props.onSave(parsed.data.items);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Invalid JSONL");

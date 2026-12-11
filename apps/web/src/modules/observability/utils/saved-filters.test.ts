@@ -1,5 +1,3 @@
-// @vitest-environment happy-dom
-
 import { isRedirect } from "@tanstack/react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -85,7 +83,7 @@ describe("saved filters", () => {
       location: { searchStr: "?range=24h&columns=startedAt&columns=trace" },
       cause: "enter",
     });
-    // No redirect: the incoming search already matches what was saved.
+
     expect(readSavedTablePreferences("p1", "traces")).toEqual(tableDefaults);
 
     let thrown: unknown;

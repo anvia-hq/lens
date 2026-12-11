@@ -29,10 +29,12 @@ export function AuthenticatedApp({ user }: { user: AuthenticatedUser }) {
 
   if (projectsQuery.isLoading)
     return <FullPageMessage icon={<Activity />} text="Loading projects" />;
+
   if (projectsQuery.isError)
     return (
       <FullPageMessage icon={<AlertCircle />} text="Could not load your Anvia Lens projects" />
     );
+
   if (contextValue === undefined) {
     return projects.length === 0 ? (
       <ProjectSetup />

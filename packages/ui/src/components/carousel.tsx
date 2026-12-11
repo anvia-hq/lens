@@ -61,6 +61,7 @@ function Carousel({
 
   const onSelect = React.useCallback((api: CarouselApi) => {
     if (!api) return;
+
     setCanScrollPrev(api.canScrollPrev());
     setCanScrollNext(api.canScrollNext());
   }, []);
@@ -88,11 +89,13 @@ function Carousel({
 
   React.useEffect(() => {
     if (!api || !setApi) return;
+
     setApi(api);
   }, [api, setApi]);
 
   React.useEffect(() => {
     if (!api) return;
+
     onSelect(api);
     api.on("reInit", onSelect);
     api.on("select", onSelect);
@@ -115,7 +118,6 @@ function Carousel({
         canScrollNext,
       }}
     >
-      {/* The public component accepts div props and the WAI-ARIA carousel pattern uses a region role. */}
       <div
         onKeyDownCapture={handleKeyDown}
         className={cn("relative", className)}
@@ -147,7 +149,6 @@ function CarouselItem({ className, ...props }: React.ComponentProps<"div">) {
   const { orientation } = useCarousel();
 
   return (
-    // A carousel slide is an ARIA group, not a form fieldset.
     <div
       role="group"
       aria-roledescription="slide"

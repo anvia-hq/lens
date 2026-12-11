@@ -5,17 +5,7 @@ import type { ApiDependencies, AppEnv } from "../src/utils/types.js";
 
 const projectId = "10000000-0000-4000-8000-000000000001";
 const requestId = "20000000-0000-4000-8000-000000000001";
-const access = vi.hoisted(() => ({ role: "owner" }));
-
-vi.mock("../src/utils/access.js", () => ({
-  canManage: (role: string) => role === "owner" || role === "admin",
-  requireProjectAccess: vi.fn().mockImplementation(() =>
-    Promise.resolve({
-      role: access.role,
-      project: { id: projectId, state: "active" },
-    }),
-  ),
-}));
+const access = { role: "owner" };
 
 beforeEach(() => {
   access.role = "owner";
@@ -100,6 +90,13 @@ function app(db: object) {
   });
   return api.route(
     "/projects",
-    createDataDeletionsRouter({ postgres: { db } } as unknown as ApiDependencies),
+    createDataDeletionsRouter({ postgres: { db } } as unknown as ApiDependencies, {
+      requireProjectAccess: vi.fn().mockImplementation(() =>
+        Promise.resolve({
+          role: access.role,
+          project: { id: projectId, state: "active" },
+        }),
+      ) as never,
+    }),
   );
 }

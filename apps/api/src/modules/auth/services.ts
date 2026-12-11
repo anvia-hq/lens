@@ -1,25 +1,24 @@
 import type { LensConfig } from "@lens/config";
-import { type LensPostgres, user as userTable } from "@lens/db";
+import type { LensPostgres } from "@lens/db";
 import { authSchema } from "@lens/db/schema";
-import { APIError, betterAuth } from "better-auth";
+import { APIError, type BetterAuthOptions, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { genericOAuth, organization } from "better-auth/plugins";
-import { eq } from "drizzle-orm";
-import type { MiddlewareHandler } from "hono";
-import nodemailer from "nodemailer";
-import { apiError } from "../../utils/http.js";
-import type { ApiDependencies, AppEnv } from "../../utils/types.js";
+import { createTransport } from "nodemailer";
 import { isRecoverableOidcUser, oidcDatabaseHooks } from "./oidc.js";
 import { createOidcTokenExchange } from "./oidc-token-auth.js";
 import { invitationOnboarding } from "./onboarding.js";
+import { findAnyUser, findUserByEmail } from "./repository.js";
 
 function requiredOidcSetting(value: string | undefined, name: string): string {
   if (value === undefined) throw new Error(`${name} is required when OIDC is enabled`);
+
   return value;
 }
 
 function oidcPlugins(config: LensConfig) {
   if (!config.OIDC_ENABLED) return [];
+
   return [
     genericOAuth({
       config: [
@@ -39,24 +38,39 @@ function oidcPlugins(config: LensConfig) {
   ];
 }
 
+function createMailer(config: LensConfig) {
+  if (config.SMTP_HOST === undefined) return undefined;
+
+  if (config.SMTP_USER === undefined) {
+    return createTransport({
+      host: config.SMTP_HOST,
+      port: config.SMTP_PORT,
+      secure: config.SMTP_SECURE,
+    });
+  }
+
+  return createTransport({
+    host: config.SMTP_HOST,
+    port: config.SMTP_PORT,
+    secure: config.SMTP_SECURE,
+    auth: { user: config.SMTP_USER, pass: config.SMTP_PASSWORD },
+  });
+}
+
+export async function isWorkspaceInitialized(db: LensPostgres): Promise<boolean> {
+  const account = await findAnyUser(db);
+  return account !== undefined;
+}
+
 export function createAuth(db: LensPostgres, config: LensConfig) {
-  const mailer =
-    config.SMTP_HOST === undefined
-      ? undefined
-      : nodemailer.createTransport({
-          host: config.SMTP_HOST,
-          port: config.SMTP_PORT,
-          secure: config.SMTP_SECURE,
-          ...(config.SMTP_USER === undefined
-            ? {}
-            : { auth: { user: config.SMTP_USER, pass: config.SMTP_PASSWORD } }),
-        });
+  const mailer = createMailer(config);
   const send = async (message: { to: string; subject: string; text: string }) => {
     if (mailer === undefined) throw new Error("SMTP is not configured for password resets");
+
     await mailer.sendMail({ from: config.SMTP_FROM, ...message });
   };
 
-  return betterAuth({
+  const options = {
     appName: "Anvia Lens",
     baseURL: config.PUBLIC_APP_URL,
     secret: config.BETTER_AUTH_SECRET,
@@ -65,20 +79,6 @@ export function createAuth(db: LensPostgres, config: LensConfig) {
       provider: "pg",
       schema: authSchema,
     }),
-    ...(config.OIDC_ENABLED
-      ? {
-          databaseHooks: oidcDatabaseHooks(db, config),
-          account: {
-            accountLinking: {
-              // The admin-configured OIDC provider is the identity root; its
-              // assertions link accounts even when it never asserts
-              // email_verified. Workspace access is still gated by the hooks.
-              trustedProviders: [config.OIDC_PROVIDER_ID],
-              requireLocalEmailVerified: false,
-            },
-          },
-        }
-      : {}),
     emailAndPassword: {
       enabled: config.PASSWORD_LOGIN_ENABLED,
       disableSignUp: true,
@@ -103,16 +103,16 @@ export function createAuth(db: LensPostgres, config: LensConfig) {
                 code: "invalid_role",
               });
             }
-            const [existing] = await db
-              .select({ id: userTable.id })
-              .from(userTable)
-              .where(eq(userTable.email, data.invitation.email.toLowerCase()))
-              .limit(1);
+
+            const existing = await findUserByEmail(db, data.invitation.email.toLowerCase());
+
             if (existing !== undefined) {
               const canRecover =
                 config.OIDC_ENABLED &&
                 (await isRecoverableOidcUser(db, existing.id, config.OIDC_PROVIDER_ID));
+
               if (canRecover) return;
+
               throw new APIError("CONFLICT", {
                 message: "An account already exists for this email",
                 code: "account_exists",
@@ -124,16 +124,21 @@ export function createAuth(db: LensPostgres, config: LensConfig) {
       invitationOnboarding({ passwordLoginEnabled: config.PASSWORD_LOGIN_ENABLED }),
       ...oidcPlugins(config),
     ],
-  });
+  } satisfies BetterAuthOptions;
+
+  if (config.OIDC_ENABLED) {
+    Object.assign(options, {
+      databaseHooks: oidcDatabaseHooks(db, config),
+      account: {
+        accountLinking: {
+          trustedProviders: [config.OIDC_PROVIDER_ID],
+          requireLocalEmailVerified: false,
+        },
+      },
+    } satisfies Partial<BetterAuthOptions>);
+  }
+
+  return betterAuth(options);
 }
 
 export type LensAuth = ReturnType<typeof createAuth>;
-
-export function createSessionMiddleware(deps: ApiDependencies): MiddlewareHandler<AppEnv> {
-  return async (c, next) => {
-    const session = await deps.auth.api.getSession({ headers: c.req.raw.headers });
-    if (session === null) return apiError(c, 401, "unauthorized", "Sign in is required");
-    c.set("session", session);
-    await next();
-  };
-}

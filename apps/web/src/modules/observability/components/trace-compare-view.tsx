@@ -54,11 +54,13 @@ export function TraceCompareView({ state }: { state: TraceCompareState }) {
       >
         {state.traceIds.map((traceId, index) => {
           const trace = state.traces[index];
+
           if (trace?.data !== undefined) {
             return (
               <TraceComparePanel key={traceId} detail={trace.data} projectId={state.project.id} />
             );
           }
+
           return (
             <section
               className="grid min-h-0 place-items-center rounded-lg border bg-background p-4"

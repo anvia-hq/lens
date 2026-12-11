@@ -1,10 +1,10 @@
 import { zValidator } from "@hono/zod-validator";
-import { listEvaluationFacets, listEvaluations, queryEvaluationOverview } from "@lens/db";
 import { Hono } from "hono";
+import { apiError, queryInput, requiredSession } from "../../middleware/http.js";
 import { requireProjectAccess } from "../../utils/access.js";
-import { apiError, queryInput, requiredSession } from "../../utils/http.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import { evaluationOverviewQuerySchema, evaluationQuerySchema } from "./schema.js";
+import { fetchEvaluationFacets, fetchEvaluationOverview, fetchEvaluations } from "./service.js";
 
 export const createEvaluationsRouter = (deps: ApiDependencies) =>
   new Hono<AppEnv>()
@@ -15,17 +15,11 @@ export const createEvaluationsRouter = (deps: ApiDependencies) =>
         projectId,
         requiredSession(c).user.id,
       );
+
       if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
+
       const parsed = c.req.valid("query");
-      return c.json(
-        await listEvaluations(deps.clickhouse, projectId, {
-          ...parsed.filters,
-          page: parsed.page,
-          pageSize: parsed.pageSize,
-          sort: parsed.sort,
-          order: parsed.order,
-        }),
-      );
+      return c.json(await fetchEvaluations(deps, projectId, parsed));
     })
     .get("/:projectId/evaluations/facets", queryInput(evaluationQuerySchema), async (c) => {
       const projectId = c.req.param("projectId");
@@ -34,18 +28,23 @@ export const createEvaluationsRouter = (deps: ApiDependencies) =>
         projectId,
         requiredSession(c).user.id,
       );
+
       if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
+
       const parsed = c.req.valid("query");
-      return c.json(await listEvaluationFacets(deps.clickhouse, projectId, parsed.filters));
+      return c.json(await fetchEvaluationFacets(deps, projectId, parsed));
     })
     .get(
       "/:projectId/evaluations/overview",
       zValidator("query", evaluationOverviewQuerySchema, (result, c) => {
         if (result.success) return;
+
         const issue = result.error.issues[0];
+
         if (issue?.path[0] === "range") {
           return apiError(c, 400, "invalid_range", "Range must be one of 24h, 7d, or 30d");
         }
+
         return apiError(c, 400, "invalid_query", issue?.message ?? "Invalid query");
       }),
       async (c) => {
@@ -55,19 +54,10 @@ export const createEvaluationsRouter = (deps: ApiDependencies) =>
           projectId,
           requiredSession(c).user.id,
         );
+
         if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
+
         const parsed = c.req.valid("query");
-        return c.json(
-          await queryEvaluationOverview(deps.clickhouse, projectId, parsed.range, new Date(), {
-            suites: parsed.suites,
-            metrics: parsed.metrics,
-            outcomes: parsed.outcomes,
-            environments: parsed.environments,
-            releases: parsed.releases,
-            sources: parsed.sources,
-            traceId: parsed.traceId,
-            search: parsed.search,
-          }),
-        );
+        return c.json(await fetchEvaluationOverview(deps, projectId, parsed));
       },
     );

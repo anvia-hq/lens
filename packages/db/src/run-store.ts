@@ -204,14 +204,17 @@ function runWhere(
 ): { filters: string[]; params: Record<string, string | number | string[]> } {
   const filters = ["project_id = {projectId:UUID}"];
   const params: Record<string, string | number | string[]> = { projectId };
+
   if (options.from !== undefined) {
     filters.push("start_time >= {from:DateTime64(3)}");
     params.from = clickHouseDateTimeParam(options.from);
   }
+
   if (options.to !== undefined) {
     filters.push("start_time <= {to:DateTime64(3)}");
     params.to = clickHouseDateTimeParam(options.to);
   }
+
   for (const [field, column, facet] of [
     ["observationKinds", "observation_kind", "observationKind"],
     ["statuses", "status", "status"],
@@ -224,21 +227,25 @@ function runWhere(
     ["serviceVersions", "service_version", "serviceVersion"],
   ] as const) {
     const value = options[field];
+
     if (value !== undefined && value.length > 0 && omit !== facet) {
       filters.push(`${column} IN {${field}:Array(String)}`);
       params[field] = value;
     }
   }
+
   if (options.tags !== undefined && options.tags.length > 0 && omit !== "tag") {
     filters.push("hasAny(tags, {tags:Array(String)})");
     params.tags = options.tags;
   }
+
   for (const [field, column] of [
     ["userId", "user_id"],
     ["sessionId", "session_id"],
     ["traceId", "trace_id"],
   ] as const) {
     const value = options[field];
+
     if (value !== undefined) {
       filters.push(
         `positionCaseInsensitive(ifNull(toString(${column}), ''), {${field}:String}) > 0`,
@@ -246,12 +253,14 @@ function runWhere(
       params[field] = value;
     }
   }
+
   if (options.search !== undefined) {
     filters.push(
       "(positionCaseInsensitive(name, {search:String}) > 0 OR positionCaseInsensitive(span_id, {search:String}) > 0 OR positionCaseInsensitive(trace_id, {search:String}) > 0 OR positionCaseInsensitive(ifNull(model, ''), {search:String}) > 0)",
     );
     params.search = options.search;
   }
+
   for (const [field, column, operator] of [
     ["minDurationMs", "(duration_nano / 1000000)", ">="],
     ["maxDurationMs", "(duration_nano / 1000000)", "<="],
@@ -261,6 +270,7 @@ function runWhere(
     ["maxTotalCost", "total_cost", "<="],
   ] as const) {
     const value = options[field];
+
     if (value !== undefined) {
       filters.push(`${column} ${operator} {${field}:Float64}`);
       params[field] = value;

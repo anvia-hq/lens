@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@lens/ui/components/dialog";
 import { Field, FieldGroup, FieldLabel } from "@lens/ui/components/field";
+import { Form } from "@lens/ui/components/form";
 import { Input } from "@lens/ui/components/input";
 import { SelectField } from "@lens/ui/components/select";
 import {
@@ -80,21 +81,65 @@ export function ProjectsView({
       notify("Could not copy invitation link", "error");
     }
   };
+  const pendingInvitations =
+    directory.data?.invitations.filter((item) => item.status === "pending") ?? [];
+
+  const renderAction = () => {
+    if (!directory.data?.canManage) return null;
+
+    if (section === "projects") {
+      return (
+        <Button size="sm" onClick={() => setCreateProjectOpen(true)}>
+          <Plus /> Create project
+        </Button>
+      );
+    }
+
+    return (
+      <Button size="sm" onClick={() => setInviteMemberOpen(true)}>
+        <MailPlus /> Add member
+      </Button>
+    );
+  };
+
+  const renderProjectsList = () => {
+    if (projects.length === 0) {
+      return (
+        <EmptyState
+          icon={<Layers3 />}
+          title="No projects yet"
+          text="Create your first telemetry project."
+        />
+      );
+    }
+
+    return (
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {projects.map((item) => (
+          <Link
+            className="group block h-full"
+            key={item.id}
+            to="/$projectId"
+            params={{ projectId: item.id }}
+            search={{ range: "24h" }}
+          >
+            <Card className="h-full py-0 transition-colors group-hover:border-primary/50">
+              <CardContent className="flex items-center gap-3 p-6">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted">
+                  <Layers3 className="size-4" />
+                </span>
+                <span className="truncate font-medium">{item.name}</span>
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
+      </div>
+    );
+  };
+
   return (
     <Page
-      action={
-        directory.data?.canManage ? (
-          section === "projects" ? (
-            <Button size="sm" onClick={() => setCreateProjectOpen(true)}>
-              <Plus /> Create project
-            </Button>
-          ) : (
-            <Button size="sm" onClick={() => setInviteMemberOpen(true)}>
-              <MailPlus /> Add member
-            </Button>
-          )
-        ) : null
-      }
+      action={renderAction()}
       className="mx-auto max-w-7xl"
       title={section === "projects" ? "Projects" : "Members"}
       description={
@@ -105,34 +150,7 @@ export function ProjectsView({
     >
       {managementError ? <ErrorAlert error={managementError} /> : null}
       {section === "projects" ? (
-        projects.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {projects.map((item) => (
-              <Link
-                className="group block h-full"
-                key={item.id}
-                to="/$projectId"
-                params={{ projectId: item.id }}
-                search={{ range: "24h" }}
-              >
-                <Card className="h-full py-0 transition-colors group-hover:border-primary/50">
-                  <CardContent className="flex items-center gap-3 p-6">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted">
-                      <Layers3 className="size-4" />
-                    </span>
-                    <span className="truncate font-medium">{item.name}</span>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <EmptyState
-            icon={<Layers3 />}
-            title="No projects yet"
-            text="Create your first telemetry project."
-          />
-        )
+        renderProjectsList()
       ) : (
         <Card className="gap-0 py-0">
           <CardContent className="px-0">
@@ -203,38 +221,31 @@ export function ProjectsView({
               </TableBody>
             </Table>
           </CardContent>
-          {directory.data?.canManage &&
-          directory.data.invitations.some((item) => item.status === "pending") ? (
+          {directory.data?.canManage && pendingInvitations.length > 0 ? (
             <CardFooter className="grid gap-2">
               <p className="text-base font-medium">Pending invitations</p>
-              {directory.data.invitations
-                .filter((item) => item.status === "pending")
-                .map((item) => (
-                  <div className="flex w-full items-center gap-3" key={item.id}>
-                    <span className="grid min-w-0 flex-1">
-                      <span className="truncate text-base">{item.email}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {item.role ?? "member"} · expires{" "}
-                        {new Date(item.expiresAt).toLocaleDateString()}
-                      </span>
+              {pendingInvitations.map((item) => (
+                <div className="flex w-full items-center gap-3" key={item.id}>
+                  <span className="grid min-w-0 flex-1">
+                    <span className="truncate text-base">{item.email}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {item.role ?? "member"} · expires{" "}
+                      {new Date(item.expiresAt).toLocaleDateString()}
                     </span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void copyInvitation(item.id)}
-                    >
-                      <Copy /> Copy link
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={cancelInvitation.isPending}
-                      onClick={() => cancelInvitation.mutate(item.id)}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                ))}
+                  </span>
+                  <Button variant="outline" size="sm" onClick={() => void copyInvitation(item.id)}>
+                    <Copy /> Copy link
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={cancelInvitation.isPending}
+                    onClick={() => cancelInvitation.mutate(item.id)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              ))}
             </CardFooter>
           ) : null}
         </Card>
@@ -244,6 +255,7 @@ export function ProjectsView({
         open={createProjectOpen}
         onOpenChange={(open) => {
           setCreateProjectOpen(open);
+
           if (!open) createProject.reset();
         }}
       >
@@ -255,7 +267,7 @@ export function ProjectsView({
             </DialogDescription>
           </DialogHeader>
           {createProject.error ? <ErrorAlert error={createProject.error} /> : null}
-          <form
+          <Form
             id="create-project-form"
             onSubmit={(event) => {
               event.preventDefault();
@@ -285,7 +297,7 @@ export function ProjectsView({
                 />
               </Field>
             </FieldGroup>
-          </form>
+          </Form>
           <DialogFooter showCloseButton>
             <Button form="create-project-form" type="submit" disabled={createProject.isPending}>
               <Plus /> Create project
@@ -298,6 +310,7 @@ export function ProjectsView({
         open={inviteMemberOpen}
         onOpenChange={(open) => {
           setInviteMemberOpen(open);
+
           if (!open) inviteMember.reset();
         }}
       >
@@ -324,7 +337,7 @@ export function ProjectsView({
               </div>
             </Field>
           ) : (
-            <form
+            <Form
               id="invite-member-form"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -358,7 +371,7 @@ export function ProjectsView({
                   />
                 </Field>
               </FieldGroup>
-            </form>
+            </Form>
           )}
           <DialogFooter showCloseButton>
             {inviteMember.data ? null : (

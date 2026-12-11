@@ -6,10 +6,10 @@ import {
   parseOtlpContentType,
 } from "@lens/telemetry";
 import { Hono } from "hono";
-import { apiError } from "../../utils/http.js";
+import { apiError } from "../../middleware/http.js";
 import type { ApiMetrics } from "../../utils/metrics.js";
 import { parseRetentionDays } from "../../utils/project.js";
-import { withinFixedWindowRateLimit } from "../../utils/rate-limit.js";
+import { withinFixedWindowRateLimit } from "../../middleware/rate-limit.js";
 import { parseBasicAuthorization } from "../../utils/security.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import { IngestionBodyError, readIngestionBody } from "./body.js";
@@ -18,10 +18,32 @@ import { recordIngestionRejection } from "./counters.js";
 import { enqueueIngestJob } from "./enqueue.js";
 import { authenticateIngestionKey, recordProjectKeyUsage } from "./services.js";
 
-export const createIngestionRouter = (deps: ApiDependencies, metrics: ApiMetrics) =>
-  new Hono<AppEnv>().post("/", async (c) => {
+export type IngestionRouterOverrides = {
+  authenticateIngestionKey?: typeof authenticateIngestionKey;
+  recordProjectKeyUsage?: typeof recordProjectKeyUsage;
+  withinFixedWindowRateLimit?: typeof withinFixedWindowRateLimit;
+  decodeOtlpRequest?: typeof decodeOtlpRequest;
+  encodeOtlpResponse?: typeof encodeOtlpResponse;
+  normalizeOtlpRequest?: typeof normalizeOtlpRequest;
+  parseOtlpContentType?: typeof parseOtlpContentType;
+};
+
+export const createIngestionRouter = (
+  deps: ApiDependencies,
+  metrics: ApiMetrics,
+  overrides?: IngestionRouterOverrides,
+) => {
+  const authenticateKey = overrides?.authenticateIngestionKey ?? authenticateIngestionKey;
+  const recordUsage = overrides?.recordProjectKeyUsage ?? recordProjectKeyUsage;
+  const checkRateLimit = overrides?.withinFixedWindowRateLimit ?? withinFixedWindowRateLimit;
+  const decodeRequest = overrides?.decodeOtlpRequest ?? decodeOtlpRequest;
+  const encodeResponse = overrides?.encodeOtlpResponse ?? encodeOtlpResponse;
+  const normalizeRequest = overrides?.normalizeOtlpRequest ?? normalizeOtlpRequest;
+  const parseContentType = overrides?.parseOtlpContentType ?? parseOtlpContentType;
+  return new Hono<AppEnv>().post("/", async (c) => {
     const startedAt = performance.now();
-    const contentType = parseOtlpContentType(c.req.header("content-type"));
+    const contentType = parseContentType(c.req.header("content-type"));
+
     if (contentType === undefined) {
       metrics.rejected.inc({ reason: "content_type" });
       void recordIngestionRejection(deps.redis, "content_type");
@@ -32,25 +54,30 @@ export const createIngestionRouter = (deps: ApiDependencies, metrics: ApiMetrics
         "Use application/json or application/x-protobuf",
       );
     }
+
     const credentials = parseBasicAuthorization(c.req.header("authorization"));
+
     if (credentials === undefined) {
       c.header("WWW-Authenticate", 'Basic realm="Lens ingestion"');
       return apiError(c, 401, "unauthorized", "Langfuse public and secret keys are required");
     }
-    const key = await authenticateIngestionKey(
+
+    const key = await authenticateKey(
       deps.postgres.db,
       credentials.publicKey,
       credentials.secretKey,
       deps.config.INGESTION_KEY_PEPPER,
     );
+
     if (key === undefined || key.project.state !== "active") {
       metrics.rejected.inc({ reason: "auth" });
       void recordIngestionRejection(deps.redis, "auth");
       return apiError(c, 401, "unauthorized", "Invalid or revoked ingestion key");
     }
+
     let withinLimit: boolean;
     try {
-      withinLimit = await withinFixedWindowRateLimit(
+      withinLimit = await checkRateLimit(
         deps.redis,
         "ingestion",
         key.project.id,
@@ -66,12 +93,14 @@ export const createIngestionRouter = (deps: ApiDependencies, metrics: ApiMetrics
       c.header("Retry-After", "5");
       return apiError(c, 503, "ingestion_unavailable", "Telemetry ingestion is unavailable");
     }
+
     if (!withinLimit) {
       metrics.rejected.inc({ reason: "rate_limit" });
       void recordIngestionRejection(deps.redis, "rate_limit");
       c.header("Retry-After", "60");
       return apiError(c, 429, "rate_limited", "Project ingestion rate limit exceeded");
     }
+
     try {
       if (!(await queueHasCapacity(deps.queues.ingest, deps.config.INGESTION_QUEUE_MAX_WAITING))) {
         metrics.rejected.inc({ reason: "queue_capacity" });
@@ -92,16 +121,16 @@ export const createIngestionRouter = (deps: ApiDependencies, metrics: ApiMetrics
       bytes = await readIngestionBody(c.req.raw, deps.config.OTLP_MAX_BODY_BYTES);
     } catch (error) {
       if (!(error instanceof IngestionBodyError)) throw error;
+
       metrics.rejected.inc({ reason: error.reason });
       void recordIngestionRejection(deps.redis, error.reason);
-      const status =
-        error.code === "payload_too_large" ? 413 : error.code === "invalid_gzip" ? 400 : 415;
+      const status = ingestionBodyErrorStatus(error.code);
       return apiError(c, status, error.code, error.message);
     }
 
     let normalized: ReturnType<typeof normalizeOtlpRequest>;
     try {
-      normalized = normalizeOtlpRequest(decodeOtlpRequest(bytes, contentType), {
+      normalized = normalizeRequest(decodeRequest(bytes, contentType), {
         projectId: key.project.id,
         retentionDays: parseRetentionDays(key.project.retentionDays),
       });
@@ -115,6 +144,7 @@ export const createIngestionRouter = (deps: ApiDependencies, metrics: ApiMetrics
         error instanceof Error ? error.message : "Invalid OTLP request",
       );
     }
+
     if (normalized.spans.length > 0) {
       try {
         const ingestId = createHash("sha256").update(key.project.id).update(bytes).digest("hex");
@@ -138,13 +168,15 @@ export const createIngestionRouter = (deps: ApiDependencies, metrics: ApiMetrics
         return apiError(c, 503, "ingestion_unavailable", "Telemetry ingestion is unavailable");
       }
     }
+
     if (normalized.rejectedSpans > 0) {
       metrics.rejected.inc({ reason: "invalid_span" }, normalized.rejectedSpans);
       void recordIngestionRejection(deps.redis, "invalid_span", normalized.rejectedSpans);
     }
-    recordProjectKeyUsage(deps, key.apiKeyId, key.project.id);
+
+    recordUsage(deps, key.apiKeyId, key.project.id);
     metrics.duration.observe((performance.now() - startedAt) / 1_000);
-    const response = encodeOtlpResponse(
+    const response = encodeResponse(
       contentType,
       normalized.rejectedSpans,
       normalized.errors.slice(0, 3).join("; "),
@@ -154,3 +186,12 @@ export const createIngestionRouter = (deps: ApiDependencies, metrics: ApiMetrics
       headers: { "Content-Type": contentType },
     });
   });
+};
+
+function ingestionBodyErrorStatus(code: IngestionBodyError["code"]): 400 | 413 | 415 {
+  if (code === "payload_too_large") return 413;
+
+  if (code === "invalid_gzip") return 400;
+
+  return 415;
+}

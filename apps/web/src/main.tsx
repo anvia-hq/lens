@@ -56,6 +56,7 @@ declare module "@tanstack/react-router" {
 let sessionRefreshInFlight = false;
 function handleAuthError(error: unknown): void {
   if (!(error instanceof ApiError) || error.status !== 401 || sessionRefreshInFlight) return;
+
   sessionRefreshInFlight = true;
   void authClient
     .getSession()
@@ -74,6 +75,7 @@ const queryClient = new QueryClient({
 });
 
 const rootElement = document.getElementById("root");
+
 if (rootElement === null) throw new Error("Anvia Lens root element was not found");
 
 createRoot(rootElement).render(

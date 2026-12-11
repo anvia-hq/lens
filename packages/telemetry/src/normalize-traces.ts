@@ -39,11 +39,13 @@ export function normalizeOtlpRequest(
     for (const scopeSpans of resourceSpans.scopeSpans) {
       for (const span of scopeSpans.spans) {
         const validationError = validateSpan(span);
+
         if (validationError !== undefined) {
           rejectedSpans += 1;
           errors.push(validationError);
           continue;
         }
+
         const spanAttributes = context.redact(attributesRecord(span.attributes));
         const start = BigInt(span.startTimeUnixNano);
         const end = BigInt(span.endTimeUnixNano);

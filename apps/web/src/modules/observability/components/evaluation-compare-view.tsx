@@ -102,17 +102,23 @@ export function EvaluationCompareView({ state }: { state: EvaluationCompareState
       {selectorError ? <ErrorAlert error={selectorError} /> : null}
       {state.comparison.error ? <ErrorAlert error={state.comparison.error} /> : null}
 
-      {!state.filters.candidateRunId || !state.filters.baselineRunId ? (
-        <EmptyState
-          icon={<Flask />}
-          title={candidate ? "Choose a run to compare against" : "Choose a run to check"}
-          text="Both runs must use the same suite and environment."
-        />
-      ) : !comparison ? (
-        <div className="text-base text-muted-foreground">Loading comparison…</div>
-      ) : (
-        <ComparisonResults comparison={comparison} projectId={state.project.id} />
-      )}
+      {(() => {
+        if (!state.filters.candidateRunId || !state.filters.baselineRunId) {
+          return (
+            <EmptyState
+              icon={<Flask />}
+              title={candidate ? "Choose a run to compare against" : "Choose a run to check"}
+              text="Both runs must use the same suite and environment."
+            />
+          );
+        }
+
+        if (!comparison) {
+          return <div className="text-base text-muted-foreground">Loading comparison…</div>;
+        }
+
+        return <ComparisonResults comparison={comparison} projectId={state.project.id} />;
+      })()}
     </Page>
   );
 }
@@ -171,17 +177,13 @@ function RunSelect(props: {
   );
 }
 
-/**
- * One card that answers "is the candidate better?": the gate verdict (when a gate is chosen),
- * what differs between the two runs, and the headline numbers as baseline → candidate.
- */
 function ComparisonSummary(props: {
   comparison: NonNullable<EvaluationCompareState["comparison"]["data"]>;
   projectId: string;
 }) {
   const { baseline, candidate, gate } = props.comparison;
   const differences = runDifferences(baseline, candidate);
-  // Backend warnings that the differences above already explain are dropped.
+
   const otherWarnings = props.comparison.warnings.filter(
     (warning) => !/different (datasets|dataset versions|prompts|prompt versions)/i.test(warning),
   );
@@ -258,13 +260,17 @@ function runDifferences(baseline: EvaluationRunSummary, candidate: EvaluationRun
     ["Prompt", baseline.promptName, candidate.promptName],
     ["Prompt version", baseline.promptVersion, candidate.promptVersion],
   ];
-  return pairs
-    .filter(([, left, right]) => left !== right)
-    .map(([label, left, right]) => ({
-      label,
-      baseline: left ?? "none",
-      candidate: right ?? "none",
-    }));
+  return pairs.flatMap(([label, left, right]) =>
+    left !== right
+      ? [
+          {
+            label,
+            baseline: left ?? "none",
+            candidate: right ?? "none",
+          },
+        ]
+      : [],
+  );
 }
 
 function RunLink(props: { label: string; projectId: string; run: EvaluationRunSummary }) {
@@ -289,7 +295,6 @@ function RunLink(props: { label: string; projectId: string; run: EvaluationRunSu
 type StatKind = "passRate" | "count" | "duration" | "tokens";
 
 function SummaryStat(props: { label: string; value: ComparisonValue; kind: StatKind }) {
-  // Lower latency and fewer tokens are improvements; more cases and a higher pass rate are too.
   const higherIsBetter = props.kind === "passRate" || props.kind === "count";
   return (
     <div className="grid gap-0.5">
@@ -305,18 +310,23 @@ function SummaryStat(props: { label: string; value: ComparisonValue; kind: StatK
   );
 }
 
+function formatDeltaText(delta: number, kind: StatKind) {
+  if (delta === 0) return "no change";
+
+  if (kind === "passRate") return formatSigned(delta * 100, 1, " pp");
+
+  if (kind === "duration") return `${delta > 0 ? "+" : "−"}${formatDuration(Math.abs(delta))}`;
+
+  return formatSigned(delta, 0);
+}
+
 function DeltaText(props: { value: ComparisonValue; kind: StatKind; higherIsBetter: boolean }) {
   const tone = comparisonDeltaTone(props.value, props.higherIsBetter);
   const delta = props.value.delta;
+
   if (delta === null) return null;
-  const text =
-    delta === 0
-      ? "no change"
-      : props.kind === "passRate"
-        ? formatSigned(delta * 100, 1, " pp")
-        : props.kind === "duration"
-          ? `${delta > 0 ? "+" : "−"}${formatDuration(Math.abs(delta))}`
-          : formatSigned(delta, 0);
+
+  const text = formatDeltaText(delta, props.kind);
   const percent =
     delta !== 0 && props.kind !== "passRate" && props.value.percentChange !== null
       ? ` (${formatSigned(props.value.percentChange, 1, "%")})`
@@ -338,8 +348,11 @@ function DeltaText(props: { value: ComparisonValue; kind: StatKind; higherIsBett
 
 function formatStat(value: number | null, kind: StatKind) {
   if (value === null) return "—";
+
   if (kind === "passRate") return `${(value * 100).toFixed(1)}%`;
+
   if (kind === "duration") return formatDuration(value);
+
   return formatNumber(Math.round(value));
 }
 
@@ -348,6 +361,7 @@ export function comparisonDeltaTone(
   higherIsBetter: boolean,
 ): DeltaTone {
   if (value.delta === null || value.delta === 0) return "neutral";
+
   const improved = higherIsBetter ? value.delta > 0 : value.delta < 0;
   return improved ? "positive" : "negative";
 }
@@ -357,8 +371,11 @@ export function sortMetricComparisons(metrics: EvaluationMetricComparison[]) {
     if (left.passRateDelta === null && right.passRateDelta === null) {
       return left.metricName.localeCompare(right.metricName);
     }
+
     if (left.passRateDelta === null) return 1;
+
     if (right.passRateDelta === null) return -1;
+
     return (
       left.passRateDelta - right.passRateDelta || left.metricName.localeCompare(right.metricName)
     );
@@ -421,6 +438,7 @@ function ChangeCell(props: {
   if (props.baseline === "—" && props.candidate === "—") {
     return <span className="text-muted-foreground">—</span>;
   }
+
   return (
     <span className="flex items-baseline gap-2 tabular-nums">
       <span className="text-muted-foreground">{props.baseline} →</span>
@@ -444,7 +462,6 @@ function CaseChanges(props: {
   counts: Record<EvaluationCaseChange["classification"], number>;
   projectId: string;
 }) {
-  // Someone reviewing improvements across several runs should not re-pick this each time.
   const [tab, setTab] = useStoredState<ChangeTab>(
     "compare-change-tab",
     "regressions",
@@ -483,54 +500,58 @@ function CaseChanges(props: {
         </CardHeader>
         {tabs.map((item) => (
           <TabsContent value={item.value} key={item.value}>
-            {tab === item.value && visible.length ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="pl-3">Case</TableHead>
-                    <TableHead>Metric</TableHead>
-                    <TableHead>Change</TableHead>
-                    <TableHead>Baseline</TableHead>
-                    <TableHead className="pr-3">Candidate</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {visible.map((change) => (
-                    <TableRow key={`${change.caseId}-${change.metricName}`}>
-                      <TableCell className="pl-3 font-medium">{change.caseId}</TableCell>
-                      <TableCell>{change.metricName}</TableCell>
-                      <TableCell>
-                        <ChangeBadge classification={change.classification} />
-                      </TableCell>
-                      <TableCell>
-                        <OutcomeValue
-                          outcome={change.baselineOutcome}
-                          value={change.baselineValue}
-                          traceId={change.baselineTraceId}
-                          projectId={props.projectId}
-                        />
-                      </TableCell>
-                      <TableCell className="pr-3">
-                        <OutcomeValue
-                          outcome={change.candidateOutcome}
-                          value={change.candidateValue}
-                          traceId={change.candidateTraceId}
-                          projectId={props.projectId}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            ) : tab === item.value ? (
-              <CardContent className="py-10 text-center text-base text-muted-foreground">
-                {item.count > 0 && totalChanges > props.changes.length
-                  ? `No ${item.label.toLocaleLowerCase()} are included in the first ${formatNumber(props.changes.length)} changes.`
-                  : item.value === "regressions"
-                    ? "No regressions detected."
-                    : `No ${item.label.toLocaleLowerCase()} in this comparison.`}
-              </CardContent>
-            ) : null}
+            {(() => {
+              if (tab !== item.value) return null;
+
+              if (visible.length) {
+                return (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="pl-3">Case</TableHead>
+                        <TableHead>Metric</TableHead>
+                        <TableHead>Change</TableHead>
+                        <TableHead>Baseline</TableHead>
+                        <TableHead className="pr-3">Candidate</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {visible.map((change) => (
+                        <TableRow key={`${change.caseId}-${change.metricName}`}>
+                          <TableCell className="pl-3 font-medium">{change.caseId}</TableCell>
+                          <TableCell>{change.metricName}</TableCell>
+                          <TableCell>
+                            <ChangeBadge classification={change.classification} />
+                          </TableCell>
+                          <TableCell>
+                            <OutcomeValue
+                              outcome={change.baselineOutcome}
+                              value={change.baselineValue}
+                              traceId={change.baselineTraceId}
+                              projectId={props.projectId}
+                            />
+                          </TableCell>
+                          <TableCell className="pr-3">
+                            <OutcomeValue
+                              outcome={change.candidateOutcome}
+                              value={change.candidateValue}
+                              traceId={change.candidateTraceId}
+                              projectId={props.projectId}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                );
+              }
+
+              return (
+                <CardContent className="py-10 text-center text-base text-muted-foreground">
+                  {emptyCaseChangeMessage(item, totalChanges, props.changes.length)}
+                </CardContent>
+              );
+            })()}
           </TabsContent>
         ))}
       </Tabs>
@@ -544,10 +565,13 @@ export function filterCaseChanges(changes: EvaluationCaseChange[], tab: ChangeTa
       (change) => change.classification === "regressed" || change.classification === "new_failure",
     );
   }
+
   if (tab === "improvements") {
     return changes.filter((change) => change.classification === "improved");
   }
+
   if (tab === "removed") return changes.filter((change) => change.classification === "removed");
+
   return changes;
 }
 
@@ -557,12 +581,15 @@ function ChangeBadge({
   classification: EvaluationCaseChange["classification"];
 }) {
   const label = classification.replaceAll("_", " ");
+
   if (classification === "improved") {
     return <SemanticStatusBadge tone="success">{label}</SemanticStatusBadge>;
   }
+
   if (classification === "regressed" || classification === "new_failure") {
     return <SemanticStatusBadge tone="error">{label}</SemanticStatusBadge>;
   }
+
   return <SemanticStatusBadge tone="neutral">{label}</SemanticStatusBadge>;
 }
 
@@ -573,6 +600,7 @@ function OutcomeValue(props: {
   projectId: string;
 }) {
   if (props.outcome === null) return <span className="text-muted-foreground">—</span>;
+
   return (
     <div className="flex items-center gap-2">
       <EvaluationStatusBadge status={props.outcome} />
@@ -634,31 +662,37 @@ function GateChecks({ evaluation }: { evaluation: QualityGateEvaluation }) {
 
 type GateRule = QualityGateEvaluation["rules"][number]["rule"];
 
-/** Plain-language form of a gate rule, e.g. "safety_refusal pass rate ≥ 95%". */
 export function describeGateRule(rule: GateRule): string {
   if (rule.type === "minimum_case_count")
     return `At least ${formatNumber(rule.value)} evaluated cases`;
+
   if (rule.type === "operational_regression") {
     const measure = rule.measure === "p95_latency_ms" ? "P95 trace duration" : "Average tokens";
     return `${measure} rises at most ${rule.maxIncreasePercent}%`;
   }
+
   const measure = rule.measure === "pass_rate" ? "pass rate" : "average score";
   const format = (value: number) =>
     rule.measure === "pass_rate" ? `${Math.round(value * 1000) / 10}%` : String(value);
+
   if (rule.type === "evaluation_threshold") {
     return `${rule.metricName} ${measure} ${rule.operator === "gte" ? "≥" : "≤"} ${format(rule.value)}`;
   }
+
   return `${rule.metricName} ${measure} ${rule.direction === "decrease" ? "drops" : "rises"} at most ${rule.measure === "pass_rate" ? `${Math.round(rule.maxAbsoluteChange * 1000) / 10} pp` : rule.maxAbsoluteChange}`;
 }
 
 function formatGateValue(rule: GateRule, value: number | null): string {
   if (value === null) return "—";
+
   if (rule.type === "minimum_case_count") return formatNumber(value);
+
   if (rule.type === "operational_regression") {
     return rule.measure === "p95_latency_ms"
       ? formatDuration(value)
       : formatNumber(Math.round(value));
   }
+
   return rule.measure === "pass_rate" ? `${(value * 100).toFixed(1)}%` : value.toFixed(3);
 }
 
@@ -670,7 +704,29 @@ function formatScore(value: number | null | undefined) {
   return value === null || value === undefined ? "—" : value.toFixed(3);
 }
 
+function emptyCaseChangeMessage(
+  item: { value: ChangeTab; label: string; count: number },
+  totalChanges: number,
+  shownChanges: number,
+) {
+  if (item.count > 0 && totalChanges > shownChanges) {
+    return `No ${item.label.toLocaleLowerCase()} are included in the first ${formatNumber(shownChanges)} changes.`;
+  }
+
+  if (item.value === "regressions") return "No regressions detected.";
+
+  return `No ${item.label.toLocaleLowerCase()} in this comparison.`;
+}
+
+function signPrefix(value: number) {
+  if (value > 0) return "+";
+
+  if (value < 0) return "−";
+
+  return "";
+}
+
 function formatSigned(value: number, digits: number, suffix = "") {
-  const prefix = value > 0 ? "+" : value < 0 ? "−" : "";
+  const prefix = signPrefix(value);
   return `${prefix}${Math.abs(value).toFixed(digits)}${suffix}`;
 }

@@ -15,14 +15,6 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, type LensAuth } from "../../src/modules/auth/services";
 
-/**
- * End-to-end OIDC sign-in against a provider that never asserts
- * `email_verified` (e.g. a minimal oidc-provider deployment). The provider is
- * deployment-configured, so its email claims are the identity source and an
- * existing member or invited user must link to their existing account instead
- * of being pushed through new-user creation.
- */
-
 type MockUserInfo = {
   sub: string;
   email: string;
@@ -45,6 +37,7 @@ function startMockOidcProvider(): Promise<MockProvider> {
       response.writeHead(status, { "content-type": "application/json" });
       response.end(JSON.stringify(body));
     };
+
     if (url.pathname === "/.well-known/openid-configuration") {
       json({
         issuer,
@@ -70,7 +63,7 @@ function startMockOidcProvider(): Promise<MockProvider> {
       json({ access_token: "mock-access-token", token_type: "Bearer", expires_in: 3600 });
     } else if (url.pathname === "/userinfo") {
       expect(request.headers.authorization).toBe("Bearer mock-access-token");
-      // The claim under test is deliberately absent unless a test opts in.
+
       const { email_verified: emailVerified, ...asserted } = userInfo;
       json(emailVerified === undefined ? asserted : { ...asserted, email_verified: emailVerified });
     } else {
@@ -81,10 +74,12 @@ function startMockOidcProvider(): Promise<MockProvider> {
   server.once("error", (error) => listening.reject(error));
   server.listen(0, "127.0.0.1", () => {
     const address = server.address();
+
     if (address === null || typeof address === "string" || !("port" in address)) {
       listening.reject(new Error("mock OIDC provider is not listening on a TCP port"));
       return;
     }
+
     issuer = `http://127.0.0.1:${address.port}`;
     listening.resolve();
   });
@@ -101,16 +96,14 @@ function startMockOidcProvider(): Promise<MockProvider> {
   }));
 }
 
-/**
- * Cookie jar across the sign-in → authorize → callback round trip; better-auth
- * binds the OAuth state (and PKCE verifier) to cookies set on the first leg.
- */
 type CookieJar = Map<string, string>;
 
 function absorbCookies(jar: CookieJar, response: Response): void {
   for (const cookie of response.headers.getSetCookie()) {
     const [pair] = cookie.split(";");
+
     if (pair === undefined || !pair.includes("=")) continue;
+
     const separator = pair.indexOf("=");
     jar.set(pair.slice(0, separator).trim(), pair.slice(separator + 1).trim());
   }
@@ -143,18 +136,23 @@ async function signInThroughProvider(
   const jar: CookieJar = new Map();
   absorbCookies(jar, startResponse);
   const startBody: unknown = await startResponse.json();
+
   if (typeof startBody !== "object" || startBody === null || !("url" in startBody)) {
     throw new Error(`sign-in response has no authorization URL: ${JSON.stringify(startBody)}`);
   }
+
   if (typeof startBody.url !== "string") {
     throw new Error(`sign-in response URL is not a string: ${JSON.stringify(startBody)}`);
   }
+
   const authorizeUrl = startBody.url;
 
   const authorizeResponse = await fetch(authorizeUrl, { redirect: "manual" });
   expect(authorizeResponse.status).toBe(302);
   const callbackUrl = authorizeResponse.headers.get("location");
+
   if (callbackUrl === null) throw new Error("authorize response has no location header");
+
   expect(callbackUrl).toContain(`/api/auth/callback/${config.OIDC_PROVIDER_ID}`);
 
   const callbackResponse = await auth.handler(
@@ -213,6 +211,7 @@ describe("OIDC account linking without email_verified", () => {
     await postgres.db
       .insert(userTable)
       .values({ id: userId, name: "Member", email, emailVerified: true });
+
     if (workspaceId !== undefined) {
       await postgres.db.insert(member).values({
         id: randomUUID(),
@@ -221,6 +220,7 @@ describe("OIDC account linking without email_verified", () => {
         role: "member",
       });
     }
+
     return userId;
   };
 
@@ -321,8 +321,7 @@ describe("OIDC account linking without email_verified", () => {
       email: "newbie@example.com",
       name: "Newbie",
     });
-    // better-auth serializes the hook's denial into the error URL param; the
-    // policy under test is observable in what it refuses to persist.
+
     expect(response.status).toBe(302);
     const location = new URL(response.headers.get("location") ?? "");
     expect(location.pathname).toBe("/auth/sso-error");

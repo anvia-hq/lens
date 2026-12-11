@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@lens/ui/components/dialog";
 import { Field, FieldLabel } from "@lens/ui/components/field";
+import { Form } from "@lens/ui/components/form";
 import { Input } from "@lens/ui/components/input";
 import {
   Pagination,
@@ -46,16 +47,20 @@ import { PayloadSection } from "./payload-section";
 export function EvaluationDatasetsView({ state }: { state: EvaluationDatasetsState }) {
   const [searchDraft, setSearchDraft] = useState(state.search.search ?? "");
   useEffect(() => setSearchDraft(state.search.search ?? ""), [state.search.search]);
+
   if (state.search.tab !== "observed") return <ManagedDatasetsView state={state} />;
+
   if (state.datasets.isLoading)
     return <FullPageMessage icon={<Database />} text="Loading evaluation datasets" contained />;
+
   if (state.datasets.error || !state.datasets.data)
     return <FullPageMessage icon={<Database />} text="Unable to load datasets" contained />;
+
   const page = state.datasets.data;
   return (
     <main className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
       <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2 md:h-12 md:flex-nowrap md:py-0">
-        <form
+        <Form
           className="relative h-8 min-w-52 flex-1"
           onSubmit={(event) => {
             event.preventDefault();
@@ -70,7 +75,7 @@ export function EvaluationDatasetsView({ state }: { state: EvaluationDatasetsSta
             aria-label="Search observed datasets"
             onChange={(event) => setSearchDraft(event.target.value)}
           />
-        </form>
+        </Form>
         <DatasetTabs state={state} />
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-auto bg-background">
@@ -94,6 +99,7 @@ export function EvaluationDatasetsView({ state }: { state: EvaluationDatasetsSta
                   onClick={() => state.openObservedDataset(item.name)}
                   onKeyDown={(event) => {
                     if (event.key !== "Enter" && event.key !== " ") return;
+
                     event.preventDefault();
                     state.openObservedDataset(item.name);
                   }}
@@ -129,7 +135,9 @@ export function EvaluationDatasetsView({ state }: { state: EvaluationDatasetsSta
                   className={cn(page.page <= 1 && "pointer-events-none opacity-50")}
                   onClick={(event) => {
                     event.preventDefault();
+
                     if (page.page <= 1) return;
+
                     state.setSearch({ page: page.page - 1 });
                   }}
                 />
@@ -142,7 +150,9 @@ export function EvaluationDatasetsView({ state }: { state: EvaluationDatasetsSta
                   className={cn(page.page >= page.pageCount && "pointer-events-none opacity-50")}
                   onClick={(event) => {
                     event.preventDefault();
+
                     if (page.page >= page.pageCount) return;
+
                     state.setSearch({ page: page.page + 1 });
                   }}
                 />
@@ -159,10 +169,13 @@ export function ObservedDatasetDetailView({ state }: { state: ObservedDatasetDet
   const [selectedCase, setSelectedCase] = useState<EvaluationDatasetCase>();
   const [saveManagedOpen, setSaveManagedOpen] = useState(false);
   useEffect(() => setSelectedCase(state.detail.data?.cases[0]), [state.detail.data]);
+
   if (state.detail.isLoading)
     return <FullPageMessage icon={<Database />} text="Loading dataset" contained />;
+
   if (state.detail.error || !state.detail.data)
     return <FullPageMessage icon={<Database />} text="Dataset not found" contained />;
+
   const detail = state.detail.data;
   return (
     <main className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
@@ -240,6 +253,7 @@ export function ObservedDatasetDetailView({ state }: { state: ObservedDatasetDet
                     onClick={() => setSelectedCase(item)}
                     onKeyDown={(event) => {
                       if (event.key !== "Enter" && event.key !== " ") return;
+
                       event.preventDefault();
                       setSelectedCase(item);
                     }}
@@ -329,6 +343,7 @@ function SaveAsManagedDialog(props: {
   const [version, setVersion] = useState(props.defaultVersion);
   useEffect(() => {
     if (!props.open) return;
+
     setName(props.defaultName);
     setVersion(props.defaultVersion);
   }, [props.open, props.defaultName, props.defaultVersion]);

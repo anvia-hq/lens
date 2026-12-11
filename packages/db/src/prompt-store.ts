@@ -35,7 +35,9 @@ export async function listPrompts(
         : and(eq(prompt.projectId, projectId), isNull(prompt.archivedAt)),
     )
     .orderBy(asc(prompt.name));
+
   if (rows.length === 0) return [];
+
   const promptIds = rows.map((row) => row.id);
   const [versionStats, labelList] = await Promise.all([
     db
@@ -98,7 +100,9 @@ export async function getPrompt(
   promptId: string,
 ): Promise<PromptDetail | undefined> {
   const row = await promptRow(db, projectId, promptId);
+
   if (row === undefined) return undefined;
+
   const versions = await versionRows(db, promptId);
   const labels = await labelRows(db, promptId);
   return { ...summaryFromRow(row, versions, labels), versions };
@@ -120,7 +124,9 @@ export async function createPrompt(
         description: input.description,
       })
       .returning({ id: prompt.id });
+
     if (created === undefined) throw new Error("Prompt was not created");
+
     const [version] = await tx
       .insert(promptVersion)
       .values({
@@ -130,8 +136,11 @@ export async function createPrompt(
         createdBy: userId,
       })
       .returning({ id: promptVersion.id });
+
     if (version === undefined) throw new Error("Prompt version was not created");
+
     const labels = uniqueLabels(input.labels);
+
     if (labels.length > 0) {
       await tx.insert(promptLabel).values(
         labels.map((label) => ({
@@ -151,10 +160,13 @@ export async function createPrompt(
         })),
       );
     }
+
     return created.id;
   });
   const created = await getPrompt(db, projectId, promptId);
+
   if (created === undefined) throw new Error("Prompt was not found after creation");
+
   return created;
 }
 
@@ -194,7 +206,9 @@ export async function createPromptVersion(
 ): Promise<PromptDetail | undefined> {
   const nextVersion = await db.transaction(async (tx) => {
     const locked = await lockActivePrompt(tx, projectId, promptId);
+
     if (locked === undefined) return undefined;
+
     const [maximum] = await tx
       .select({ value: sql<number>`coalesce(max(${promptVersion.version}), 0)` })
       .from(promptVersion)
@@ -209,9 +223,13 @@ export async function createPromptVersion(
     await tx.update(prompt).set({ updatedAt: new Date() }).where(eq(prompt.id, promptId));
     return version;
   });
+
   if (nextVersion === undefined) return undefined;
+
   const detail = await getPrompt(db, projectId, promptId);
+
   if (detail === undefined) throw new Error("Prompt was not found after version creation");
+
   return detail;
 }
 
@@ -224,13 +242,17 @@ export async function setPromptLabel(
 ): Promise<PromptDetail | "unknown_version" | undefined> {
   const result = await db.transaction(async (tx) => {
     const locked = await lockActivePrompt(tx, projectId, promptId);
+
     if (locked === undefined) return "missing" as const;
+
     const [target] = await tx
       .select({ id: promptVersion.id, version: promptVersion.version })
       .from(promptVersion)
       .where(and(eq(promptVersion.promptId, promptId), eq(promptVersion.version, input.version)))
       .limit(1);
+
     if (target === undefined) return "unknown_version" as const;
+
     const label = input.label.trim();
     const [existing] = await tx
       .select({ id: promptLabel.id })
@@ -253,6 +275,7 @@ export async function setPromptLabel(
         ),
       )
       .limit(1);
+
     if (existing === undefined) {
       await tx
         .insert(promptLabel)
@@ -263,6 +286,7 @@ export async function setPromptLabel(
         .set({ label, versionId: target.id, updatedBy: userId, updatedAt: new Date() })
         .where(eq(promptLabel.id, existing.id));
     }
+
     await tx.insert(promptLabelEvent).values({
       promptId,
       label,
@@ -273,10 +297,15 @@ export async function setPromptLabel(
     await tx.update(prompt).set({ updatedAt: new Date() }).where(eq(prompt.id, promptId));
     return "moved" as const;
   });
+
   if (result === "missing") return undefined;
+
   if (result === "unknown_version") return "unknown_version";
+
   const detail = await getPrompt(db, projectId, promptId);
+
   if (detail === undefined) throw new Error("Prompt was not found after label update");
+
   return detail;
 }
 
@@ -287,11 +316,15 @@ export async function listPromptLabelEvents(
   options: { label?: string; limit?: number } = {},
 ): Promise<PromptLabelEvent[]> {
   const row = await promptRow(db, projectId, promptId);
+
   if (row === undefined) return [];
+
   const filters = [eq(promptLabelEvent.promptId, promptId)];
+
   if (options.label !== undefined) {
     filters.push(eq(sql`lower(${promptLabelEvent.label})`, options.label.toLowerCase()));
   }
+
   const rows = await db
     .select()
     .from(promptLabelEvent)
@@ -327,9 +360,12 @@ export async function getPromptDeployment(
       ),
     )
     .limit(1);
+
   if (row === undefined) return undefined;
+
   const label = selector.label ?? DEFAULT_PROMPT_LABEL;
   const filters = [eq(promptVersion.promptId, row.id)];
+
   if (selector.version !== undefined) {
     filters.push(eq(promptVersion.version, sql`${selector.version}::bigint`));
   } else {
@@ -349,13 +385,16 @@ export async function getPromptDeployment(
       ),
     );
   }
+
   const [version] = await db
     .select()
     .from(promptVersion)
     .where(and(...filters))
     .limit(1);
+
   if (version === undefined)
     return selector.version === undefined ? "no_deployment" : "unknown_version";
+
   const labels = await db
     .select({ label: promptLabel.label })
     .from(promptLabel)
@@ -459,11 +498,14 @@ function versionValues(content: PromptContent, changeMessage: string | undefined
 
 function uniqueLabels(labels: string[] | undefined): string[] {
   if (labels === undefined) return [];
+
   const seen = new Set<string>();
   const unique: string[] = [];
   for (const label of labels) {
     const key = label.toLowerCase();
+
     if (seen.has(key)) continue;
+
     seen.add(key);
     unique.push(label);
   }

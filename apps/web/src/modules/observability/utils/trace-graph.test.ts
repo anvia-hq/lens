@@ -146,7 +146,9 @@ describe("expanded trace graph", () => {
     ]);
     const node = graph.nodes.find((item) => item.spanId);
     expect(node).toBeDefined();
+
     if (!node) throw new Error("Expected a span graph node");
+
     expect(traceGraphNodeMatches(node, "GPT-5")).toBe(true);
     expect(traceGraphNodeMatches(node, "support-api")).toBe(true);
     expect(traceGraphNodeMatches(node, "missing")).toBe(false);

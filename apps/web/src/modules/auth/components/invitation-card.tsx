@@ -1,6 +1,7 @@
 import { Alert, AlertDescription, AlertTitle } from "@lens/ui/components/alert";
 import { Button } from "@lens/ui/components/button";
 import { Field, FieldGroup, FieldLabel } from "@lens/ui/components/field";
+import { Form } from "@lens/ui/components/form";
 import { Input } from "@lens/ui/components/input";
 import { Danger as AlertCircle, Check, Key } from "@mynaui/icons-react";
 import { CenteredCard } from "../../../components/centered-card";
@@ -9,7 +10,9 @@ import type { InvitationState } from "../hooks/use-invitation";
 
 export function InvitationCard({ state }: { state: InvitationState }) {
   const detail = state.detail;
+
   if (detail === undefined) return null;
+
   const oidc = state.setup.data?.oidc;
   const passwordLoginEnabled = state.setup.data?.passwordLoginEnabled === true;
   return (
@@ -51,7 +54,7 @@ export function InvitationCard({ state }: { state: InvitationState }) {
         </div>
       ) : null}
       {state.actionable && passwordLoginEnabled ? (
-        <form
+        <Form
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
@@ -104,7 +107,7 @@ export function InvitationCard({ state }: { state: InvitationState }) {
           <Button type="submit" disabled={state.claim.isPending}>
             <Check /> Create account and join
           </Button>
-        </form>
+        </Form>
       ) : null}
       {state.actionable && state.setup.isSuccess && !oidc && !passwordLoginEnabled ? (
         <Alert variant="destructive">

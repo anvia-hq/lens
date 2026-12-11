@@ -38,25 +38,7 @@ export function buildTrajectoryTurn(input: {
   const firstWithInput = ordered.find((span) => hasPreview(span.inputPreview));
   const inputSource = rootWithInput ?? firstWithInput;
 
-  const userInput: TrajectoryMessage | null = input.prompt
-    ? {
-        text: extractSessionMessageText(input.prompt.value, "user"),
-        spanId: input.prompt.spanId,
-        spanName: input.prompt.spanName,
-      }
-    : inputSource?.inputPreview
-      ? {
-          text: inputSource.inputPreview,
-          spanId: inputSource.spanId,
-          spanName: inputSource.name,
-        }
-      : input.trace.inputPreview
-        ? {
-            text: input.trace.inputPreview,
-            spanId: ordered[0]?.spanId ?? "",
-            spanName: ordered[0]?.name ?? input.trace.name,
-          }
-        : null;
+  const userInput = resolveUserInput(input.prompt, inputSource, input.trace, ordered);
 
   const rootWithOutput = [...ordered]
     .reverse()
@@ -72,44 +54,31 @@ export function buildTrajectoryTurn(input: {
   const lastWithOutput = [...ordered].reverse().find((span) => hasPreview(span.outputPreview));
   const outputSource = rootWithOutput ?? lastNonToolOutput ?? lastWithOutput;
 
-  const assistantOutput: TrajectoryMessage | null = input.response
-    ? {
-        text: extractSessionMessageText(input.response.value, "assistant"),
-        spanId: input.response.spanId,
-        spanName: input.response.spanName,
-      }
-    : outputSource?.outputPreview
-      ? {
-          text: outputSource.outputPreview,
-          spanId: outputSource.spanId,
-          spanName: outputSource.name,
-        }
-      : input.trace.outputPreview
-        ? {
-            text: input.trace.outputPreview,
-            spanId: ordered.at(-1)?.spanId ?? "",
-            spanName: ordered.at(-1)?.name ?? input.trace.name,
-          }
-        : null;
+  const assistantOutput = resolveAssistantOutput(
+    input.response,
+    outputSource,
+    input.trace,
+    ordered,
+  );
 
-  // Exclude a single pure-wrapper root span when children already describe the execution steps,
-  // unless the root itself errored or has no children.
   const hasChildren = flat.some((row) => row.depth > 0);
-  const steps: TrajectoryStep[] = flat
-    .filter((row) => {
-      if (!hasChildren) return true;
-      if (row.depth > 0) return true;
-      if (row.span.status === "error") return true;
-      if (row.span.observationKind === "generation" || row.span.observationKind === "tool") {
-        return true;
-      }
-      return false;
-    })
-    .map((row) => ({
+  const steps: TrajectoryStep[] = [];
+  for (const row of flat) {
+    const include =
+      !hasChildren ||
+      row.depth > 0 ||
+      row.span.status === "error" ||
+      row.span.observationKind === "generation" ||
+      row.span.observationKind === "tool";
+
+    if (!include) continue;
+
+    steps.push({
       span: row.span,
       depth: hasChildren ? Math.max(0, row.depth - 1) : 0,
       durationMs: spanDurationMs(row.span),
-    }));
+    });
+  }
 
   return {
     trace: input.trace,
@@ -123,7 +92,9 @@ export function buildTrajectoryTurn(input: {
 
 export function filterTrajectorySteps(steps: TrajectoryStep[], query: string): TrajectoryStep[] {
   const normalized = query.trim().toLowerCase();
+
   if (normalized.length === 0) return steps;
+
   return steps.filter(({ span }) =>
     [
       span.name,
@@ -138,6 +109,72 @@ export function filterTrajectorySteps(steps: TrajectoryStep[], query: string): T
       .filter((value): value is string => typeof value === "string" && value.length > 0)
       .some((value) => value.toLowerCase().includes(normalized)),
   );
+}
+
+function resolveUserInput(
+  prompt: SessionTurnPayload | null | undefined,
+  inputSource: TraceSpanSummary | undefined,
+  trace: TraceSummary,
+  ordered: TraceSpanSummary[],
+): TrajectoryMessage | null {
+  if (prompt) {
+    return {
+      text: extractSessionMessageText(prompt.value, "user"),
+      spanId: prompt.spanId,
+      spanName: prompt.spanName,
+    };
+  }
+
+  if (inputSource?.inputPreview) {
+    return {
+      text: inputSource.inputPreview,
+      spanId: inputSource.spanId,
+      spanName: inputSource.name,
+    };
+  }
+
+  if (trace.inputPreview) {
+    return {
+      text: trace.inputPreview,
+      spanId: ordered[0]?.spanId ?? "",
+      spanName: ordered[0]?.name ?? trace.name,
+    };
+  }
+
+  return null;
+}
+
+function resolveAssistantOutput(
+  response: SessionTurnPayload | null | undefined,
+  outputSource: TraceSpanSummary | undefined,
+  trace: TraceSummary,
+  ordered: TraceSpanSummary[],
+): TrajectoryMessage | null {
+  if (response) {
+    return {
+      text: extractSessionMessageText(response.value, "assistant"),
+      spanId: response.spanId,
+      spanName: response.spanName,
+    };
+  }
+
+  if (outputSource?.outputPreview) {
+    return {
+      text: outputSource.outputPreview,
+      spanId: outputSource.spanId,
+      spanName: outputSource.name,
+    };
+  }
+
+  if (trace.outputPreview) {
+    return {
+      text: trace.outputPreview,
+      spanId: ordered.at(-1)?.spanId ?? "",
+      spanName: ordered.at(-1)?.name ?? trace.name,
+    };
+  }
+
+  return null;
 }
 
 function hasPreview(value: string | null | undefined): value is string {

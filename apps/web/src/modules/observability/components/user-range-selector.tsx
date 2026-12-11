@@ -1,4 +1,5 @@
 import { Button } from "@lens/ui/components/button";
+import { FieldSetPrimitive } from "@lens/ui/components/field";
 import type { UserRange } from "../types";
 
 const ranges: UserRange[] = ["all", "24h", "7d", "30d"];
@@ -8,7 +9,7 @@ export function UserRangeSelector(props: {
   onChange: (range: UserRange) => void;
 }) {
   return (
-    <fieldset
+    <FieldSetPrimitive
       className="flex h-8 rounded-md border bg-background p-px"
       aria-label="User time range"
     >
@@ -25,6 +26,6 @@ export function UserRangeSelector(props: {
           {range === "all" ? "All" : range}
         </Button>
       ))}
-    </fieldset>
+    </FieldSetPrimitive>
   );
 }

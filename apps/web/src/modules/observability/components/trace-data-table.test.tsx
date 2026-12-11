@@ -1,25 +1,31 @@
-// @vitest-environment happy-dom
-
 import type { TraceSummary } from "@lens/contracts";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { ComponentProps } from "react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProjectContext } from "../../projects/hooks/use-project";
 import type { ProjectWithRole } from "../../projects/types";
 import { TraceDataTable } from "./trace-data-table";
 
-type MockLinkProps = ComponentProps<"a"> & {
-  params: { projectId: string; traceId: string };
-  to: string;
-};
-
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ params, to: _to, ...props }: MockLinkProps) => (
-    <a href={`/${params.projectId}/traces/${params.traceId}`} {...props} />
-  ),
-}));
-
 afterEach(cleanup);
+
+function renderWithRouter(ui: ReactNode) {
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  const view = render(<RouterContextProvider router={router}>{ui}</RouterContextProvider>);
+  return {
+    ...view,
+    rerender: (next: ReactNode) =>
+      view.rerender(<RouterContextProvider router={router}>{next}</RouterContextProvider>),
+  };
+}
 
 describe("trace table selection", () => {
   it("selects individual rows and disables new selections at one hundred traces", () => {
@@ -42,7 +48,7 @@ describe("trace table selection", () => {
   });
 
   it("populates aria-sort on the active server-sorted column header", () => {
-    render(
+    renderWithRouter(
       <ProjectContext.Provider value={{ project, projects: [project] }}>
         <TraceDataTable traces={[trace()]} sort="name" order="asc" onSort={vi.fn()} />
       </ProjectContext.Provider>,
@@ -57,7 +63,7 @@ describe("trace table selection", () => {
   it("renders input/output previews and triggers onPeekTrace on row click without firing on checkbox", () => {
     const onPeekTrace = vi.fn();
     const onTraceSelectionChange = vi.fn();
-    render(
+    renderWithRouter(
       <ProjectContext.Provider value={{ project, projects: [project] }}>
         <TraceDataTable
           traces={[
@@ -102,7 +108,7 @@ function renderTable(
   selectedTraceIds: string[],
   onTraceSelectionChange: (traceId: string, selected: boolean) => void,
 ) {
-  return render(table(selectedTraceIds, onTraceSelectionChange));
+  return renderWithRouter(table(selectedTraceIds, onTraceSelectionChange));
 }
 
 function table(

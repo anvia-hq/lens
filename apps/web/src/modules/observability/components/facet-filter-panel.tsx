@@ -8,6 +8,7 @@ import {
 import { Badge } from "@lens/ui/components/badge";
 import { Button } from "@lens/ui/components/button";
 import { Checkbox } from "@lens/ui/components/checkbox";
+import { LabelPrimitive } from "@lens/ui/components/label";
 import { ScrollArea } from "@lens/ui/components/scroll-area";
 import { Skeleton } from "@lens/ui/components/skeleton";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
@@ -27,31 +28,28 @@ export type FacetSection = {
   onToggle: (value: string, selected: boolean) => void;
 };
 
-/** Toggle one value in a multi-select filter list. */
 export function toggleValue(current: string[], value: string, selected: boolean) {
   return selected
     ? Array.from(new Set([...current, value]))
     : current.filter((item) => item !== value);
 }
 
-/**
- * Every filter change makes the server re-sort and narrow each section's values. Rows then move
- * or vanish, and because sections stack, everything below shifts. So remember each value the first
- * time it is seen (per section, until `resetKey` changes), keep it in that position, and keep
- * listing it with a count of 0 when the current filters exclude it.
- */
 function useStableSections(sections: FacetSection[], resetKey: string | undefined) {
   const memory = useRef<{ key: string | undefined; seen: Map<string, Map<string, number>> }>({
     key: resetKey,
     seen: new Map(),
   });
+
   if (memory.current.key !== resetKey) memory.current = { key: resetKey, seen: new Map() };
+
   return sections.map((section) => {
     let seen = memory.current.seen.get(section.id);
+
     if (seen === undefined) {
       seen = new Map();
       memory.current.seen.set(section.id, seen);
     }
+
     const counts = new Map(section.options.map((option) => [option.value, option.count]));
     for (const value of [...counts.keys(), ...section.selected]) {
       if (!seen.has(value)) seen.set(value, seen.size);
@@ -63,16 +61,11 @@ function useStableSections(sections: FacetSection[], resetKey: string | undefine
   });
 }
 
-/**
- * The one filters sidebar shared by Traces, Runs, Threads, Experiments and Results, so header,
- * facet rows, spacing, text size, scrolling and persisted open/closed state can't drift apart.
- * Page-specific filters (ID inputs, selects) go in `children`.
- */
 export function FacetFilterPanel(props: {
   storageKey: string;
   sections: FacetSection[];
   defaultOpen?: string[];
-  /** Changing this (for example the time range) forgets the remembered row order. */
+
   resetKey?: string;
   loading: boolean;
   error: unknown;
@@ -136,44 +129,54 @@ export function FacetFilterPanel(props: {
                 </span>
               </AccordionTrigger>
               <AccordionContent className="px-3 text-sm">
-                {props.loading ? (
-                  <div className="grid gap-2 py-1">
-                    <Skeleton className="h-5 w-full" />
-                    <Skeleton className="h-5 w-4/5" />
-                  </div>
-                ) : section.options.length === 0 ? (
-                  <p className="py-1 text-sm text-muted-foreground">No values in this range.</p>
-                ) : (
-                  <div className="grid gap-1">
-                    {section.options.map((option) => {
-                      const id = `facet-${props.storageKey}-${section.id}-${option.value}`;
-                      return (
-                        <label
-                          key={option.value}
-                          htmlFor={id}
-                          className={cn(
-                            "flex cursor-pointer items-center gap-2 rounded-md px-1 py-1.5 hover:bg-control-hover",
-                            option.count === 0 &&
-                              !section.selected.includes(option.value) &&
-                              "opacity-50",
-                          )}
-                        >
-                          <Checkbox
-                            id={id}
-                            checked={section.selected.includes(option.value)}
-                            onCheckedChange={(checked) => section.onToggle(option.value, checked)}
-                          />
-                          <span className="min-w-0 flex-1 truncate" title={option.value}>
-                            {section.formatOption?.(option.value) ?? option.value}
-                          </span>
-                          <span className="font-mono text-sm text-muted-foreground">
-                            {formatNumber(option.count)}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
+                {(() => {
+                  if (props.loading) {
+                    return (
+                      <div className="grid gap-2 py-1">
+                        <Skeleton className="h-5 w-full" />
+                        <Skeleton className="h-5 w-4/5" />
+                      </div>
+                    );
+                  }
+
+                  if (section.options.length === 0) {
+                    return (
+                      <p className="py-1 text-sm text-muted-foreground">No values in this range.</p>
+                    );
+                  }
+
+                  return (
+                    <div className="grid gap-1">
+                      {section.options.map((option) => {
+                        const id = `facet-${props.storageKey}-${section.id}-${option.value}`;
+                        return (
+                          <LabelPrimitive
+                            key={option.value}
+                            htmlFor={id}
+                            className={cn(
+                              "flex cursor-pointer items-center gap-2 rounded-md px-1 py-1.5 hover:bg-control-hover",
+                              option.count === 0 &&
+                                !section.selected.includes(option.value) &&
+                                "opacity-50",
+                            )}
+                          >
+                            <Checkbox
+                              id={id}
+                              checked={section.selected.includes(option.value)}
+                              onCheckedChange={(checked) => section.onToggle(option.value, checked)}
+                            />
+                            <span className="min-w-0 flex-1 truncate" title={option.value}>
+                              {section.formatOption?.(option.value) ?? option.value}
+                            </span>
+                            <span className="font-mono text-sm text-muted-foreground">
+                              {formatNumber(option.count)}
+                            </span>
+                          </LabelPrimitive>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </AccordionContent>
             </AccordionItem>
           ))}

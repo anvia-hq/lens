@@ -16,10 +16,23 @@ class InvalidOutboxEventError extends Error {
   }
 }
 
+export type JobOutboxStore = {
+  claimJobOutbox: typeof claimJobOutbox;
+  completeJobOutbox: typeof completeJobOutbox;
+  retryJobOutbox: typeof retryJobOutbox;
+};
+
+const defaultJobOutboxStore: JobOutboxStore = {
+  claimJobOutbox,
+  completeJobOutbox,
+  retryJobOutbox,
+};
+
 type DispatcherDependencies = {
   postgres: PostgresConnection;
   queues: LensQueues;
   logger: Logger;
+  outboxStore?: Partial<JobOutboxStore>;
 };
 
 const batchSize = 50;
@@ -33,6 +46,7 @@ export function createJobOutboxDispatcher(deps: DispatcherDependencies) {
 
   const trigger = () => {
     if (stopped || inFlight !== undefined) return;
+
     inFlight = dispatchJobOutboxBatch(deps)
       .then(() => undefined)
       .catch((error: unknown) => deps.logger.error({ err: error }, "job outbox dispatch failed"))
@@ -44,6 +58,7 @@ export function createJobOutboxDispatcher(deps: DispatcherDependencies) {
   return {
     start() {
       if (timer !== undefined) return;
+
       stopped = false;
       trigger();
       timer = setInterval(trigger, pollMs);
@@ -51,10 +66,12 @@ export function createJobOutboxDispatcher(deps: DispatcherDependencies) {
     },
     async close() {
       stopped = true;
+
       if (timer !== undefined) {
         clearInterval(timer);
         timer = undefined;
       }
+
       await inFlight;
     },
   };
@@ -64,11 +81,12 @@ export async function dispatchJobOutboxBatch(
   deps: DispatcherDependencies,
   now = new Date(),
 ): Promise<number> {
-  const rows = await claimJobOutbox(deps.postgres.db, { batchSize, leaseMs, now });
+  const outbox = { ...defaultJobOutboxStore, ...deps.outboxStore };
+  const rows = await outbox.claimJobOutbox(deps.postgres.db, { batchSize, leaseMs, now });
   for (const row of rows) {
     try {
       await publishJobOutbox(deps.queues, row);
-      await completeJobOutbox(deps.postgres.db, row.id);
+      await outbox.completeJobOutbox(deps.postgres.db, row.id);
       deps.logger.info(
         { eventId: row.id, queue: row.queue, name: row.name, attempt: row.attempts },
         "job outbox event published",
@@ -76,7 +94,7 @@ export async function dispatchJobOutboxBatch(
     } catch (error) {
       if (error instanceof InvalidOutboxEventError) {
         try {
-          await completeJobOutbox(deps.postgres.db, row.id);
+          await outbox.completeJobOutbox(deps.postgres.db, row.id);
         } catch (completeError) {
           deps.logger.error(
             { err: completeError, eventId: row.id, queue: row.queue, name: row.name },
@@ -89,9 +107,10 @@ export async function dispatchJobOutboxBatch(
         );
         continue;
       }
+
       const delayMs = retryDelayMs(row.attempts);
       try {
-        await retryJobOutbox(deps.postgres.db, row.id, error, delayMs, now);
+        await outbox.retryJobOutbox(deps.postgres.db, row.id, error, delayMs, now);
       } catch (retryError) {
         deps.logger.error(
           { err: retryError, eventId: row.id, queue: row.queue, name: row.name },
@@ -124,9 +143,11 @@ async function publishJobOutbox(queues: LensQueues, row: JobOutboxRow): Promise<
     name: row.name,
     payload: row.payload,
   });
+
   if (!parsed.success) {
     throw new InvalidOutboxEventError("Invalid job outbox payload", { cause: parsed.error });
   }
+
   const event = parsed.data;
   const options = { jobId: `outbox-${row.id}` };
   switch (event.name) {
@@ -146,6 +167,6 @@ async function publishJobOutbox(queues: LensQueues, row: JobOutboxRow): Promise<
       await queues.dispatch.add(event.name, event.payload, {
         jobId: `alert-delivery-${event.payload.deliveryId}`,
       });
-      return;
+      break;
   }
 }

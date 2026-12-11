@@ -46,9 +46,7 @@ export function TraceNavigator(props: {
   );
   const branchIds = useMemo(
     () =>
-      flattenSpanForest(props.forest)
-        .filter((row) => row.hasChildren)
-        .map((row) => row.span.spanId),
+      flattenSpanForest(props.forest).flatMap((row) => (row.hasChildren ? [row.span.spanId] : [])),
     [props.forest],
   );
   const everythingCollapsed =
@@ -106,84 +104,108 @@ export function TraceNavigator(props: {
         )}
       </div>
       <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
-        {props.view === "trajectory" ? (
-          <div className="h-full min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain">
-            <TrajectoryView
-              mode="trace"
-              projectId={props.projectId ?? props.detail.summary.projectId}
-              search={props.search}
-              selectedSpanId={props.selectedSpanId}
-              turns={[trajectoryTurn]}
-              onSelectSpan={(_traceId, spanId) => props.onSelectSpan(spanId)}
-            />
-          </div>
-        ) : props.view === "graph" ? (
-          <Suspense
-            fallback={
-              <div className="grid h-full place-items-center text-base text-muted-foreground">
-                Loading graph…
+        {(() => {
+          if (props.view === "trajectory") {
+            return (
+              <div className="h-full min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain">
+                <TrajectoryView
+                  mode="trace"
+                  projectId={props.projectId ?? props.detail.summary.projectId}
+                  search={props.search}
+                  selectedSpanId={props.selectedSpanId}
+                  turns={[trajectoryTurn]}
+                  onSelectSpan={(_traceId, spanId) => props.onSelectSpan(spanId)}
+                />
               </div>
-            }
-          >
-            <TraceGraph
-              search={props.search}
-              selectedSpanId={props.selectedSpanId}
-              spans={props.detail.spans}
-              onSelectSpan={props.onSelectSpan}
-            />
-          </Suspense>
-        ) : props.search.trim().length > 0 ? (
-          <SearchResults
-            results={searchResults}
-            selectedSpanId={props.selectedSpanId}
-            onSelectSpan={props.onSelectSpan}
-            onClear={() => props.onSearchChange("")}
-          />
-        ) : rows.length === 0 ? (
-          <div className="grid h-full place-items-center p-6 text-base text-muted-foreground">
-            No spans captured
-          </div>
-        ) : props.view === "timeline" ? (
-          <SpanTimeline
-            detail={props.detail}
-            rows={rows}
-            collapsed={props.collapsed}
-            selectedSpanId={props.selectedSpanId}
-            onCollapsedChange={props.onCollapsedChange}
-            onSelectSpan={props.onSelectSpan}
-          />
-        ) : (
-          <div
-            className="h-full overflow-auto overscroll-contain px-2 py-1"
-            ref={treeRef}
-            role="tree"
-            aria-label="Span tree"
-          >
-            <div className="relative w-full" style={{ height: treeVirtualizer.getTotalSize() }}>
-              {treeVirtualizer.getVirtualItems().map((virtualRow) => {
-                const row = rows[virtualRow.index];
-                if (!row) return null;
-                return (
-                  <div
-                    className="absolute left-0 top-0 w-full"
-                    key={row.span.spanId}
-                    style={{ transform: `translateY(${virtualRow.start}px)` }}
-                  >
-                    <SpanTreeRow
-                      collapsed={props.collapsed.has(row.span.spanId)}
-                      row={row}
-                      selected={props.selectedSpanId === row.span.spanId}
-                      onSelect={() => props.onSelectSpan(row.span.spanId)}
-                      onToggle={() =>
-                        toggleCollapsed(props.collapsed, row.span.spanId, props.onCollapsedChange)
-                      }
-                    />
+            );
+          }
+
+          if (props.view === "graph") {
+            return (
+              <Suspense
+                fallback={
+                  <div className="grid h-full place-items-center text-base text-muted-foreground">
+                    Loading graph…
                   </div>
-                );
-              })}
+                }
+              >
+                <TraceGraph
+                  search={props.search}
+                  selectedSpanId={props.selectedSpanId}
+                  spans={props.detail.spans}
+                  onSelectSpan={props.onSelectSpan}
+                />
+              </Suspense>
+            );
+          }
+
+          if (props.search.trim().length > 0) {
+            return (
+              <SearchResults
+                results={searchResults}
+                selectedSpanId={props.selectedSpanId}
+                onSelectSpan={props.onSelectSpan}
+                onClear={() => props.onSearchChange("")}
+              />
+            );
+          }
+
+          if (rows.length === 0) {
+            return (
+              <div className="grid h-full place-items-center p-6 text-base text-muted-foreground">
+                No spans captured
+              </div>
+            );
+          }
+
+          if (props.view === "timeline") {
+            return (
+              <SpanTimeline
+                detail={props.detail}
+                rows={rows}
+                collapsed={props.collapsed}
+                selectedSpanId={props.selectedSpanId}
+                onCollapsedChange={props.onCollapsedChange}
+                onSelectSpan={props.onSelectSpan}
+              />
+            );
+          }
+
+          return (
+            <div
+              className="h-full overflow-auto overscroll-contain px-2 py-1"
+              ref={treeRef}
+              role="tree"
+              aria-label="Span tree"
+            >
+              <div className="relative w-full" style={{ height: treeVirtualizer.getTotalSize() }}>
+                {treeVirtualizer.getVirtualItems().map((virtualRow) => {
+                  const row = rows[virtualRow.index];
+
+                  if (!row) return null;
+
+                  return (
+                    <div
+                      className="absolute left-0 top-0 w-full"
+                      key={row.span.spanId}
+                      style={{ transform: `translateY(${virtualRow.start}px)` }}
+                    >
+                      <SpanTreeRow
+                        collapsed={props.collapsed.has(row.span.spanId)}
+                        row={row}
+                        selected={props.selectedSpanId === row.span.spanId}
+                        onSelect={() => props.onSelectSpan(row.span.spanId)}
+                        onToggle={() =>
+                          toggleCollapsed(props.collapsed, row.span.spanId, props.onCollapsedChange)
+                        }
+                      />
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
     </section>
   );

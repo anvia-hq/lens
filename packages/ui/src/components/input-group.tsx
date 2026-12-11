@@ -7,7 +7,6 @@ import type * as React from "react";
 
 function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    // This is a composite input wrapper rather than a fieldset of controls.
     <div
       data-slot="input-group"
       role="group"
@@ -45,7 +44,6 @@ function InputGroupAddon({
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof inputGroupAddonVariants>) {
   return (
-    // The pointer shortcut only redirects focus to the already keyboard-focusable input.
     <div
       role="group"
       data-slot="input-group-addon"
@@ -55,6 +53,7 @@ function InputGroupAddon({
         if ((e.target as HTMLElement).closest("button")) {
           return;
         }
+
         e.currentTarget.parentElement?.querySelector("input")?.focus();
       }}
       {...props}

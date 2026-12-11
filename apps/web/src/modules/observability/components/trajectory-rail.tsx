@@ -1,11 +1,6 @@
 import { cn } from "@lens/ui/lib/utils";
 import type { ReactNode } from "react";
 
-/**
- * A row on the trajectory rail. The connector line is drawn per row (half-height on the first
- * and last rows) so the rail reads as one continuous line through the markers, and it paints
- * above the row's hover/selected fill but below the marker.
- */
 export function RailRow(props: {
   marker: ReactNode;
   children: ReactNode;
@@ -16,7 +11,6 @@ export function RailRow(props: {
 }) {
   return (
     <li className="relative">
-      {/* Mouse convenience: the whole row selects. Keyboard users reach the row's own button. */}
       <div
         className={cn(
           "grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2.5 rounded-md px-2 py-1.5 transition-colors",

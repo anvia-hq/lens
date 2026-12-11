@@ -2,6 +2,7 @@ import { Alert, AlertDescription } from "@lens/ui/components/alert";
 import { Button } from "@lens/ui/components/button";
 import { Card, CardContent } from "@lens/ui/components/card";
 import { Field, FieldLabel } from "@lens/ui/components/field";
+import { Form } from "@lens/ui/components/form";
 import { Input } from "@lens/ui/components/input";
 import { Danger as AlertCircle, ChevronRight } from "@mynaui/icons-react";
 import { AnviaLensLogo } from "../../../components/anvia-lens-logo";
@@ -27,7 +28,7 @@ export function ProjectSetup() {
         </div>
         <Card className="w-full py-8">
           <CardContent className="px-8">
-            <form className="grid gap-4" onSubmit={setup.submit}>
+            <Form className="grid gap-4" onSubmit={setup.submit}>
               <Field>
                 <FieldLabel htmlFor="setup-name">Name</FieldLabel>
                 <Input
@@ -47,7 +48,7 @@ export function ProjectSetup() {
               <Button type="submit">
                 Continue <ChevronRight />
               </Button>
-            </form>
+            </Form>
           </CardContent>
         </Card>
       </div>

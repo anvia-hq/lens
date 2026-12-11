@@ -230,7 +230,10 @@ function EntityLink(props: { projectId: string; id: string; kind: "trace" | "run
 
 function payloadStatusMessage(status: EvaluationResult["payloadStatus"]): string {
   if (status === "size_limit") return "The evaluation payload exceeded the capture-size limit.";
+
   if (status === "serialization_error") return "The evaluation payload could not be serialized.";
+
   if (status === "captured") return "No payload data was included with this result.";
+
   return "Evaluation payload capture was not enabled for this result.";
 }

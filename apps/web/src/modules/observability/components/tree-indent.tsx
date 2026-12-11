@@ -28,17 +28,23 @@ export function TreeIndent({ row, collapsed }: { row: FlatSpanNode; collapsed: b
             />
           ) : null,
         )}
-      {row.depth > 0 ? (
-        row.isLastSibling ? (
-          <span
-            className="absolute top-0 h-1/2 rounded-bl-sm border-b border-l border-border"
-            data-tree-line="elbow"
-            style={{
-              left: `${(visualDepth - 1) * slot + 10}px`,
-              width: `${slot}px`,
-            }}
-          />
-        ) : (
+      {(() => {
+        if (row.depth <= 0) return null;
+
+        if (row.isLastSibling) {
+          return (
+            <span
+              className="absolute top-0 h-1/2 rounded-bl-sm border-b border-l border-border"
+              data-tree-line="elbow"
+              style={{
+                left: `${(visualDepth - 1) * slot + 10}px`,
+                width: `${slot}px`,
+              }}
+            />
+          );
+        }
+
+        return (
           <>
             <span
               className="absolute inset-y-0 w-px bg-border"
@@ -51,8 +57,8 @@ export function TreeIndent({ row, collapsed }: { row: FlatSpanNode; collapsed: b
               style={{ left: `${(visualDepth - 1) * slot + 10}px`, width: `${slot}px` }}
             />
           </>
-        )
-      ) : null}
+        );
+      })()}
       {row.hasChildren && !collapsed ? (
         <span
           className="absolute bottom-0 w-px bg-border"

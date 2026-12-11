@@ -48,9 +48,11 @@ try {
       metadata: { ticketId: "TICKET-1001", synthetic: true },
     },
   });
+
   if (response.type !== "response") {
     throw new Error(`Agent did not produce a response: ${response.type}`);
   }
+
   await tracing.flush();
 
   console.log(response.output);

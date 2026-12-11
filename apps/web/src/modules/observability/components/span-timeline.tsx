@@ -1,5 +1,6 @@
 import type { TraceDetail } from "@lens/contracts";
 import { Badge } from "@lens/ui/components/badge";
+import { ButtonPrimitive } from "@lens/ui/components/button";
 import { cn } from "@lens/ui/lib/utils";
 import { ChevronRight } from "@mynaui/icons-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -15,6 +16,26 @@ import {
 } from "../utils/trace-detail";
 import { observeVirtualElementRect } from "../utils/virtualization";
 import { TreeIndent } from "./tree-indent";
+
+function renderTimelineStatusBadge(provisional: boolean, status: string) {
+  if (provisional) {
+    return (
+      <Badge className="my-auto h-4 shrink-0 px-1 text-xs leading-none" variant="secondary">
+        RUNNING
+      </Badge>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <Badge className="my-auto h-4 shrink-0 px-1 text-xs leading-none" variant="destructive">
+        ERROR
+      </Badge>
+    );
+  }
+
+  return null;
+}
 
 export function SpanTimeline(props: {
   detail: TraceDetail;
@@ -66,7 +87,9 @@ export function SpanTimeline(props: {
         <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((virtualRow) => {
             const row = props.rows[virtualRow.index];
+
             if (!row) return null;
+
             const position = spanTimelinePosition(row.span, bounds);
             const selected = props.selectedSpanId === row.span.spanId;
             const isCollapsed = props.collapsed.has(row.span.spanId);
@@ -87,7 +110,7 @@ export function SpanTimeline(props: {
                     selected ? "bg-row-active" : "bg-background/95 group-hover/timeline:bg-muted",
                   )}
                 >
-                  <button
+                  <ButtonPrimitive
                     className="flex min-w-0 flex-1 items-stretch text-left"
                     disabled={row.provisional}
                     title={
@@ -102,24 +125,10 @@ export function SpanTimeline(props: {
                     <span className="min-w-0 flex-1 truncate py-2 pr-1 text-xs font-medium">
                       {row.span.name}
                     </span>
-                    {row.provisional ? (
-                      <Badge
-                        className="my-auto h-4 shrink-0 px-1 text-xs leading-none"
-                        variant="secondary"
-                      >
-                        RUNNING
-                      </Badge>
-                    ) : row.span.status === "error" ? (
-                      <Badge
-                        className="my-auto h-4 shrink-0 px-1 text-xs leading-none"
-                        variant="destructive"
-                      >
-                        ERROR
-                      </Badge>
-                    ) : null}
-                  </button>
+                    {renderTimelineStatusBadge(row.provisional, row.span.status)}
+                  </ButtonPrimitive>
                   {row.hasChildren ? (
-                    <button
+                    <ButtonPrimitive
                       aria-expanded={!isCollapsed}
                       aria-label={
                         isCollapsed ? `Expand ${row.span.name}` : `Collapse ${row.span.name}`
@@ -133,10 +142,10 @@ export function SpanTimeline(props: {
                       <ChevronRight
                         className={cn("size-3 transition-transform", !isCollapsed && "rotate-90")}
                       />
-                    </button>
+                    </ButtonPrimitive>
                   ) : null}
                 </div>
-                <button
+                <ButtonPrimitive
                   className="relative text-left"
                   disabled={row.provisional}
                   title={`${row.span.name}: ${formatDuration(spanDurationMs(row.span))}`}
@@ -152,7 +161,7 @@ export function SpanTimeline(props: {
                     data-timeline-bar={row.span.spanId}
                     style={{ left: `${position.left}px`, width: `${position.width}px` }}
                   />
-                </button>
+                </ButtonPrimitive>
               </div>
             );
           })}

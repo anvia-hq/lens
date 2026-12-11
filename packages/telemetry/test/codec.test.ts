@@ -290,7 +290,6 @@ describe("OTLP codecs", () => {
     expect(Object.prototype.hasOwnProperty.call(payload, "__proto__")).toBe(true);
     expect(payload["__proto__"]).toBe("safe");
 
-    // 0x1_0000_0008 (varint > 32-bit tag that would wrap to field 1, wire 0)
     expect(() =>
       decodeOtlpRequest(Uint8Array.of(0x88, 0x80, 0x80, 0x80, 0x10), "application/x-protobuf"),
     ).toThrow("Invalid protobuf tag");

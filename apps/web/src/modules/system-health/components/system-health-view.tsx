@@ -71,25 +71,41 @@ export function SystemHealthView({ state }: { state: SystemHealthState }) {
       }
     >
       {state.health.isError ? <ErrorAlert error={state.health.error} /> : null}
-      {!value && state.health.isLoading ? (
-        <Card>
-          <CardContent className="flex items-center gap-3 p-6 text-base text-muted-foreground">
-            <Activity className="size-5 animate-pulse" /> Checking system health…
-          </CardContent>
-        </Card>
-      ) : value ? (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>{overallMessage(value)}</span>
-            <span>Updated {new Date(value.sampledAt).toLocaleTimeString()}</span>
-          </div>
-          <MachineSection machine={value.machine} />
-          <IngestionSection ingestion={value.ingestion} />
-          <ServicesSection value={value} />
-          <QueuesSection value={value} />
-        </>
-      ) : null}
+      <SystemHealthBody value={value} isLoading={state.health.isLoading} />
     </Page>
+  );
+}
+
+function SystemHealthBody({
+  value,
+  isLoading,
+}: {
+  value: SystemHealth | undefined;
+  isLoading: boolean;
+}) {
+  if (!value && isLoading) {
+    return (
+      <Card>
+        <CardContent className="flex items-center gap-3 p-6 text-base text-muted-foreground">
+          <Activity className="size-5 animate-pulse" /> Checking system health…
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!value) return null;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>{overallMessage(value)}</span>
+        <span>Updated {new Date(value.sampledAt).toLocaleTimeString()}</span>
+      </div>
+      <MachineSection machine={value.machine} />
+      <IngestionSection ingestion={value.ingestion} />
+      <ServicesSection value={value} />
+      <QueuesSection value={value} />
+    </>
   );
 }
 
@@ -198,12 +214,10 @@ function ServicesSection({ value }: { value: SystemHealth }) {
     },
     {
       name: "Redis",
-      detail:
-        value.services.redis.usedMemoryBytes === null
-          ? "Memory unavailable"
-          : value.services.redis.maxMemoryBytes === null
-            ? `${formatBytes(value.services.redis.usedMemoryBytes)} used · no configured limit`
-            : `${formatBytes(value.services.redis.usedMemoryBytes)} / ${formatBytes(value.services.redis.maxMemoryBytes)}`,
+      detail: formatRedisMemoryDetail(
+        value.services.redis.usedMemoryBytes,
+        value.services.redis.maxMemoryBytes,
+      ),
       ...value.services.redis,
     },
     {
@@ -314,25 +328,13 @@ function IngestionSection({ ingestion }: { ingestion: SystemHealth["ingestion"] 
           icon={<Hourglass />}
           label="Last event received"
           percent={null}
-          value={
-            ingestion.staleSeconds === null
-              ? "Never"
-              : ingestion.lastEventAt
-                ? new Date(ingestion.lastEventAt).toLocaleTimeString()
-                : "Unknown"
-          }
+          value={formatLastEventValue(ingestion.staleSeconds, ingestion.lastEventAt)}
           detail={
             ingestion.staleSeconds === null
               ? "No telemetry has arrived yet"
               : `${formatAge(ingestion.staleSeconds)} ago`
           }
-          status={
-            ingestion.staleSeconds === null
-              ? ingestion.status
-              : ingestion.staleSeconds >= 3_600
-                ? "warning"
-                : "healthy"
-          }
+          status={lastEventStatus(ingestion.staleSeconds, ingestion.status)}
         />
         <ResourceCard
           icon={<Cpu />}
@@ -344,13 +346,7 @@ function IngestionSection({ ingestion }: { ingestion: SystemHealth["ingestion"] 
               ? `Oldest waiting ${queue.oldestWaitingSeconds === null ? "—" : formatAge(queue.oldestWaitingSeconds)} · ${queue.failed} failed`
               : "Queue metrics are unavailable"
           }
-          status={
-            queue && (queue.oldestWaitingSeconds ?? 0) >= 60
-              ? queue.oldestWaitingSeconds !== null && queue.oldestWaitingSeconds >= 300
-                ? "critical"
-                : "warning"
-              : "healthy"
-          }
+          status={ingestQueueStatus(queue)}
         />
       </div>
       <Card className="py-0">
@@ -382,8 +378,11 @@ function IngestionSection({ ingestion }: { ingestion: SystemHealth["ingestion"] 
 
 function formatAge(seconds: number): string {
   if (seconds >= 86_400) return `${Math.floor(seconds / 86_400)}d`;
+
   if (seconds >= 3_600) return `${Math.floor(seconds / 3_600)}h`;
+
   if (seconds >= 60) return `${Math.floor(seconds / 60)}m`;
+
   return `${seconds}s`;
 }
 
@@ -443,14 +442,26 @@ function machineResourceCardClass(index: number, count: number): string {
   const lastPairOnDesktop = count % 3 === 2 && index >= count - 2;
   const lastAloneOnDesktop = count % 3 === 1 && index === count - 1;
   const lastAloneOnTablet = count % 2 === 1 && index === count - 1;
-  return cn(
-    lastAloneOnTablet && "sm:col-span-2",
-    lastPairOnDesktop
-      ? "lg:col-span-3"
-      : lastAloneOnDesktop
-        ? "lg:col-span-2 lg:col-start-3"
-        : "lg:col-span-2",
-  );
+  let desktopSpanClass = "lg:col-span-2";
+
+  if (lastPairOnDesktop) {
+    desktopSpanClass = "lg:col-span-3";
+  } else if (lastAloneOnDesktop) {
+    desktopSpanClass = "lg:col-span-2 lg:col-start-3";
+  }
+
+  return cn(lastAloneOnTablet && "sm:col-span-2", desktopSpanClass);
+}
+
+function capacityStatus(
+  kind: "disk" | "informational" | "memory",
+  usagePercent: number,
+): SystemHealthStatus {
+  if (kind === "disk") return diskStatus(usagePercent);
+
+  if (kind === "memory") return memoryStatus(usagePercent);
+
+  return "healthy";
 }
 
 function CapacityCard({
@@ -473,13 +484,7 @@ function CapacityCard({
       percent={capacity.usagePercent}
       value={formatPercent(capacity.usagePercent)}
       detail={`${formatBytes(capacity.usedBytes)} / ${formatBytes(capacity.totalBytes)}${detailSuffix ? ` · ${detailSuffix}` : ""}`}
-      status={
-        kind === "disk"
-          ? diskStatus(capacity.usagePercent)
-          : kind === "memory"
-            ? memoryStatus(capacity.usagePercent)
-            : "healthy"
-      }
+      status={capacityStatus(kind, capacity.usagePercent)}
     />
   );
 }
@@ -514,14 +519,7 @@ function ResourceCard({
           {percent === null ? null : (
             <div className="h-1.5 overflow-hidden rounded-full bg-muted">
               <div
-                className={cn(
-                  "h-full rounded-full transition-[width]",
-                  status === "critical"
-                    ? "bg-status-error"
-                    : status === "warning"
-                      ? "bg-status-warning"
-                      : "bg-primary",
-                )}
+                className={cn("h-full rounded-full transition-[width]", resourceBarClass(status))}
                 style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
               />
             </div>
@@ -543,6 +541,7 @@ function StatusBadge({
   if (status === "healthy" && !compact) {
     return <SemanticStatusBadge tone="success">Healthy</SemanticStatusBadge>;
   }
+
   return (
     <Badge
       variant="outline"
@@ -556,19 +555,7 @@ function StatusBadge({
     >
       {compact ? <span className="sr-only">{statusLabel(status)}</span> : statusLabel(status)}
       {compact ? (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "size-1.5 rounded-full",
-            status === "healthy"
-              ? "bg-status-success"
-              : status === "warning"
-                ? "bg-status-warning"
-                : status === "critical"
-                  ? "bg-status-error"
-                  : "bg-muted-foreground",
-          )}
-        />
+        <span aria-hidden="true" className={cn("size-1.5 rounded-full", statusDotClass(status))} />
       ) : null}
     </Badge>
   );
@@ -576,26 +563,100 @@ function StatusBadge({
 
 function statusLabel(status: SystemHealthStatus): string {
   if (status === "not_configured") return "Not configured";
+
   return `${status.charAt(0).toUpperCase()}${status.slice(1)}`;
 }
 
 function overallMessage(value: SystemHealth): string {
   if (value.overall === "critical") return "Immediate attention is required.";
+
   if (value.overall === "warning") return "One or more resources need attention.";
+
   return "All monitored systems are operating normally.";
+}
+
+function formatRedisMemoryDetail(
+  usedMemoryBytes: number | null,
+  maxMemoryBytes: number | null,
+): string {
+  if (usedMemoryBytes === null) return "Memory unavailable";
+
+  if (maxMemoryBytes === null) {
+    return `${formatBytes(usedMemoryBytes)} used · no configured limit`;
+  }
+
+  return `${formatBytes(usedMemoryBytes)} / ${formatBytes(maxMemoryBytes)}`;
+}
+
+function formatLastEventValue(staleSeconds: number | null, lastEventAt: string | null): string {
+  if (staleSeconds === null) return "Never";
+
+  if (lastEventAt) return new Date(lastEventAt).toLocaleTimeString();
+
+  return "Unknown";
+}
+
+function lastEventStatus(
+  staleSeconds: number | null,
+  fallbackStatus: SystemHealthStatus,
+): SystemHealthStatus {
+  if (staleSeconds === null) return fallbackStatus;
+
+  return staleSeconds >= 3_600 ? "warning" : "healthy";
+}
+
+function ingestQueueStatus(queue: SystemHealth["ingestion"]["queue"]): SystemHealthStatus {
+  if (!queue || (queue.oldestWaitingSeconds ?? 0) < 60) return "healthy";
+
+  if (queue.oldestWaitingSeconds !== null && queue.oldestWaitingSeconds >= 300) {
+    return "critical";
+  }
+
+  return "warning";
+}
+
+function resourceBarClass(status: SystemHealthStatus): string {
+  if (status === "critical") return "bg-status-error";
+
+  if (status === "warning") return "bg-status-warning";
+
+  return "bg-primary";
+}
+
+function statusDotClass(status: SystemHealthStatus): string {
+  if (status === "healthy") return "bg-status-success";
+
+  if (status === "warning") return "bg-status-warning";
+
+  if (status === "critical") return "bg-status-error";
+
+  return "bg-muted-foreground";
 }
 
 function cpuStatus(percent: number | null): SystemHealthStatus {
   if (percent === null) return "healthy";
-  return percent >= 95 ? "critical" : percent >= 85 ? "warning" : "healthy";
+
+  if (percent >= 95) return "critical";
+
+  if (percent >= 85) return "warning";
+
+  return "healthy";
 }
 
 function memoryStatus(percent: number): SystemHealthStatus {
-  return percent >= 90 ? "critical" : percent >= 80 ? "warning" : "healthy";
+  if (percent >= 90) return "critical";
+
+  if (percent >= 80) return "warning";
+
+  return "healthy";
 }
 
 function diskStatus(percent: number): SystemHealthStatus {
-  return percent >= 90 ? "critical" : percent >= 80 ? "warning" : "healthy";
+  if (percent >= 90) return "critical";
+
+  if (percent >= 80) return "warning";
+
+  return "healthy";
 }
 
 function formatPercent(value: number): string {
@@ -604,6 +665,7 @@ function formatPercent(value: number): string {
 
 function formatBytes(value: number): string {
   if (value <= 0) return "0 B";
+
   const units = ["B", "KiB", "MiB", "GiB", "TiB"];
   const index = Math.min(units.length - 1, Math.floor(Math.log(value) / Math.log(1024)));
   const amount = value / 1024 ** index;
@@ -613,7 +675,9 @@ function formatBytes(value: number): string {
 function formatUptime(seconds: number): string {
   const days = Math.floor(seconds / 86_400);
   const hours = Math.floor((seconds % 86_400) / 3_600);
+
   if (days > 0) return `${days}d ${hours}h`;
+
   const minutes = Math.floor((seconds % 3_600) / 60);
   return `${hours}h ${minutes}m`;
 }

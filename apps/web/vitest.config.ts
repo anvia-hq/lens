@@ -2,10 +2,10 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
+    environment: "happy-dom",
     coverage: {
       provider: "v8",
-      // Keep transformation and formatting logic on a strict ratchet while component behavior is
-      // exercised by the colocated request/render tests.
+
       include: [
         "src/utils/format.ts",
         "src/modules/projects/utils.ts",

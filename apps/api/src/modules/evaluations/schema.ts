@@ -73,8 +73,6 @@ export const evaluationQuerySchema = z
 
 export const evaluationOverviewQuerySchema = z
   .object({
-    // Declared first so an invalid range is reported before filter issues,
-    // matching the previous range-then-filters check order.
     range: firstValue(metricsRangeSchema.default("24h")),
     from: isoDate("from"),
     to: isoDate("to"),
@@ -105,7 +103,5 @@ export const evaluationOverviewQuerySchema = z
       sources: value.source,
       traceId: value.traceId,
       search: value.search,
-      // from/to stay preset-controlled: queryEvaluationOverview derives them
-      // from the range.
     }),
   );

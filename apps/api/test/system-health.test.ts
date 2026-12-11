@@ -1,34 +1,29 @@
 import type { SystemMonitorSnapshot } from "@lens/contracts";
-import {
-  queryClickHouseCapacity,
-  queryIngestionThroughput,
-  queryPostgresDatabaseBytes,
-} from "@lens/db";
-import { listWorkerHeartbeats, queryQueueHealth } from "@lens/queue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readIngestionRejections } from "../src/modules/ingestion/counters.js";
 import {
   collectSystemHealth,
   cpuStatus,
   fetchMonitorSnapshot,
   memoryStatus,
+  type SystemHealthOverrides,
 } from "../src/modules/system/health.js";
 import type { ApiDependencies } from "../src/utils/types.js";
 
-vi.mock("@lens/db", () => ({
-  queryClickHouseCapacity: vi.fn(),
-  queryPostgresDatabaseBytes: vi.fn(),
-  queryIngestionThroughput: vi.fn(),
-}));
+const queryClickHouseCapacity = vi.fn();
+const queryPostgresDatabaseBytes = vi.fn();
+const queryIngestionThroughput = vi.fn();
+const listWorkerHeartbeats = vi.fn();
+const queryQueueHealth = vi.fn();
+const readIngestionRejections = vi.fn();
 
-vi.mock("@lens/queue", () => ({
-  listWorkerHeartbeats: vi.fn(),
-  queryQueueHealth: vi.fn(),
-}));
-
-vi.mock("../src/modules/ingestion/counters.js", () => ({
-  readIngestionRejections: vi.fn(),
-}));
+const overrides: SystemHealthOverrides = {
+  queryClickHouseCapacity: queryClickHouseCapacity as never,
+  queryPostgresDatabaseBytes: queryPostgresDatabaseBytes as never,
+  queryIngestionThroughput: queryIngestionThroughput as never,
+  listWorkerHeartbeats: listWorkerHeartbeats as never,
+  queryQueueHealth: queryQueueHealth as never,
+  readIngestionRejections: readIngestionRejections as never,
+};
 
 const monitorSnapshot: SystemMonitorSnapshot = {
   version: 1,
@@ -42,20 +37,20 @@ const monitorSnapshot: SystemMonitorSnapshot = {
 
 beforeEach(() => {
   vi.restoreAllMocks();
-  vi.mocked(queryPostgresDatabaseBytes).mockResolvedValue(100);
-  vi.mocked(queryClickHouseCapacity).mockResolvedValue({
+  queryPostgresDatabaseBytes.mockReset().mockResolvedValue(100);
+  queryClickHouseCapacity.mockReset().mockResolvedValue({
     databaseBytes: 200,
     disks: [{ name: "default", path: "/clickhouse", totalBytes: 1000, availableBytes: 400 }],
   });
-  vi.mocked(queryIngestionThroughput).mockResolvedValue({
+  queryIngestionThroughput.mockReset().mockResolvedValue({
     lastEventAt: new Date().toISOString(),
     spansLastHour: 120,
     spansLast24h: 4_800,
     activeProjects24h: 2,
   });
-  vi.mocked(readIngestionRejections).mockResolvedValue([]);
-  vi.mocked(listWorkerHeartbeats).mockResolvedValue(["2026-08-17T00:00:00.000Z"]);
-  vi.mocked(queryQueueHealth).mockResolvedValue([
+  readIngestionRejections.mockReset().mockResolvedValue([]);
+  listWorkerHeartbeats.mockReset().mockResolvedValue(["2026-08-17T00:00:00.000Z"]);
+  queryQueueHealth.mockReset().mockResolvedValue([
     {
       name: "Trace ingestion",
       waiting: 1,
@@ -78,7 +73,7 @@ afterEach(() => {
 describe("system health aggregation", () => {
   it("returns a complete healthy snapshot", async () => {
     await expect(fetchMonitorSnapshot("http://monitor:3100")).resolves.toEqual(monitorSnapshot);
-    const health = await collectSystemHealth(dependencies());
+    const health = await collectSystemHealth(dependencies(), overrides);
 
     expect(health.machine.status).toBe("healthy");
     expect(health.services.postgres.status).toBe("healthy");
@@ -102,20 +97,20 @@ describe("system health aggregation", () => {
   });
 
   it("warns when telemetry ingestion goes stale", async () => {
-    vi.mocked(queryIngestionThroughput).mockResolvedValueOnce({
+    queryIngestionThroughput.mockResolvedValueOnce({
       lastEventAt: new Date(Date.now() - 4 * 3_600_000).toISOString(),
       spansLastHour: 0,
       spansLast24h: 50,
       activeProjects24h: 1,
     });
-    const health = await collectSystemHealth(dependencies());
+    const health = await collectSystemHealth(dependencies(), overrides);
     expect(health.ingestion.status).toBe("warning");
     expect(health.ingestion.message).toContain("No telemetry received");
     expect(health.overall).toBe("warning");
   });
 
   it("goes critical when the ingest queue is backing up", async () => {
-    vi.mocked(queryQueueHealth).mockResolvedValueOnce([
+    queryQueueHealth.mockResolvedValueOnce([
       {
         name: "Trace ingestion",
         waiting: 500,
@@ -125,16 +120,16 @@ describe("system health aggregation", () => {
         oldestWaitingSeconds: 600,
       },
     ]);
-    const health = await collectSystemHealth(dependencies());
+    const health = await collectSystemHealth(dependencies(), overrides);
     expect(health.ingestion.status).toBe("critical");
     expect(health.ingestion.queue?.oldestWaitingSeconds).toBe(600);
     expect(health.overall).toBe("critical");
   });
 
   it("keeps partial results and marks required failures critical", async () => {
-    vi.mocked(queryPostgresDatabaseBytes).mockRejectedValueOnce(new Error("down"));
-    vi.mocked(listWorkerHeartbeats).mockResolvedValueOnce([]);
-    const health = await collectSystemHealth(dependencies({ monitorUrl: undefined }));
+    queryPostgresDatabaseBytes.mockRejectedValueOnce(new Error("down"));
+    listWorkerHeartbeats.mockResolvedValueOnce([]);
+    const health = await collectSystemHealth(dependencies({ monitorUrl: undefined }), overrides);
 
     expect(health.overall).toBe("critical");
     expect(health.machine.status).toBe("not_configured");
@@ -180,7 +175,7 @@ describe("system health aggregation", () => {
       }),
     );
 
-    const health = await collectSystemHealth(dependencies());
+    const health = await collectSystemHealth(dependencies(), overrides);
 
     expect(health.machine.status).toBe("critical");
     expect(health.machine.snapshot?.disks).toEqual([monitorSnapshot.disk, dockerDisk]);
@@ -189,14 +184,14 @@ describe("system health aggregation", () => {
   it("aborts a database probe when its deadline expires", async () => {
     vi.useFakeTimers();
     let probeSignal: AbortSignal | undefined;
-    vi.mocked(queryPostgresDatabaseBytes).mockImplementationOnce((_sql, signal) => {
+    queryPostgresDatabaseBytes.mockImplementationOnce((_sql: unknown, signal?: AbortSignal) => {
       probeSignal = signal;
       return new Promise((_, reject) => {
         signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
       });
     });
 
-    const collecting = collectSystemHealth(dependencies());
+    const collecting = collectSystemHealth(dependencies(), overrides);
     await vi.advanceTimersByTimeAsync(2_000);
     const health = await collecting;
 
@@ -207,14 +202,16 @@ describe("system health aggregation", () => {
   it("forwards the probe abort signal to ClickHouse ingestion throughput queries", async () => {
     vi.useFakeTimers();
     let throughputSignal: AbortSignal | undefined;
-    vi.mocked(queryIngestionThroughput).mockImplementationOnce((_client, _now, signal) => {
-      throughputSignal = signal;
-      return new Promise((_, reject) => {
-        signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
-      });
-    });
+    queryIngestionThroughput.mockImplementationOnce(
+      (_client: unknown, _now: unknown, signal?: AbortSignal) => {
+        throughputSignal = signal;
+        return new Promise((_, reject) => {
+          signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+        });
+      },
+    );
 
-    const collecting = collectSystemHealth(dependencies());
+    const collecting = collectSystemHealth(dependencies(), overrides);
     await vi.advanceTimersByTimeAsync(2_000);
     const health = await collecting;
 

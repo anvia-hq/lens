@@ -1,13 +1,30 @@
-// @vitest-environment happy-dom
-
+import { toast } from "@lens/ui/components/toast";
 import { act, cleanup, renderHook } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ProjectWithRole } from "../types";
 import { useConnect } from "./use-connect";
+import { ProjectContext } from "./use-project";
 
-vi.mock("../utils", () => ({ notify: vi.fn() }));
-vi.mock("./use-project", () => ({
-  useProject: () => ({ project: { id: "project-alpha", name: "Alpha" } }),
-}));
+const project: ProjectWithRole = {
+  id: "project-alpha",
+  teamId: "anvia-lens",
+  name: "Alpha",
+  slug: "alpha",
+  state: "active",
+  settings: { retentionDays: 30 },
+  createdAt: "2026-08-06T00:00:00.000Z",
+  updatedAt: "2026-08-06T00:00:00.000Z",
+  role: "owner",
+};
+
+function wrapper({ children }: { children: ReactNode }) {
+  return (
+    <ProjectContext.Provider value={{ project, projects: [project] }}>
+      {children}
+    </ProjectContext.Provider>
+  );
+}
 
 afterEach(() => {
   cleanup();
@@ -17,7 +34,7 @@ afterEach(() => {
 
 describe("useConnect", () => {
   it("provides the current Lens client and Agent instrumentation APIs", () => {
-    const { result } = renderHook(() => useConnect());
+    const { result } = renderHook(() => useConnect(), { wrapper });
     const snippet = result.current.snippets.anvia;
 
     expect(snippet).toContain('import { Agent } from "@anvia/core/agent";');
@@ -34,7 +51,7 @@ describe("useConnect", () => {
   });
 
   it("generates a trace and closes telemetry even when generation fails", () => {
-    const { result } = renderHook(() => useConnect());
+    const { result } = renderHook(() => useConnect(), { wrapper });
     const snippet = result.current.snippets.anvia;
 
     expect(snippet).toMatch(/try \{\s*const result = await agent\.generate\(/);
@@ -44,13 +61,19 @@ describe("useConnect", () => {
 
   it("copies the Anvia snippet and resets the copied state", async () => {
     vi.useFakeTimers();
+    const toastSpy = vi.spyOn(toast, "add").mockImplementation(() => "");
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
-    const { result } = renderHook(() => useConnect());
+    const { result } = renderHook(() => useConnect(), { wrapper });
     const snippet = result.current.snippets.anvia;
 
     await act(() => result.current.copy("anvia", snippet));
 
     expect(writeText).toHaveBeenCalledWith(snippet);
+    expect(toastSpy).toHaveBeenCalledWith({
+      title: "Copied to clipboard",
+      type: "success",
+      priority: "low",
+    });
     expect(result.current.copied).toBe("anvia");
     act(() => vi.advanceTimersByTime(1500));
     expect(result.current.copied).toBeNull();

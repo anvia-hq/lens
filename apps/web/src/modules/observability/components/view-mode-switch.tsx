@@ -1,3 +1,4 @@
+import { ButtonPrimitive } from "@lens/ui/components/button";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import {
@@ -21,12 +22,16 @@ export function ViewModeSwitch(props: {
   allowGraph?: boolean;
   onChange: (view: TraceSpanView) => void;
 }) {
-  const modes = [
+  const modes: Array<readonly [TraceSpanView, typeof Activity]> = [
     ["trajectory", Activity],
     ["tree", ListTree],
     ["timeline", GanttChartSquare],
-    ...(props.allowGraph === false ? [] : [["graph", FlowArrow] as const]),
-  ] as const;
+  ];
+
+  if (props.allowGraph !== false) {
+    modes.push(["graph", FlowArrow]);
+  }
+
   return (
     <div className="flex h-8 shrink-0 items-center rounded-md border bg-muted/50 p-0.5">
       {modes.map(([view, Icon]) => (
@@ -36,7 +41,7 @@ export function ViewModeSwitch(props: {
           label={`${labelText(view)} view`}
           side="bottom"
         >
-          <button
+          <ButtonPrimitive
             aria-label={`${labelText(view)} view`}
             aria-pressed={props.value === view}
             className={cn(
@@ -48,7 +53,7 @@ export function ViewModeSwitch(props: {
           >
             <Icon className="size-3.5" />
             <span className="hidden xl:inline">{labelText(view)}</span>
-          </button>
+          </ButtonPrimitive>
         </WithTooltip>
       ))}
     </div>

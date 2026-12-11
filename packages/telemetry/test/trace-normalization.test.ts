@@ -48,12 +48,17 @@ function normalize(
     ),
     "application/json",
   );
-  return normalizeOtlpRequest(request, {
+  const options: Parameters<typeof normalizeOtlpRequest>[1] = {
     projectId: "00000000-0000-0000-0000-000000000001",
     retentionDays: 30,
     now,
-    ...(redactionPatterns === undefined ? {} : { additionalRedactionPatterns: redactionPatterns }),
-  });
+  };
+
+  if (redactionPatterns !== undefined) {
+    options.additionalRedactionPatterns = redactionPatterns;
+  }
+
+  return normalizeOtlpRequest(request, options);
 }
 
 describe("trace normalization", () => {
@@ -236,7 +241,7 @@ describe("trace normalization", () => {
     ]) {
       expect(normalize(attributes, placeholder).spans[0]?.parentSpanId).toBeNull();
     }
-    // Only Anvia run spans used the placeholder; any other span keeps its parent.
+
     expect(
       normalize({ "anvia.generation.turn": { intValue: 1 } }, placeholder).spans[0]?.parentSpanId,
     ).toBe("0000000000000001");
@@ -272,8 +277,7 @@ describe("trace normalization", () => {
                       traceId,
                       spanId: "8899aabbccddeeff",
                       name: "far-future.span",
-                      // Year 3000: beyond the DateTime64(9) maximum of
-                      // 2262-04-11T23:47:16.854775807Z.
+
                       startTimeUnixNano: "32536848000000000000",
                       endTimeUnixNano: "32536848000123000000",
                     },

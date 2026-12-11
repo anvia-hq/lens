@@ -2,6 +2,7 @@ import { Alert, AlertDescription } from "@lens/ui/components/alert";
 import { Button } from "@lens/ui/components/button";
 import { Card, CardContent } from "@lens/ui/components/card";
 import { Field, FieldLabel } from "@lens/ui/components/field";
+import { Form } from "@lens/ui/components/form";
 import { Input } from "@lens/ui/components/input";
 import { Danger as AlertCircle, ChevronRight, Key as KeyRound } from "@mynaui/icons-react";
 import { AnviaLensLogo } from "../../../components/anvia-lens-logo";
@@ -40,7 +41,7 @@ export function AuthForm({ state }: { state: AuthFormState }) {
         </Alert>
       ) : null}
       {passwordLoginEnabled ? (
-        <form className="grid gap-4" onSubmit={state.submit}>
+        <Form className="grid gap-4" onSubmit={state.submit}>
           {state.mode === "bootstrap" ? (
             <Field>
               <FieldLabel htmlFor="auth-name">Name</FieldLabel>
@@ -98,7 +99,7 @@ export function AuthForm({ state }: { state: AuthFormState }) {
             {state.mode === "login" ? "Sign in" : "Create owner account"}
             <ChevronRight />
           </Button>
-        </form>
+        </Form>
       ) : null}
       {!oidc && !passwordLoginEnabled ? (
         <Alert variant="destructive">

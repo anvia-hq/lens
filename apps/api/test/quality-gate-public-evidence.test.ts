@@ -2,22 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ApiDependencies } from "../src/utils/types.js";
 import { createPublicQualityGatesRouter } from "../src/modules/quality-gates/public-router.js";
 
-const mocks = vi.hoisted(() => ({ aggregate: vi.fn(), full: vi.fn(), gate: vi.fn() }));
-vi.mock("@lens/db", () => ({
-  compareEvaluationRunAggregates: mocks.aggregate,
-  compareEvaluationRuns: mocks.full,
-  getQualityGate: mocks.gate,
-}));
-vi.mock("../src/modules/ingestion/services.js", () => ({
-  authenticateIngestionKey: vi.fn(async () => ({
-    apiKeyId: "key",
-    project: { id: "project", state: "active" },
-  })),
-  recordProjectKeyUsage: vi.fn(),
-}));
-vi.mock("../src/modules/alerts/events.js", () => ({
-  recordQualityGateAlert: vi.fn(async () => {}),
-}));
+const mocks = { aggregate: vi.fn(), full: vi.fn(), gate: vi.fn() };
 
 const evidence = { minimumValidCases: 100, maxInvalidRate: 0, maxUnknownRate: 0 };
 const rule = {
@@ -76,7 +61,19 @@ describe("public quality gate evidence", () => {
       logger: { warn: vi.fn() },
       config: { INGESTION_KEY_PEPPER: "test-pepper", OTLP_RATE_LIMIT_PER_MINUTE: 600 },
     } as unknown as ApiDependencies;
-    const app = createPublicQualityGatesRouter(deps);
+    const app = createPublicQualityGatesRouter(deps, {
+      authenticateIngestionKey: vi.fn(async () => ({
+        apiKeyId: "key",
+        project: { id: "project", state: "active" },
+      })) as never,
+      recordProjectKeyUsage: vi.fn() as never,
+      recordQualityGateAlert: vi.fn(async () => {}) as never,
+      check: {
+        compareEvaluationRunAggregates: mocks.aggregate as never,
+        compareEvaluationRuns: mocks.full as never,
+        getQualityGate: mocks.gate as never,
+      },
+    });
     const response = await app.request(`/${gateId}/evaluate`, {
       method: "POST",
       headers: {

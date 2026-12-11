@@ -31,7 +31,9 @@ export async function claimJobOutbox(
       .orderBy(asc(jobOutbox.createdAt), asc(jobOutbox.id))
       .limit(options.batchSize)
       .for("update", { skipLocked: true });
+
     if (rows.length === 0) return [];
+
     const ids = rows.map((row) => row.id);
     const leaseExpiresAt = new Date(now.getTime() + options.leaseMs);
     await tx

@@ -181,10 +181,6 @@ function SelectScrollDownButton({
 
 type SelectFieldOption = { value: string; label: React.ReactNode };
 
-/**
- * Single-value select built from the primitives above. `options` is also handed to the root as
- * `items`, which is what lets the trigger show an option's label instead of its raw value.
- */
 function SelectField({
   id,
   value,

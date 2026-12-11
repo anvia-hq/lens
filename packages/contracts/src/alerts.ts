@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { jobSchemaVersion } from "./job-schema.js";
-import type { TraceListItem } from "./telemetry.js";
+import type { TraceListItem } from "./telemetry-traces.js";
 
 export const alertRuleKinds = [
   "trace_error_rate",
@@ -223,19 +223,18 @@ export const alertChannelInputSchema = z.discriminatedUnion("type", [
     type: z.literal("telegram"),
     name: channelName,
     botToken: telegramBotToken,
-    chatId: z.string().trim().min(1).max(128), // numeric id or @channelname
+    chatId: z.string().trim().min(1).max(128),
   }),
   z.object({
     type: z.literal("webhook"),
     name: channelName,
     url: httpUrl,
-    secret: z.string().trim().min(16).max(256).optional(), // enables HMAC signature
+    secret: z.string().trim().min(16).max(256).optional(),
   }),
 ]);
 export type AlertChannelInput = z.infer<typeof alertChannelInputSchema>;
 
 export type AlertChannel = {
-  // NEVER includes config
   id: string;
   projectId: string;
   type: AlertChannelType;
@@ -250,9 +249,9 @@ export type AlertDeliveryStatus = (typeof alertDeliveryStatuses)[number];
 export type AlertDelivery = {
   id: string;
   incidentId: string;
-  channelId: string | null; // null after channel deletion (history kept)
+  channelId: string | null;
   channelName: string;
-  channelType: AlertChannelType; // snapshots
+  channelType: AlertChannelType;
   status: AlertDeliveryStatus;
   attempts: number;
   error: string | null;

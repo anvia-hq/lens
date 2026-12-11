@@ -12,7 +12,6 @@ export function BreakdownCard(props: { className?: string; children: ReactNode }
   );
 }
 
-/** First header cell: the card title doubles as the first column label. */
 export function TitleTh(props: { title: string; description: string }) {
   return (
     <Th

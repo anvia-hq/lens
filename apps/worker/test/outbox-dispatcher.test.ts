@@ -2,23 +2,18 @@ import type { JobOutboxRow, PostgresConnection } from "@lens/db";
 import type { LensQueues } from "@lens/queue";
 import type { Logger } from "pino";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const dbMocks = vi.hoisted(() => ({
-  claimJobOutbox: vi.fn(),
-  completeJobOutbox: vi.fn(),
-  retryJobOutbox: vi.fn(),
-}));
-
-vi.mock("@lens/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@lens/db")>()),
-  ...dbMocks,
-}));
-
 import {
   createJobOutboxDispatcher,
   dispatchJobOutboxBatch,
+  type JobOutboxStore,
   retryDelayMs,
 } from "../src/outbox-dispatcher.js";
+
+const dbMocks = {
+  claimJobOutbox: vi.fn(),
+  completeJobOutbox: vi.fn(),
+  retryJobOutbox: vi.fn(),
+};
 
 describe("job outbox dispatcher", () => {
   const maintenanceAdd = vi.fn();
@@ -37,6 +32,7 @@ describe("job outbox dispatcher", () => {
       dispatch: { add: dispatchAdd },
     } as unknown as LensQueues,
     logger,
+    outboxStore: dbMocks as unknown as JobOutboxStore,
   };
 
   beforeEach(() => {
@@ -83,12 +79,12 @@ describe("job outbox dispatcher", () => {
     ["delete-data", "maintenance", maintenanceAdd],
     ["recalculate-model-costs", "costs", costsAdd],
   ] as const)("routes %s through the %s queue", async (name, queue, add) => {
-    const payload =
-      name === "delete-project"
-        ? { projectId: "10000000-0000-4000-8000-000000000001" }
-        : name === "delete-data"
-          ? { requestId: "30000000-0000-4000-8000-000000000002" }
-          : { recalculationId: "30000000-0000-4000-8000-000000000001" };
+    const payloadByName = {
+      "delete-project": { projectId: "10000000-0000-4000-8000-000000000001" },
+      "delete-data": { requestId: "30000000-0000-4000-8000-000000000002" },
+      "recalculate-model-costs": { recalculationId: "30000000-0000-4000-8000-000000000001" },
+    } as const;
+    const payload = payloadByName[name];
     dbMocks.claimJobOutbox.mockResolvedValue([row({ name, queue, payload })]);
     add.mockResolvedValue({ id: "job" });
 

@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@lens/ui/components/dialog";
 import { Field, FieldDescription, FieldLabel } from "@lens/ui/components/field";
+import { Form } from "@lens/ui/components/form";
 import { Input } from "@lens/ui/components/input";
 import { SelectField } from "@lens/ui/components/select";
 import {
@@ -47,14 +48,18 @@ export function AlertChannelsView(props: {
   onDelete: (channel: AlertChannel) => void;
 }) {
   const channels = props.state.channels.data?.items ?? [];
-  return (
-    <div className="grid gap-4">
-      {props.state.channels.error ? <ErrorAlert error={props.state.channels.error} /> : null}
-      {props.state.channels.isLoading ? (
+
+  function renderContent() {
+    if (props.state.channels.isLoading) {
+      return (
         <div className="overflow-hidden rounded-lg border">
           <LoadingRows />
         </div>
-      ) : channels.length > 0 ? (
+      );
+    }
+
+    if (channels.length > 0) {
+      return (
         <ChannelTable
           channels={channels}
           canManage={props.canManage}
@@ -63,13 +68,22 @@ export function AlertChannelsView(props: {
           onDelete={props.onDelete}
           onTest={(id) => props.state.testChannel.mutate(id)}
         />
-      ) : (
-        <EmptyState
-          icon={<Bell />}
-          title="No alert channels"
-          text="Connect Slack, Discord, Telegram, or a webhook to be notified when incidents open."
-        />
-      )}
+      );
+    }
+
+    return (
+      <EmptyState
+        icon={<Bell />}
+        title="No alert channels"
+        text="Connect Slack, Discord, Telegram, or a webhook to be notified when incidents open."
+      />
+    );
+  }
+
+  return (
+    <div className="grid gap-4">
+      {props.state.channels.error ? <ErrorAlert error={props.state.channels.error} /> : null}
+      {renderContent()}
     </div>
   );
 }
@@ -169,11 +183,12 @@ export function ChannelDialog(props: {
           <DialogTitle>{editing ? "Edit alert channel" : "Create alert channel"}</DialogTitle>
           <DialogDescription>Deliveries are sent here when an incident opens.</DialogDescription>
         </DialogHeader>
-        <form
+        <Form
           id="alert-channel-form"
           className="grid max-h-[68vh] gap-4 overflow-y-auto px-6 py-5"
           onSubmit={(event) => {
             event.preventDefault();
+
             if (parsed.success && !props.saving) props.onSave(parsed.data);
           }}
         >
@@ -277,7 +292,7 @@ export function ChannelDialog(props: {
             <p className="text-base text-destructive">{parsed.error.issues[0]?.message}</p>
           ) : null}
           {props.error ? <ErrorAlert error={props.error} /> : null}
-        </form>
+        </Form>
         <DialogFooter className="border-t px-6 py-4">
           <Button variant="outline" type="button" onClick={props.onClose}>
             Cancel
@@ -308,7 +323,6 @@ function emptyDraft(): ChannelDraft {
 }
 
 function channelDraft(channel: AlertChannel): ChannelDraft {
-  // The API never returns stored config; secret fields start empty by design.
   return { ...emptyDraft(), name: channel.name, type: channel.type };
 }
 
@@ -316,9 +330,11 @@ export function channelInput(draft: ChannelDraft): AlertChannelInput {
   if (draft.type === "slack" || draft.type === "discord") {
     return { type: draft.type, name: draft.name, webhookUrl: draft.webhookUrl };
   }
+
   if (draft.type === "telegram") {
     return { type: "telegram", name: draft.name, botToken: draft.botToken, chatId: draft.chatId };
   }
+
   return { type: "webhook", name: draft.name, url: draft.url, secret: draft.secret || undefined };
 }
 

@@ -84,6 +84,7 @@ export async function insertEvaluationRuns(
   runs: EvaluationRun[],
 ): Promise<void> {
   if (runs.length === 0) return;
+
   await client.insert({
     table: "evaluation_runs",
     format: "JSONEachRow",
@@ -133,7 +134,7 @@ export async function listEvaluationRuns(
   const where = runWhere(projectId, options);
   const sortColumn = evaluationRunSortColumns[options.sort ?? "startedAt"];
   const order = options.order ?? "desc";
-  // Run fields can be paged before hydration; aggregate sorts need all matching runs.
+
   const pageRunsFirst = [
     "startedAt",
     "suiteName",
@@ -266,7 +267,9 @@ export async function getEvaluationRun(
   });
   const rows = await result.json<RunRow>();
   const run = rows[0];
+
   if (run === undefined) return undefined;
+
   return (await hydrateRunSummaries(client, projectId, [runFromRow(run)], options))[0];
 }
 
@@ -280,17 +283,19 @@ export async function listEvaluationRunsForDataset(
     datasetVersion === null
       ? "isNull(dataset_version)"
       : "dataset_version = {datasetVersion:String}";
+  const queryParams: Record<string, string> = { projectId, datasetName };
+
+  if (datasetVersion !== null) {
+    queryParams.datasetVersion = datasetVersion;
+  }
+
   const result = await client.query({
     query: `SELECT * FROM evaluation_runs FINAL
             WHERE project_id = {projectId:UUID}
               AND dataset_name = {datasetName:String}
               AND ${versionFilter}
             ORDER BY started_at DESC, id ASC`,
-    query_params: {
-      projectId,
-      datasetName,
-      ...(datasetVersion === null ? {} : { datasetVersion }),
-    },
+    query_params: queryParams,
     format: "JSONEachRow",
     clickhouse_settings: { output_format_json_quote_64bit_integers: 1 },
   });
@@ -305,7 +310,9 @@ export async function getEvaluationRunDetail(
   options: { page?: number; signal?: AbortSignal } = {},
 ): Promise<EvaluationRunDetail | undefined> {
   const run = await getEvaluationRun(client, projectId, runId, options);
+
   if (run === undefined) return undefined;
+
   const [metrics, results] = await Promise.all([
     queryRunMetrics(client, projectId, runId, options),
     listRunResultPage(client, projectId, runId, { ...options, total: run.results }),
@@ -328,14 +335,15 @@ export async function compareEvaluationRuns(
     baselineRunId,
     options,
   );
+
   if (aggregate === undefined) return undefined;
+
   return {
     ...aggregate,
     ...(await queryCaseChanges(client, projectId, candidateRunId, baselineRunId, options)),
   };
 }
 
-/** Quality gates require summaries and metrics, never individual case rows or payloads. */
 export async function compareEvaluationRunAggregates(
   client: ClickHouseClient,
   projectId: string,
@@ -347,24 +355,32 @@ export async function compareEvaluationRunAggregates(
     getEvaluationRun(client, projectId, candidateRunId, options),
     getEvaluationRun(client, projectId, baselineRunId, options),
   ]);
+
   if (candidate === undefined || baseline === undefined) return undefined;
+
   const [candidateMetrics, baselineMetrics] = await Promise.all([
     queryRunMetrics(client, projectId, candidateRunId, options),
     queryRunMetrics(client, projectId, baselineRunId, options),
   ]);
   const metrics = compareMetrics(candidateMetrics, baselineMetrics);
   const warnings: string[] = [];
+
   if (candidate.datasetName !== baseline.datasetName) warnings.push("Runs use different datasets");
+
   if (candidate.datasetVersion !== baseline.datasetVersion) {
     warnings.push("Runs use different dataset versions");
   }
+
   if (candidate.promptName !== baseline.promptName) warnings.push("Runs use different prompts");
+
   if (candidate.promptVersion !== baseline.promptVersion) {
     warnings.push("Runs use different prompt versions");
   }
+
   if (candidate.traceCoverage < 1 || baseline.traceCoverage < 1) {
     warnings.push("Operational metrics have incomplete trace coverage");
   }
+
   return {
     candidate,
     baseline,
@@ -383,6 +399,7 @@ async function hydrateRunSummaries(
   options: { signal?: AbortSignal } = {},
 ): Promise<EvaluationRunSummary[]> {
   if (runs.length === 0) return [];
+
   const runIds = runs.map((run) => run.id);
   const [aggregateResult, operationalResult] = await Promise.all([
     client.query({
@@ -498,7 +515,6 @@ async function queryRunMetrics(
   });
 }
 
-/** Read one bounded inspection page; callers must explicitly request subsequent pages. */
 export async function listRunResultPage(
   client: ClickHouseClient,
   projectId: string,
@@ -508,7 +524,6 @@ export async function listRunResultPage(
   return listEvaluations(client, projectId, { runIds: [runId], pageSize: 100, ...options });
 }
 
-/** Dataset snapshot analysis still needs all results; serialize pages and count only once. */
 export async function listRunResults(
   client: ClickHouseClient,
   projectId: string,
@@ -530,14 +545,17 @@ function runWhere(
 ): { filters: string[]; params: Record<string, string | string[]> } {
   const filters = ["project_id = {projectId:UUID}"];
   const params: Record<string, string | string[]> = { projectId };
+
   if (options.from !== undefined) {
     filters.push("started_at >= {from:DateTime64(3)}");
     params.from = clickHouseTime(options.from);
   }
+
   if (options.to !== undefined) {
     filters.push("started_at <= {to:DateTime64(3)}");
     params.to = clickHouseTime(options.to);
   }
+
   for (const [field, column, facet] of [
     ["suites", "suite_name", "suite"],
     ["statuses", "status", "status"],
@@ -545,17 +563,20 @@ function runWhere(
     ["releases", "release", "release"],
   ] as const) {
     const values = options[field];
+
     if (values !== undefined && values.length > 0 && omit !== facet) {
       filters.push(`${column} IN {${field}:Array(String)}`);
       params[field] = values;
     }
   }
+
   if (options.search !== undefined) {
     filters.push(
       "(positionCaseInsensitive(id, {search:String}) > 0 OR positionCaseInsensitive(suite_name, {search:String}) > 0 OR positionCaseInsensitive(ifNull(release, ''), {search:String}) > 0)",
     );
     params.search = options.search;
   }
+
   return { filters, params };
 }
 
@@ -634,6 +655,7 @@ function numeric(value: unknown): number {
 
 function nullableNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
+
   const result = Number(value);
   return Number.isFinite(result) ? result : null;
 }

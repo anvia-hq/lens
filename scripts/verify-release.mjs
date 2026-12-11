@@ -13,11 +13,13 @@ const controls = process.argv.includes("--negative-controls");
 const candidate = process.env.LENS_TEST_VERSION;
 const previous = process.env.LENS_TEST_PREVIOUS_VERSION;
 assert(candidate && candidate !== "latest", "Set LENS_TEST_VERSION to a pinned candidate tag");
+
 if (recovery)
   assert(
     previous && previous !== candidate && previous !== "latest",
     "Set a different pinned LENS_TEST_PREVIOUS_VERSION",
   );
+
 const id = `lens-release-test-${process.pid}-${randomBytes(4).toString("hex")}`;
 const backup = await mkdtemp(path.join(tmpdir(), "lens-release-backup-"));
 const env = {
@@ -41,6 +43,7 @@ const projects = new Set();
 const runningCommands = new Map();
 function run(args, { capture = false, input, command = "docker", duringCleanup = false } = {}) {
   if (interrupted && !duringCleanup) return Promise.reject(new Error("Release test interrupted"));
+
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd: root,
@@ -64,7 +67,9 @@ function run(args, { capture = false, input, command = "docker", duringCleanup =
       else process.stdout.write(chunk);
     });
     child.stderr.on("data", (chunk) => process.stderr.write(chunk));
+
     if (input) child.stdin.end(input);
+
     child.on("error", reject);
     child.on("close", (code, signal) =>
       code === 0
@@ -125,7 +130,9 @@ async function ready(project) {
     async () => {
       for (const target of [`${url}/health/ready`, `${url}/health/live`, `${web}/`]) {
         const response = await fetch(target, { signal: AbortSignal.timeout(5_000) });
+
         if (!response.ok) return false;
+
         await response.arrayBuffer();
       }
       return true;
@@ -245,6 +252,7 @@ async function stopCommands() {
         if (error.code !== "ESRCH") throw error;
       }
     }
+
     if (signal === "SIGTERM") await settleCommands(2_000);
   }
   // 'close', rather than 'exit', also waits for descendants holding stdio open.
@@ -260,6 +268,7 @@ async function cleanup() {
     }
   }
   await rm(backup, { recursive: true, force: true });
+
   if (failures.length) throw new AggregateError(failures, "Release test cleanup failed");
 }
 let interrupted = false;
@@ -267,6 +276,7 @@ let interruption;
 for (const signal of ["SIGINT", "SIGTERM"])
   process.on(signal, () => {
     if (interrupted) return;
+
     interrupted = true;
     interruption = (async () => {
       await stopCommands();
@@ -284,9 +294,12 @@ try {
   console.log(
     "PASS: fresh candidate credentials, OTLP traces and evaluations, materialized query, web",
   );
+
   if (controls) await negativeControls(fresh, fixture);
+
   await compose(fresh, "down", "--volumes", "--remove-orphans");
   projects.delete(fresh);
+
   if (recovery) {
     image(previous, true);
     const source = `${id}-upgrade`;
@@ -363,6 +376,7 @@ try {
   }
 } catch (error) {
   if (interruption) await interruption;
+
   for (const project of projects) {
     await compose(project, "ps", "--all").catch(() => {});
     // Logs contain only fixtures, but avoid dumping ingestion credentials or database URLs.

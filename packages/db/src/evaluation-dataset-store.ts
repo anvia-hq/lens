@@ -39,7 +39,12 @@ export async function listEvaluationDatasets(
     options.search === undefined
       ? ""
       : "AND positionCaseInsensitive(dataset_name, {search:String}) > 0";
-  const params = { projectId, ...(options.search === undefined ? {} : { search: options.search }) };
+  const params: Record<string, string | number> = { projectId };
+
+  if (options.search !== undefined) {
+    params.search = options.search;
+  }
+
   const [rowsResult, countResult] = await Promise.all([
     client.query({
       query: `SELECT dataset_name AS name,
@@ -105,6 +110,7 @@ export async function getEvaluationDatasetDetail(
   const rows = await versionResult.json<VersionRow>();
   const selectedRow =
     requestedVersion === undefined ? rows[0] : rows.find((row) => row.version === requestedVersion);
+
   if (selectedRow === undefined) return undefined;
 
   const runs = await listEvaluationRunsForDataset(
@@ -177,10 +183,18 @@ function analyzeVersion(
         ),
     }))
     .toSorted((left, right) => left.caseId.localeCompare(right.caseId));
+  let status: EvaluationDatasetVersionSummary["status"] = "complete";
+
+  if (conflicting) {
+    status = "conflict";
+  } else if (canonical === undefined) {
+    status = "incomplete";
+  }
+
   return {
     summary: {
       version: row.version,
-      status: conflicting ? "conflict" : canonical === undefined ? "incomplete" : "complete",
+      status,
       caseCount: canonical?.cases.size ?? numeric(row.case_count),
       runCount: numeric(row.run_count),
       firstSeenAt: isoTime(row.first_seen_at),
@@ -203,6 +217,7 @@ function caseSnapshot(results: EvaluationResult[]) {
   >();
   for (const result of results) {
     if (result.caseId === null || cases.has(result.caseId)) continue;
+
     cases.set(result.caseId, {
       caseId: result.caseId,
       payload: result.payload,
@@ -226,24 +241,41 @@ function caseDefinition(payload: EvaluationPayload | null | undefined): string {
 
 function caseDefinitionValue(payload: EvaluationPayload | null | undefined) {
   if (payload === null || payload === undefined) return null;
-  return {
+
+  const value: {
+    input: EvaluationPayload["input"];
+    expected?: EvaluationPayload["expected"];
+    context?: EvaluationPayload["context"];
+    retrievalContext?: EvaluationPayload["retrievalContext"];
+  } = {
     input: payload.input,
-    ...(payload.expected === undefined ? {} : { expected: payload.expected }),
-    ...(payload.context === undefined ? {} : { context: payload.context }),
-    ...(payload.retrievalContext === undefined
-      ? {}
-      : { retrievalContext: payload.retrievalContext }),
   };
+
+  if (payload.expected !== undefined) {
+    value.expected = payload.expected;
+  }
+
+  if (payload.context !== undefined) {
+    value.context = payload.context;
+  }
+
+  if (payload.retrievalContext !== undefined) {
+    value.retrievalContext = payload.retrievalContext;
+  }
+
+  return value;
 }
 
 function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+
   if (typeof value === "object" && value !== null) {
     return `{${Object.entries(value)
       .toSorted(([left], [right]) => left.localeCompare(right))
       .map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`)
       .join(",")}}`;
   }
+
   return JSON.stringify(value);
 }
 

@@ -5,7 +5,7 @@ import type {
   RunSortField,
 } from "@lens/contracts";
 import { Badge } from "@lens/ui/components/badge";
-import { Button } from "@lens/ui/components/button";
+import { Button, ButtonPrimitive } from "@lens/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -59,14 +59,18 @@ const RUN_PRESETS: RunPreset[] = [
 function activePresetId(filters: ResolvedRunsSearch): string | null {
   const kinds = filters.observationKinds ?? [];
   const statuses = filters.statuses ?? [];
+
   if (statuses.length === 1 && statuses[0] === "error" && kinds.length === 0) return "errors";
+
   if (statuses.length === 0 && kinds.length === 0) return "all";
+
   if (statuses.length === 0 && kinds.length === 1) {
     const match = RUN_PRESETS.find(
       (preset) => preset.observationKinds?.length === 1 && preset.observationKinds[0] === kinds[0],
     );
     return match?.id ?? null;
   }
+
   return null;
 }
 
@@ -97,7 +101,7 @@ export function RunExplorerTable(props: {
         {RUN_PRESETS.map((preset) => {
           const active = currentPreset === preset.id;
           return (
-            <button
+            <ButtonPrimitive
               key={preset.id}
               type="button"
               aria-pressed={active}
@@ -119,7 +123,7 @@ export function RunExplorerTable(props: {
               }}
             >
               {preset.label}
-            </button>
+            </ButtonPrimitive>
           );
         })}
       </div>
@@ -183,29 +187,39 @@ export function RunExplorerTable(props: {
         {props.actions}
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
-        {props.error ? (
-          <div className="p-4">
-            <ErrorAlert error={props.error} />
-          </div>
-        ) : props.loading ? (
-          <LoadingRows />
-        ) : props.data?.items.length ? (
-          <RunDataTable
-            runs={props.data.items}
-            visibleColumns={props.filters.columns}
-            sort={props.filters.sort}
-            order={props.filters.order}
-            onSort={sort}
-            activeSpanId={props.activeSpanId}
-            onSelectRun={props.onSelectRun}
-          />
-        ) : (
-          <EmptyState
-            icon={<LayersTwo />}
-            title="No runs found"
-            text="Try another filter or send telemetry to this project."
-          />
-        )}
+        {(() => {
+          if (props.error) {
+            return (
+              <div className="p-4">
+                <ErrorAlert error={props.error} />
+              </div>
+            );
+          }
+
+          if (props.loading) return <LoadingRows />;
+
+          if (props.data?.items.length) {
+            return (
+              <RunDataTable
+                runs={props.data.items}
+                visibleColumns={props.filters.columns}
+                sort={props.filters.sort}
+                order={props.filters.order}
+                onSort={sort}
+                activeSpanId={props.activeSpanId}
+                onSelectRun={props.onSelectRun}
+              />
+            );
+          }
+
+          return (
+            <EmptyState
+              icon={<LayersTwo />}
+              title="No runs found"
+              text="Try another filter or send telemetry to this project."
+            />
+          );
+        })()}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-2 text-base">
         <span className="text-muted-foreground">

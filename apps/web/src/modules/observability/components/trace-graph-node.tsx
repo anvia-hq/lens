@@ -1,3 +1,4 @@
+import { ButtonPrimitive } from "@lens/ui/components/button";
 import { cn } from "@lens/ui/lib/utils";
 import type { CSSProperties } from "react";
 import { formatCost, formatDuration, formatNumber } from "../utils/trace-detail";
@@ -43,7 +44,7 @@ export function TraceGraphNode(props: {
   ].filter((value): value is string => value !== null);
 
   return (
-    <button
+    <ButtonPrimitive
       aria-label={`${props.node.label}, ${props.node.kind}, ${props.node.status}`}
       aria-pressed={props.selected}
       className={cn(
@@ -73,6 +74,6 @@ export function TraceGraphNode(props: {
           ))}
         </span>
       </span>
-    </button>
+    </ButtonPrimitive>
   );
 }

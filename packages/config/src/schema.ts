@@ -45,20 +45,20 @@ const domainList = z
   .string()
   .optional()
   .transform((value) =>
-    value
-      ?.split(/[\s,]+/)
-      .map((item) => item.trim().toLowerCase())
-      .filter(Boolean),
+    value?.split(/[\s,]+/).flatMap((item) => {
+      const normalized = item.trim().toLowerCase();
+      return normalized ? [normalized] : [];
+    }),
   );
 
 const caseSensitiveStringList = z
   .string()
   .optional()
   .transform((value) =>
-    value
-      ?.split(/[\s,]+/)
-      .map((item) => item.trim())
-      .filter(Boolean),
+    value?.split(/[\s,]+/).flatMap((item) => {
+      const trimmed = item.trim();
+      return trimmed ? [trimmed] : [];
+    }),
   );
 
 const positiveInteger = (defaultValue: number) =>
@@ -110,9 +110,7 @@ const envSchema = z
     OIDC_AUTO_PROVISION: booleanString,
     OIDC_ALLOWED_DOMAINS: domainList.default([]),
     INGESTION_KEY_PEPPER: z.string().trim().min(16).default(DEVELOPMENT_INGESTION_KEY_PEPPER),
-    // AES-256-GCM key for alert channel secrets at rest. Base64/hex 32-byte key,
-    // optionally prefixed with a key id ("kid:...") and comma-separated for rotation.
-    // Required in production; dev/test fall back to a local-only key.
+
     LENS_ALERT_SECRET_KEY: optionalString,
     SMTP_HOST: optionalString,
     SMTP_PORT: portNumber(587),
@@ -151,6 +149,7 @@ const envSchema = z
           path: ["BETTER_AUTH_SECRET"],
         });
       }
+
       if (value.INGESTION_KEY_PEPPER === DEVELOPMENT_INGESTION_KEY_PEPPER) {
         context.addIssue({
           code: "custom",
@@ -158,6 +157,7 @@ const envSchema = z
           path: ["INGESTION_KEY_PEPPER"],
         });
       }
+
       if (value.LENS_ALERT_SECRET_KEY === undefined) {
         context.addIssue({
           code: "custom",
@@ -166,6 +166,7 @@ const envSchema = z
         });
       }
     }
+
     if (!value.PASSWORD_LOGIN_ENABLED && !value.OIDC_ENABLED) {
       context.addIssue({
         code: "custom",
@@ -173,7 +174,9 @@ const envSchema = z
         path: ["PASSWORD_LOGIN_ENABLED"],
       });
     }
+
     if (!value.OIDC_ENABLED) return;
+
     for (const field of ["OIDC_DISCOVERY_URL", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET"] as const) {
       if (value[field] === undefined) {
         context.addIssue({
@@ -183,6 +186,7 @@ const envSchema = z
         });
       }
     }
+
     if (!value.OIDC_SCOPES.includes("openid")) {
       context.addIssue({
         code: "custom",
@@ -190,6 +194,7 @@ const envSchema = z
         path: ["OIDC_SCOPES"],
       });
     }
+
     if (value.OIDC_AUTO_PROVISION && value.OIDC_ALLOWED_DOMAINS.length === 0) {
       context.addIssue({
         code: "custom",
@@ -203,8 +208,10 @@ export type LensConfig = z.infer<typeof envSchema>;
 
 export function parseConfig(source: NodeJS.ProcessEnv): LensConfig {
   const result = envSchema.safeParse(source);
+
   if (!result.success) {
     throw new Error(`Invalid Anvia Lens configuration: ${z.prettifyError(result.error)}`);
   }
+
   return result.data;
 }

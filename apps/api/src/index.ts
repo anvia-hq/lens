@@ -54,16 +54,19 @@ let shutdownPromise: Promise<void> | undefined;
 
 async function runShutdown(signal: string): Promise<void> {
   logger.info({ signal }, "shutting down");
-  // Drain in-flight HTTP requests before disconnecting databases and queues.
+
   await Promise.race([
     new Promise<void>((resolve) => {
       server.close(() => resolve());
+
       if ("closeIdleConnections" in server) server.closeIdleConnections();
     }),
     new Promise<void>((resolve) => {
       const timer = setTimeout(() => {
         logger.warn({ timeoutMs: shutdownTimeoutMs }, "HTTP server drain timed out");
+
         if ("closeAllConnections" in server) server.closeAllConnections();
+
         resolve();
       }, shutdownTimeoutMs);
       timer.unref();
