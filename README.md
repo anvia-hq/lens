@@ -133,7 +133,7 @@ The override caps steady-state containers at roughly 3.3 GB in total, limits Cli
 two threads and 384 MB,
 reduces PostgreSQL connections and worker concurrency, bounds retained queue history, rejects new
 telemetry with a retryable `503` when 500 ingestion jobs are waiting, and limits OTLP requests to 2
-MB. Redis keeps durable `noeviction` behavior with a 256 MB data limit, so accepted queued jobs are
+MB. Redis keeps durable `noeviction` behavior with a 192 MB data limit, so accepted queued jobs are
 never silently discarded.
 
 This profile is intended for low ingestion volume and short retention. Start with 7 or 14 days of
@@ -389,15 +389,17 @@ Mailpit for local password-reset email:
 
 ```sh
 cp .env.dev.example .env
-docker compose -f docker-compose.dev.yml up --build
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
+
+(`pnpm dev:stack` runs the same command.)
 
 Open Lens at <http://localhost> and Mailpit at <http://localhost:8025>.
 
 To load a realistic local workspace with traces and evaluations:
 
 ```sh
-docker compose -f docker-compose.dev.yml run --rm seed
+docker compose -f docker-compose.yml -f docker-compose.dev.yml run --rm seed
 ```
 
 The seed prints a one-time generated demo password and API key on the run that creates
@@ -416,11 +418,13 @@ compromised — the seed deliberately never rotates or revives them on its own.
 Run application services outside containers while keeping infrastructure in Docker:
 
 ```sh
-docker compose -f docker-compose.dev.yml up -d postgres redis clickhouse mailpit
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis clickhouse mailpit
 pnpm install
 pnpm db:migrate
 pnpm dev
 ```
+
+(`pnpm dev:infra` starts the four infrastructure containers.)
 
 Required verification (the same checks run in CI):
 
