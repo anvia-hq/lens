@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { api } from "../../../lib/api";
 import type { TraceSpanView } from "../types";
+import { savedFiltersSearch } from "../utils/saved-filters";
 import {
   readStoredTraceView,
   resolveSelectedSpan,
@@ -103,7 +104,7 @@ export function useTraceDetail() {
         void navigate({
           to: "/$projectId/traces",
           params: { projectId: project.id },
-          search: { range: "24h" },
+          search: savedFiltersSearch,
         }),
     });
 

@@ -37,6 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from "@lens/ui/components/table";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { FlaskConical as Flask, Pencil as PencilSimple, Plus, Trash } from "@mynaui/icons-react";
 import { useEffect, useState } from "react";
 import { EmptyState } from "../../../components/empty-state";
@@ -188,14 +189,16 @@ function GateTable(props: {
                     <Button size="sm" variant="ghost" onClick={() => props.onEdit(gate)}>
                       <PencilSimple /> Edit
                     </Button>
-                    <Button
-                      aria-label={`Delete ${gate.name}`}
-                      size="icon-sm"
-                      variant="ghost"
-                      onClick={() => props.onDelete(gate)}
-                    >
-                      <Trash />
-                    </Button>
+                    <WithTooltip label="Delete quality gate">
+                      <Button
+                        aria-label={`Delete ${gate.name}`}
+                        size="icon-sm"
+                        variant="ghost"
+                        onClick={() => props.onDelete(gate)}
+                      >
+                        <Trash />
+                      </Button>
+                    </WithTooltip>
                   </div>
                 </TableCell>
               ) : null}
@@ -373,20 +376,25 @@ function GateRuleEditor(props: {
 }) {
   const rule = props.rule;
   const prefix = `gate-rule-${props.index}`;
+  const removeButton = (
+    <Button
+      type="button"
+      aria-label={`Remove rule ${props.index + 1}`}
+      disabled={!props.canRemove}
+      size="icon-sm"
+      variant="ghost"
+      onClick={props.onRemove}
+    >
+      <Trash />
+    </Button>
+  );
   return (
     <div className="grid gap-4 rounded-lg border bg-muted/15 p-4">
       <div className="flex items-center justify-between gap-3">
         <span className="text-base font-medium">Rule {props.index + 1}</span>
-        <Button
-          type="button"
-          aria-label={`Remove rule ${props.index + 1}`}
-          disabled={!props.canRemove}
-          size="icon-sm"
-          variant="ghost"
-          onClick={props.onRemove}
-        >
-          <Trash />
-        </Button>
+        <WithTooltip label={props.canRemove ? "Remove rule" : "At least one rule is required"}>
+          {props.canRemove ? removeButton : <span className="inline-flex">{removeButton}</span>}
+        </WithTooltip>
       </div>
 
       <Field>

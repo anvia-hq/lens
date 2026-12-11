@@ -7,6 +7,7 @@ import {
   BreadcrumbSeparator,
 } from "@lens/ui/components/breadcrumb";
 import { SidebarTrigger } from "@lens/ui/components/sidebar";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Link, useParams, useRouterState } from "@tanstack/react-router";
 import { savedFiltersSearch } from "../modules/observability/utils/saved-filters";
 import { useProject } from "../modules/projects/hooks/use-project";
@@ -97,25 +98,37 @@ function renderSectionLink(
   }
 }
 
-function getDetailBreadcrumbText(
+function getDetailBreadcrumb(
   params: Record<string, unknown>,
   detailLabel: string | undefined,
-): string | undefined {
-  if ("traceId" in params) return shortId(String(params.traceId));
+): { text: string | undefined; fullId?: string } {
+  if ("traceId" in params) {
+    const fullId = String(params.traceId);
+    return { text: shortId(fullId), fullId };
+  }
 
-  if ("runId" in params) return shortId(String(params.runId));
+  if ("runId" in params) {
+    const fullId = String(params.runId);
+    return { text: shortId(fullId), fullId };
+  }
 
-  if ("datasetId" in params) return shortId(String(params.datasetId));
+  if ("datasetId" in params) {
+    const fullId = String(params.datasetId);
+    return { text: shortId(fullId), fullId };
+  }
 
-  if ("datasetName" in params) return String(params.datasetName);
+  if ("datasetName" in params) return { text: String(params.datasetName) };
 
-  if ("sessionId" in params) return String(params.sessionId);
+  if ("sessionId" in params) return { text: String(params.sessionId) };
 
-  if ("userId" in params) return String(params.userId);
+  if ("userId" in params) return { text: String(params.userId) };
 
-  if ("incidentId" in params) return shortId(String(params.incidentId));
+  if ("incidentId" in params) {
+    const fullId = String(params.incidentId);
+    return { text: shortId(fullId), fullId };
+  }
 
-  return detailLabel;
+  return { text: detailLabel };
 }
 
 export function AppHeader() {
@@ -131,6 +144,12 @@ export function AppHeader() {
   const sectionLabel = getSectionLabel(isEvaluations, evaluationPage, section);
   const detailId = relativePath[isEvaluations ? 2 : 1];
   const detailLabel = section === "traces" && detailId === "compare" ? "Compare traces" : detailId;
+  const detailBreadcrumb = getDetailBreadcrumb(params, detailLabel);
+  const detailPage = (
+    <BreadcrumbPage className={detailId === "compare" ? "truncate" : "truncate font-mono text-xs"}>
+      {detailBreadcrumb.text}
+    </BreadcrumbPage>
+  );
   return (
     <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center gap-2 border-b bg-background px-3">
       <SidebarTrigger className="md:hidden" />
@@ -168,11 +187,12 @@ export function AppHeader() {
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem className="min-w-0">
-                <BreadcrumbPage
-                  className={detailId === "compare" ? "truncate" : "truncate font-mono text-xs"}
-                >
-                  {getDetailBreadcrumbText(params, detailLabel)}
-                </BreadcrumbPage>
+                {detailBreadcrumb.fullId !== undefined &&
+                detailBreadcrumb.fullId !== detailBreadcrumb.text ? (
+                  <WithTooltip label={detailBreadcrumb.fullId}>{detailPage}</WithTooltip>
+                ) : (
+                  detailPage
+                )}
               </BreadcrumbItem>
             </>
           ) : (

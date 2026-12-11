@@ -1,6 +1,5 @@
 import type { SystemCapacity, SystemHealth, SystemHealthStatus } from "@lens/contracts";
 import { Badge } from "@lens/ui/components/badge";
-import { Button } from "@lens/ui/components/button";
 import {
   Card,
   CardContent,
@@ -16,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@lens/ui/components/table";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import {
   Activity,
@@ -25,12 +25,12 @@ import {
   LayersThree as Layers3,
   GridOne as Memory,
   Microchip as Cpu,
-  Refresh as RefreshCw,
 } from "@mynaui/icons-react";
 import type { ReactNode } from "react";
 import { ErrorAlert } from "../../../components/error-alert";
 import { Page } from "../../../components/page";
 import { SemanticStatusBadge } from "../../../components/semantic-status-badge";
+import { LiveBadge } from "../../observability/components/live-badge";
 import type { SystemHealthState } from "../hooks/use-system-health";
 
 export function SystemHealthView({ state }: { state: SystemHealthState }) {
@@ -59,14 +59,7 @@ export function SystemHealthView({ state }: { state: SystemHealthState }) {
       action={
         <div className="flex items-center gap-3">
           {value ? <StatusBadge status={value.overall} /> : null}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={state.health.isFetching}
-            onClick={() => void state.health.refetch()}
-          >
-            <RefreshCw className={cn(state.health.isFetching && "animate-spin")} /> Refresh
-          </Button>
+          <LiveBadge interval={state.refreshInterval} onIntervalChange={state.setRefreshInterval} />
         </div>
       }
     >
@@ -136,8 +129,18 @@ function MachineSection({ machine }: { machine: SystemHealth["machine"] }) {
                   ? "Sampling…"
                   : `${formatPercent(snapshot.cpu.usagePercent)}`
               }
-              detail={`${snapshot.cpu.logicalCores} cores · load ${snapshot.cpu.load1.toFixed(2)}`}
+              detail={
+                <>
+                  {snapshot.cpu.logicalCores} cores ·{" "}
+                  <WithTooltip label="1-minute Linux CPU load average">
+                    <span className="cursor-help underline decoration-dotted underline-offset-4">
+                      load {snapshot.cpu.load1.toFixed(2)}
+                    </span>
+                  </WithTooltip>
+                </>
+              }
               status={cpuStatus(snapshot.cpu.usagePercent)}
+              statusDescription="Warning at 85% CPU usage, critical at 95%."
             />,
             <CapacityCard
               key="ram"
@@ -311,6 +314,7 @@ function IngestionSection({ ingestion }: { ingestion: SystemHealth["ingestion"] 
           }
           detail={`${(ingestion.spansLast24h ?? 0).toLocaleString()} in the last 24h`}
           status={ingestion.spansLastHour === 0 ? "warning" : "healthy"}
+          statusDescription="Warning when zero spans have been ingested in the last hour."
         />
         <ResourceCard
           icon={<Layers3 />}
@@ -335,6 +339,7 @@ function IngestionSection({ ingestion }: { ingestion: SystemHealth["ingestion"] 
               : `${formatAge(ingestion.staleSeconds)} ago`
           }
           status={lastEventStatus(ingestion.staleSeconds, ingestion.status)}
+          statusDescription="Warning when no telemetry has arrived for 1 hour or more."
         />
         <ResourceCard
           icon={<Cpu />}
@@ -347,6 +352,7 @@ function IngestionSection({ ingestion }: { ingestion: SystemHealth["ingestion"] 
               : "Queue metrics are unavailable"
           }
           status={ingestQueueStatus(queue)}
+          statusDescription="Warning when oldest waiting job exceeds 1 minute, critical at 5 minutes."
         />
       </div>
       <Card className="py-0">
@@ -408,11 +414,46 @@ function QueuesSection({ value }: { value: SystemHealth }) {
             <TableHeader>
               <TableRow>
                 <TableHead>Queue</TableHead>
-                <TableHead className="text-right">Waiting</TableHead>
-                <TableHead className="text-right">Oldest waiting</TableHead>
-                <TableHead className="text-right">Active</TableHead>
-                <TableHead className="text-right">Delayed</TableHead>
-                <TableHead className="text-right">Failed</TableHead>
+                <TableHead className="text-right">
+                  <WithTooltip
+                    label="Waiting"
+                    description="Jobs queued and waiting for a worker to pick them up."
+                  >
+                    <span>Waiting</span>
+                  </WithTooltip>
+                </TableHead>
+                <TableHead className="text-right">
+                  <WithTooltip
+                    label="Oldest waiting"
+                    description="Age of the longest-waiting job currently in the queue."
+                  >
+                    <span>Oldest waiting</span>
+                  </WithTooltip>
+                </TableHead>
+                <TableHead className="text-right">
+                  <WithTooltip
+                    label="Active"
+                    description="Jobs currently being processed by a worker."
+                  >
+                    <span>Active</span>
+                  </WithTooltip>
+                </TableHead>
+                <TableHead className="text-right">
+                  <WithTooltip
+                    label="Delayed"
+                    description="Jobs scheduled to run later or waiting for retry backoff."
+                  >
+                    <span>Delayed</span>
+                  </WithTooltip>
+                </TableHead>
+                <TableHead className="text-right">
+                  <WithTooltip
+                    label="Failed"
+                    description="Jobs that exhausted all retry attempts and failed."
+                  >
+                    <span>Failed</span>
+                  </WithTooltip>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -464,6 +505,14 @@ function capacityStatus(
   return "healthy";
 }
 
+function capacityStatusDescription(kind: "disk" | "informational" | "memory"): string {
+  if (kind === "disk") return "Warning at 80% disk usage, critical at 90%.";
+
+  if (kind === "memory") return "Warning at 80% RAM usage, critical at 90%.";
+
+  return "Informational metric; swap usage does not trigger alerts.";
+}
+
 function CapacityCard({
   capacity,
   detailSuffix,
@@ -485,6 +534,7 @@ function CapacityCard({
       value={formatPercent(capacity.usagePercent)}
       detail={`${formatBytes(capacity.usedBytes)} / ${formatBytes(capacity.totalBytes)}${detailSuffix ? ` · ${detailSuffix}` : ""}`}
       status={capacityStatus(kind, capacity.usagePercent)}
+      statusDescription={capacityStatusDescription(kind)}
     />
   );
 }
@@ -495,13 +545,15 @@ function ResourceCard({
   label,
   percent,
   status,
+  statusDescription,
   value,
 }: {
-  detail: string;
+  detail: ReactNode;
   icon: ReactNode;
   label: string;
   percent: number | null;
   status: SystemHealthStatus;
+  statusDescription?: string;
   value: string;
 }) {
   return (
@@ -509,7 +561,9 @@ function ResourceCard({
       <CardHeader className="gap-1">
         <div className="flex items-center justify-between gap-2">
           <span className="text-muted-foreground">{icon}</span>
-          {status === "healthy" ? null : <StatusBadge status={status} compact />}
+          {status === "healthy" ? null : (
+            <StatusBadge status={status} compact description={statusDescription} />
+          )}
         </div>
         <CardDescription>{label}</CardDescription>
         <CardTitle className="text-xl tabular-nums">{value}</CardTitle>
@@ -533,16 +587,18 @@ function ResourceCard({
 
 function StatusBadge({
   compact = false,
+  description,
   status,
 }: {
   compact?: boolean;
+  description?: string;
   status: SystemHealthStatus;
 }) {
   if (status === "healthy" && !compact) {
     return <SemanticStatusBadge tone="success">Healthy</SemanticStatusBadge>;
   }
 
-  return (
+  const badge = (
     <Badge
       variant="outline"
       className={cn(
@@ -559,6 +615,16 @@ function StatusBadge({
       ) : null}
     </Badge>
   );
+
+  if (compact) {
+    return (
+      <WithTooltip label={statusLabel(status)} description={description}>
+        {badge}
+      </WithTooltip>
+    );
+  }
+
+  return badge;
 }
 
 function statusLabel(status: SystemHealthStatus): string {

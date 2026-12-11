@@ -155,14 +155,16 @@ export function TraceDataTable(props: {
                 })}
                 {props.onDelete ? (
                   <TableCell className="w-10" onClick={(event) => event.stopPropagation()}>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={`Delete ${row.original.name}`}
-                      onClick={() => props.onDelete?.(row.original.traceId)}
-                    >
-                      <Trash />
-                    </Button>
+                    <WithTooltip label="Delete trace" side="bottom">
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={`Delete ${row.original.name}`}
+                        onClick={() => props.onDelete?.(row.original.traceId)}
+                      >
+                        <Trash />
+                      </Button>
+                    </WithTooltip>
                   </TableCell>
                 ) : null}
               </TableRow>

@@ -1,5 +1,6 @@
 import type { Metrics, MetricsRangePreset } from "@lens/contracts";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@lens/ui/components/table";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Link } from "@tanstack/react-router";
 import { formatDecimal, formatDuration, formatNumber } from "../utils/observability-view";
 import { BreakdownCard, cellClass, ErrorRate, ShareBar, Th, TitleTh } from "./breakdown-table";
@@ -18,12 +19,39 @@ export function ModelBreakdownCard(props: {
               title="Model efficiency"
               description="Usage, duration, and reliability by generation model"
             />
-            <Th className="text-right">Gens</Th>
+            <Th className="text-right">
+              <WithTooltip
+                align="end"
+                description="LLM generation spans in this window."
+                label="Gens"
+                side="bottom"
+              >
+                <span className="cursor-help">Gens</span>
+              </WithTooltip>
+            </Th>
             <Th className="text-right">Token share</Th>
             <Th className="text-right">In / out</Th>
             <Th className="text-right">Total</Th>
-            <Th className="text-right">Tok / gen</Th>
-            <Th className="text-right">P95 duration</Th>
+            <Th className="text-right">
+              <WithTooltip
+                align="end"
+                description="Average total tokens per generation span."
+                label="Tok / gen"
+                side="bottom"
+              >
+                <span className="cursor-help">Tok / gen</span>
+              </WithTooltip>
+            </Th>
+            <Th className="text-right">
+              <WithTooltip
+                align="end"
+                description="95th percentile — 95% of runs finished faster than this."
+                label="P95 duration"
+                side="bottom"
+              >
+                <span className="cursor-help">P95 duration</span>
+              </WithTooltip>
+            </Th>
             <Th className="text-right">Errors</Th>
           </TableRow>
         </TableHeader>

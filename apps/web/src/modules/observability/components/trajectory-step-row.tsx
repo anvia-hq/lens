@@ -73,20 +73,25 @@ export function TrajectoryStepRow(props: {
             <span className="w-12 text-right">{formatDuration(durationMs)}</span>
           </span>
           {expandable ? (
-            <ButtonPrimitive
-              type="button"
-              aria-label={expanded ? `Collapse ${span.name}` : `Expand ${span.name}`}
-              aria-expanded={expanded}
-              className="-mr-1 grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-control-hover hover:text-foreground"
-              onClick={(event) => {
-                event.stopPropagation();
-                setExpanded((current) => !current);
-              }}
+            <WithTooltip
+              label={expanded ? "Hide payload preview" : "Show payload preview"}
+              side="top"
             >
-              <ChevronRight
-                className={cn("size-3.5 transition-transform", expanded && "rotate-90")}
-              />
-            </ButtonPrimitive>
+              <ButtonPrimitive
+                type="button"
+                aria-label={expanded ? `Collapse ${span.name}` : `Expand ${span.name}`}
+                aria-expanded={expanded}
+                className="-mr-1 grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-control-hover hover:text-foreground"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setExpanded((current) => !current);
+                }}
+              >
+                <ChevronRight
+                  className={cn("size-3.5 transition-transform", expanded && "rotate-90")}
+                />
+              </ButtonPrimitive>
+            </WithTooltip>
           ) : (
             <span className="-mr-1 size-5 shrink-0" />
           )}

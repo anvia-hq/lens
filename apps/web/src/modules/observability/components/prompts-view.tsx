@@ -43,6 +43,7 @@ import {
   TableRow,
 } from "@lens/ui/components/table";
 import { Textarea } from "@lens/ui/components/textarea";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import {
   Archive,
   ArrowLeft,
@@ -230,21 +231,23 @@ export function PromptDetailView({ state }: { state: PromptDetailState }) {
       <header className="shrink-0 border-b bg-background px-4 py-3">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/$projectId/prompts"
-                  params={{ projectId: state.project.id }}
-                  search={{ archived: false }}
-                />
-              }
-            >
-              <ArrowLeft />
-              <span className="sr-only">Back to prompts</span>
-            </Button>
+            <WithTooltip label="Back to prompts">
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/$projectId/prompts"
+                    params={{ projectId: state.project.id }}
+                    search={{ archived: false }}
+                  />
+                }
+              >
+                <ArrowLeft />
+                <span className="sr-only">Back to prompts</span>
+              </Button>
+            </WithTooltip>
             <div className="grid min-w-0 gap-1">
               <h1 className="font-heading text-xl font-medium tracking-tight">{prompt.name}</h1>
               <p className="text-xs text-muted-foreground">
@@ -490,6 +493,20 @@ function PromptContentFields(props: {
           <FieldLabel>Messages</FieldLabel>
           {props.messages.map((row, index) => {
             const position = index + 1;
+            const canRemove = props.messages.length > 1;
+            const removeButton = (
+              <Button
+                aria-label={`Remove message ${position}`}
+                size="icon-sm"
+                variant="ghost"
+                disabled={!canRemove}
+                onClick={() =>
+                  props.onMessagesChange(props.messages.filter((item) => item.rowId !== row.rowId))
+                }
+              >
+                <Trash />
+              </Button>
+            );
             return (
               <div key={row.rowId} className="flex items-start gap-2">
                 <SelectField
@@ -524,19 +541,11 @@ function PromptContentFields(props: {
                   }
                   placeholder="Message content"
                 />
-                <Button
-                  aria-label={`Remove message ${position}`}
-                  size="icon-sm"
-                  variant="ghost"
-                  disabled={props.messages.length === 1}
-                  onClick={() =>
-                    props.onMessagesChange(
-                      props.messages.filter((item) => item.rowId !== row.rowId),
-                    )
-                  }
+                <WithTooltip
+                  label={canRemove ? "Remove message" : "At least one message is required"}
                 >
-                  <Trash />
-                </Button>
+                  {canRemove ? removeButton : <span className="inline-flex">{removeButton}</span>}
+                </WithTooltip>
               </div>
             );
           })}

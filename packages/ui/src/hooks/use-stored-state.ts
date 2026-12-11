@@ -70,6 +70,8 @@ export function useStoredState<T>(
 
   const fallbackRef = useRef(fallback);
   fallbackRef.current = fallback;
+  const isValidRef = useRef(isValid);
+  isValidRef.current = isValid;
   const update = useCallback(
     (next: T | ((current: T) => T)) => {
       setValue((current) => {
@@ -98,14 +100,14 @@ export function useStoredState<T>(
 
       try {
         const parsed: unknown = JSON.parse(event.newValue);
-        setValue(isValid(parsed) ? parsed : fallbackRef.current);
+        setValue(isValidRef.current(parsed) ? parsed : fallbackRef.current);
       } catch {
         setValue(fallbackRef.current);
       }
     };
     window.addEventListener(STORAGE_EVENT, onStorage);
     return () => window.removeEventListener(STORAGE_EVENT, onStorage);
-  }, [isValid, key]);
+  }, [key]);
 
   return [value, update, reset];
 }

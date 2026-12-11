@@ -22,6 +22,7 @@ import { Field, FieldLabel } from "@lens/ui/components/field";
 import { Input } from "@lens/ui/components/input";
 import { SelectField } from "@lens/ui/components/select";
 import { Textarea } from "@lens/ui/components/textarea";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -70,16 +71,15 @@ export function TraceReviewPanel(props: {
       {props.inline ? (
         <div className="flex shrink-0 items-center gap-1.5 text-xs">
           {current ? (
-            <Badge
-              variant={current.outcome === "fail" ? "destructive" : "secondary"}
-              title={
-                [current.reviewer?.name ?? "Unknown reviewer", current.explanation]
-                  .filter(Boolean)
-                  .join(" · ") || undefined
-              }
+            <WithTooltip
+              description={current.explanation ?? undefined}
+              label={current.reviewer?.name ?? "Unknown reviewer"}
+              side="bottom"
             >
-              Review: {current.outcome === "fail" ? "Fail" : "Pass"}
-            </Badge>
+              <Badge variant={current.outcome === "fail" ? "destructive" : "secondary"}>
+                Review: {current.outcome === "fail" ? "Fail" : "Pass"}
+              </Badge>
+            </WithTooltip>
           ) : null}
           <Button
             className="h-7 px-2.5 text-xs"

@@ -19,6 +19,7 @@ import {
   TableRow,
 } from "@lens/ui/components/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@lens/ui/components/tabs";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import {
   ExternalLink as ArrowSquareOut,
@@ -36,6 +37,7 @@ import { EvaluationStatusBadge } from "./evaluation-status-badge";
 import { SemanticStatusBadge } from "./status-badge";
 
 const changeTabs = ["regressions", "improvements", "removed", "all"] as const;
+const isChangeTab = isOneOf(changeTabs);
 
 type ChangeTab = (typeof changeTabs)[number];
 type DeltaTone = "positive" | "negative" | "neutral";
@@ -79,6 +81,7 @@ export function EvaluationCompareView({ state }: { state: EvaluationCompareState
           />
           <RunSelect
             disabled={!candidate}
+            disabledTooltip="Choose a candidate run first"
             label="Compare against"
             value={state.filters.baselineRunId}
             runs={baselineRuns}
@@ -86,15 +89,29 @@ export function EvaluationCompareView({ state }: { state: EvaluationCompareState
           />
           <Field>
             <FieldLabel>Quality gate</FieldLabel>
-            <SelectField
-              disabled={!candidate}
-              value={state.filters.gateId ?? ""}
-              onValueChange={(value) => state.setFilters({ gateId: value || undefined })}
-              options={[
-                { value: "", label: "No gate" },
-                ...compatibleGates.map((gate) => ({ value: gate.id, label: gate.name })),
-              ]}
-            />
+            {(() => {
+              const gateSelect = (
+                <SelectField
+                  disabled={!candidate}
+                  value={state.filters.gateId ?? ""}
+                  onValueChange={(value) => state.setFilters({ gateId: value || undefined })}
+                  options={[
+                    { value: "", label: "No gate" },
+                    ...compatibleGates.map((gate) => ({ value: gate.id, label: gate.name })),
+                  ]}
+                />
+              );
+
+              if (!candidate) {
+                return (
+                  <WithTooltip label="Choose a candidate run first">
+                    <div className="w-full">{gateSelect}</div>
+                  </WithTooltip>
+                );
+              }
+
+              return gateSelect;
+            })()}
           </Field>
         </CardContent>
       </Card>
@@ -153,26 +170,36 @@ function ComparisonResults(props: {
 
 function RunSelect(props: {
   disabled?: boolean;
+  disabledTooltip?: string;
   label: string;
   value?: string;
   runs: EvaluationRunSummary[];
   onChange: (value: string | undefined) => void;
 }) {
+  const select = (
+    <SelectField
+      disabled={props.disabled}
+      value={props.value ?? ""}
+      onValueChange={(value) => props.onChange(value || undefined)}
+      options={[
+        { value: "", label: "Select a run" },
+        ...props.runs.map((run) => ({
+          value: run.id,
+          label: `${run.release ?? "Unreleased"} · ${run.suiteName} · ${formatTimestamp(run.startedAt)}`,
+        })),
+      ]}
+    />
+  );
   return (
     <Field>
       <FieldLabel>{props.label}</FieldLabel>
-      <SelectField
-        disabled={props.disabled}
-        value={props.value ?? ""}
-        onValueChange={(value) => props.onChange(value || undefined)}
-        options={[
-          { value: "", label: "Select a run" },
-          ...props.runs.map((run) => ({
-            value: run.id,
-            label: `${run.release ?? "Unreleased"} · ${run.suiteName} · ${formatTimestamp(run.startedAt)}`,
-          })),
-        ]}
-      />
+      {props.disabled && props.disabledTooltip ? (
+        <WithTooltip label={props.disabledTooltip}>
+          <div className="w-full">{select}</div>
+        </WithTooltip>
+      ) : (
+        select
+      )}
     </Field>
   );
 }
@@ -462,11 +489,7 @@ function CaseChanges(props: {
   counts: Record<EvaluationCaseChange["classification"], number>;
   projectId: string;
 }) {
-  const [tab, setTab] = useStoredState<ChangeTab>(
-    "compare-change-tab",
-    "regressions",
-    isOneOf(changeTabs),
-  );
+  const [tab, setTab] = useStoredState<ChangeTab>("compare-change-tab", "regressions", isChangeTab);
   const visible = filterCaseChanges(props.changes, tab);
   const totalChanges = Object.values(props.counts).reduce((sum, count) => sum + count, 0);
   const tabs: Array<{ value: ChangeTab; label: string; count: number }> = [
@@ -608,14 +631,15 @@ function OutcomeValue(props: {
         {String(props.value ?? "—")}
       </span>
       {props.traceId ? (
-        <Link
-          className="font-mono text-xs text-muted-foreground hover:text-foreground hover:underline"
-          to="/$projectId/traces/$traceId"
-          params={{ projectId: props.projectId, traceId: props.traceId }}
-          title="Open trace"
-        >
-          {shortId(props.traceId)}
-        </Link>
+        <WithTooltip label="Open trace">
+          <Link
+            className="font-mono text-xs text-muted-foreground hover:text-foreground hover:underline"
+            to="/$projectId/traces/$traceId"
+            params={{ projectId: props.projectId, traceId: props.traceId }}
+          >
+            {shortId(props.traceId)}
+          </Link>
+        </WithTooltip>
       ) : null}
     </div>
   );
@@ -640,8 +664,14 @@ function GateChecks({ evaluation }: { evaluation: QualityGateEvaluation }) {
         <TableBody>
           {evaluation.rules.map((result) => (
             <TableRow key={`${JSON.stringify(result.rule)}-${result.message}`}>
-              <TableCell className="pl-3" title={result.message}>
-                {describeGateRule(result.rule)}
+              <TableCell className="pl-3">
+                {result.message ? (
+                  <WithTooltip label={result.message}>
+                    <span>{describeGateRule(result.rule)}</span>
+                  </WithTooltip>
+                ) : (
+                  describeGateRule(result.rule)
+                )}
               </TableCell>
               <TableCell className="tabular-nums text-muted-foreground">
                 {formatGateValue(result.rule, result.baselineValue)}

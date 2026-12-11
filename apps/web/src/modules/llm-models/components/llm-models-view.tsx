@@ -34,6 +34,7 @@ import {
   TableHeader,
   TableRow,
 } from "@lens/ui/components/table";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Math as Calculator, Pencil, Plus, TrashTwo as Trash2 } from "@mynaui/icons-react";
 import { useEffect, useState } from "react";
 import { EmptyState } from "../../../components/empty-state";
@@ -48,6 +49,22 @@ export function LlmModelsView({ state }: { state: LlmModelsState }) {
   const [deleting, setDeleting] = useState<LlmModel | null>(null);
   const [recalculateOpen, setRecalculateOpen] = useState(false);
   const items = state.models.data?.items ?? [];
+  const hasConfiguredPrice = items.some((item) => item.id !== null);
+  const hasActiveRecalculation = state.recalculations.data?.hasActiveRecalculation === true;
+  const recalculateDisabled = !hasConfiguredPrice || hasActiveRecalculation;
+  const recalculateDisabledReason = hasActiveRecalculation
+    ? "A recalculation job is already running"
+    : "Configure at least one model price first";
+  const recalculateButton = (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={recalculateDisabled}
+      onClick={() => setRecalculateOpen(true)}
+    >
+      <Calculator /> Recalculate
+    </Button>
+  );
   const error =
     state.models.error ??
     state.recalculations.error ??
@@ -62,17 +79,13 @@ export function LlmModelsView({ state }: { state: LlmModelsState }) {
       description="Configure organization-wide USD pricing per million tokens."
       action={
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={
-              items.every((item) => item.id === null) ||
-              state.recalculations.data?.hasActiveRecalculation === true
-            }
-            onClick={() => setRecalculateOpen(true)}
-          >
-            <Calculator /> Recalculate
-          </Button>
+          {recalculateDisabled ? (
+            <WithTooltip label="Recalculate unavailable" description={recalculateDisabledReason}>
+              <span className="inline-flex">{recalculateButton}</span>
+            </WithTooltip>
+          ) : (
+            recalculateButton
+          )}
           <Button size="sm" onClick={() => setEditing("new")}>
             <Plus /> Add model
           </Button>
@@ -202,48 +215,74 @@ function ModelPricingContent({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {items.map((item) => (
-          <TableRow key={item.model}>
-            <TableCell className="font-mono font-medium">{item.model}</TableCell>
-            <TableCell>{formatRate(item.inputPricePerMillion)}</TableCell>
-            <TableCell>
-              {item.id !== null && item.cachedInputPricePerMillion === null
-                ? "Uses input rate"
-                : formatRate(item.cachedInputPricePerMillion)}
-            </TableCell>
-            <TableCell>{formatRate(item.outputPricePerMillion)}</TableCell>
-            <TableCell>
-              <div className="flex gap-1.5">
-                <Badge variant={item.id === null ? "outline" : "secondary"}>
-                  {item.id === null ? "Unconfigured" : "Configured"}
-                </Badge>
-                {item.observed ? <Badge variant="outline">Observed</Badge> : null}
-              </div>
-            </TableCell>
-            <TableCell>
-              <div className="flex justify-end gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`${item.id === null ? "Configure" : "Edit"} ${item.model}`}
-                  onClick={() => onEdit(item)}
-                >
-                  <Pencil />
-                </Button>
-                {item.id ? (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Remove ${item.model} pricing`}
-                    onClick={() => onDelete(item)}
+        {items.map((item) => {
+          const configured = item.id !== null;
+          return (
+            <TableRow key={item.model}>
+              <TableCell className="font-mono font-medium">{item.model}</TableCell>
+              <TableCell>{formatRate(item.inputPricePerMillion)}</TableCell>
+              <TableCell>
+                {configured && item.cachedInputPricePerMillion === null
+                  ? "Uses input rate"
+                  : formatRate(item.cachedInputPricePerMillion)}
+              </TableCell>
+              <TableCell>{formatRate(item.outputPricePerMillion)}</TableCell>
+              <TableCell>
+                <div className="flex gap-1.5">
+                  <WithTooltip
+                    label={configured ? "Configured pricing" : "Unconfigured pricing"}
+                    description={
+                      configured
+                        ? "Overrides telemetry-reported costs for matching model names."
+                        : "Uses telemetry-reported costs until pricing is configured."
+                    }
                   >
-                    <Trash2 />
-                  </Button>
-                ) : null}
-              </div>
-            </TableCell>
-          </TableRow>
-        ))}
+                    <Badge variant={configured ? "secondary" : "outline"}>
+                      {configured ? "Configured" : "Unconfigured"}
+                    </Badge>
+                  </WithTooltip>
+                  {item.observed ? (
+                    <WithTooltip
+                      label="Observed in telemetry"
+                      description="Discovered automatically from ingested telemetry."
+                    >
+                      <Badge variant="outline">Observed</Badge>
+                    </WithTooltip>
+                  ) : null}
+                </div>
+              </TableCell>
+              <TableCell>
+                <div className="flex justify-end gap-1">
+                  <WithTooltip label={configured ? "Edit pricing" : "Configure pricing"}>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`${configured ? "Edit" : "Configure"} ${item.model}`}
+                      onClick={() => onEdit(item)}
+                    >
+                      <Pencil />
+                    </Button>
+                  </WithTooltip>
+                  {item.id ? (
+                    <WithTooltip
+                      label="Remove pricing"
+                      description="Reverts to telemetry-reported costs."
+                    >
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Remove ${item.model} pricing`}
+                        onClick={() => onDelete(item)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </WithTooltip>
+                  ) : null}
+                </div>
+              </TableCell>
+            </TableRow>
+          );
+        })}
       </TableBody>
     </Table>
   );
@@ -485,11 +524,15 @@ function renderRunResult(run: CostRecalculation) {
   }
 
   if (run.status === "failed") {
-    return (
-      <span className="text-destructive" title={run.error ?? undefined}>
-        {run.error ?? "Failed"}
-      </span>
-    );
+    if (run.error) {
+      return (
+        <WithTooltip label="Recalculation error" description={run.error}>
+          <span className="text-destructive">{run.error}</span>
+        </WithTooltip>
+      );
+    }
+
+    return <span className="text-destructive">Failed</span>;
   }
 
   return "—";

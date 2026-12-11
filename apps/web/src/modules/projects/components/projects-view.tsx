@@ -32,11 +32,13 @@ import {
   TableHeader,
   TableRow,
 } from "@lens/ui/components/table";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Copy, LayersThree as Layers3, UserPlus as MailPlus, Plus, X } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
 import { EmptyState } from "../../../components/empty-state";
 import { ErrorAlert } from "../../../components/error-alert";
 import { Page } from "../../../components/page";
+import { savedFiltersSearch } from "../../observability/utils/saved-filters";
 import type { ProjectManagementState } from "../hooks/use-project-management";
 import { notify } from "../utils";
 
@@ -121,7 +123,7 @@ export function ProjectsView({
             key={item.id}
             to="/$projectId"
             params={{ projectId: item.id }}
-            search={{ range: "24h" }}
+            search={savedFiltersSearch}
           >
             <Card className="h-full py-0 transition-colors group-hover:border-primary/50">
               <CardContent className="flex items-center gap-3 p-6">
@@ -206,14 +208,16 @@ export function ProjectsView({
                     <TableCell>{new Date(item.createdAt).toLocaleDateString()}</TableCell>
                     <TableCell>
                       {directory.data?.canManage && item.role !== "owner" && !item.isCurrentUser ? (
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Remove ${item.name}`}
-                          onClick={() => setRemoveMemberId(item.id)}
-                        >
-                          <X />
-                        </Button>
+                        <WithTooltip label="Remove member" description="Revokes workspace access.">
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Remove ${item.name}`}
+                            onClick={() => setRemoveMemberId(item.id)}
+                          >
+                            <X />
+                          </Button>
+                        </WithTooltip>
                       ) : null}
                     </TableCell>
                   </TableRow>

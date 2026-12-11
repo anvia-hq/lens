@@ -6,7 +6,7 @@ import { LabelPrimitive } from "@lens/ui/components/label";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import { ChevronRight as CaretRight, Search as MagnifyingGlass } from "@mynaui/icons-react";
-import { isOneOf, useStoredState } from "@lens/ui/hooks/use-stored-state";
+import { isBoolean, isOneOf, useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { useId, useMemo, useState } from "react";
 import {
   analyzeSpanPayload,
@@ -25,6 +25,7 @@ type SpanPayloadField = "input" | "output" | "metadata";
 type SpanPayloadMode = "readable" | "structured" | "table" | "raw";
 
 const payloadModes = ["readable", "structured", "table", "raw"] as const;
+const isSpanPayloadMode = isOneOf(payloadModes);
 
 type ViewOption = { id: SpanPayloadMode; label: string };
 
@@ -80,8 +81,9 @@ export function SpanPayloadSection(props: {
   const [preferredMode, setPreferredMode] = useStoredState<SpanPayloadMode>(
     `payload-mode:${props.field}`,
     options[0]?.id ?? "raw",
-    isOneOf(payloadModes),
+    isSpanPayloadMode,
   );
+  const [metadataOpen, setMetadataOpen] = useStoredState("span-metadata-open", false, isBoolean);
   const mode = options.some((option) => option.id === preferredMode)
     ? preferredMode
     : (options[0]?.id ?? "raw");
@@ -120,7 +122,15 @@ export function SpanPayloadSection(props: {
 
   if (props.field === "metadata") {
     return (
-      <details className="group min-w-0 overflow-hidden rounded-lg border bg-card/40">
+      <details
+        className="group min-w-0 overflow-hidden rounded-lg border bg-card/40"
+        open={metadataOpen}
+        onToggle={(event) => {
+          if (event.currentTarget.open !== metadataOpen) {
+            setMetadataOpen(event.currentTarget.open);
+          }
+        }}
+      >
         <summary className="flex cursor-pointer list-none items-center gap-2 bg-muted/30 px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 group-open:border-b [&::-webkit-details-marker]:hidden">
           <CaretRight className="size-3.5 text-muted-foreground transition-transform group-open:rotate-90" />
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">

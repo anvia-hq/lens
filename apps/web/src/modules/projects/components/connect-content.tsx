@@ -7,14 +7,19 @@ import {
   CardTitle,
 } from "@lens/ui/components/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@lens/ui/components/tabs";
+import { isOneOf, useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { ArrowRight, Key as KeyRound } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
 import { Page } from "../../../components/page";
+import { savedFiltersSearch } from "../../observability/utils/saved-filters";
 import type { ConnectState } from "../hooks/use-connect";
 import { CodeBlock } from "./code-block";
 
+const isConnectSdkTab = isOneOf(["anvia", "langfuse"] as const);
+
 export function ConnectContent({ state }: { state: ConnectState }) {
   const { copied, copy, project, snippets } = state;
+  const [sdkTab, setSdkTab] = useStoredState("connect-sdk-tab", "anvia", isConnectSdkTab);
   return (
     <Page
       title="Connect"
@@ -25,7 +30,7 @@ export function ConnectContent({ state }: { state: ConnectState }) {
           className={buttonVariants({ variant: "outline" })}
           to="/$projectId/traces"
           params={{ projectId: project.id }}
-          search={{ range: "24h" }}
+          search={savedFiltersSearch}
         >
           View traces <ArrowRight />
         </Link>
@@ -67,7 +72,12 @@ export function ConnectContent({ state }: { state: ConnectState }) {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Tabs defaultValue="anvia">
+            <Tabs
+              value={sdkTab}
+              onValueChange={(value) => {
+                if (isConnectSdkTab(value)) setSdkTab(value);
+              }}
+            >
               <TabsList>
                 <TabsTrigger value="anvia">Anvia Lens</TabsTrigger>
                 <TabsTrigger value="langfuse">Langfuse</TabsTrigger>

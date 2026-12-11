@@ -1,5 +1,6 @@
 import type { CreatedProjectApiKey } from "@lens/contracts";
 import { Button } from "@lens/ui/components/button";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Check, Copy, Key as KeyRound, X } from "@mynaui/icons-react";
 import { useState } from "react";
 
@@ -18,14 +19,19 @@ export function SecretReveal(props: { credentials: CreatedProjectApiKey; onClose
             Copy these environment variables now. The secret key cannot be shown again.
           </p>
         </div>
-        <Button
-          aria-label="Close key details"
-          size="icon-sm"
-          variant="ghost"
-          onClick={props.onClose}
+        <WithTooltip
+          label="Dismiss key"
+          description="Hides this secret permanently. Copy it first."
         >
-          <X />
-        </Button>
+          <Button
+            aria-label="Close key details"
+            size="icon-sm"
+            variant="ghost"
+            onClick={props.onClose}
+          >
+            <X />
+          </Button>
+        </WithTooltip>
       </div>
       <div className="grid gap-3 p-4">
         <code className="overflow-x-auto whitespace-pre rounded-lg border bg-background/80 p-3 font-mono text-xs leading-5">

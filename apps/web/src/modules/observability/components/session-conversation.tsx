@@ -5,6 +5,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from "@lens/ui/components/resizable";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { useIsMobile } from "@lens/ui/hooks/use-mobile";
 import { isOneOf, useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { cn } from "@lens/ui/lib/utils";
@@ -28,6 +29,8 @@ type RightPanelTab = "details" | "step";
 
 const threadViewModes = ["trajectory", "traces"] as const;
 const rightPanelTabs = ["details", "step"] as const;
+const isThreadViewMode = isOneOf(threadViewModes);
+const isRightPanelTab = isOneOf(rightPanelTabs);
 
 export function SessionConversation(props: {
   detail: SessionDetail;
@@ -44,12 +47,12 @@ export function SessionConversation(props: {
   const [viewMode, setViewMode] = useStoredState<ThreadViewMode>(
     "thread-view-mode",
     "trajectory",
-    isOneOf(threadViewModes),
+    isThreadViewMode,
   );
   const [rightTab, setRightTab] = useStoredState<RightPanelTab>(
     "thread-right-tab",
     "details",
-    isOneOf(rightPanelTabs),
+    isRightPanelTab,
   );
   const [selectedSpan, setSelectedSpan] = useState<{ traceId: string; spanId: string } | null>(
     null,
@@ -94,23 +97,29 @@ export function SessionConversation(props: {
           <div className="flex h-8 items-center rounded-md border bg-muted/50 p-0.5">
             {(
               [
-                ["trajectory", "Trajectory", Activity],
-                ["traces", "Traces", ListTree],
+                [
+                  "trajectory",
+                  "Trajectory",
+                  Activity,
+                  "Conversation turns, messages, and steps in reading order",
+                ],
+                ["traces", "Traces", ListTree, "Span hierarchy for each turn in this thread"],
               ] as const
-            ).map(([mode, label, Icon]) => (
-              <ButtonPrimitive
-                key={mode}
-                type="button"
-                aria-pressed={viewMode === mode}
-                className={cn(
-                  "flex h-6 items-center gap-1 rounded px-2 text-xs font-medium text-muted-foreground",
-                  viewMode === mode && "bg-background text-foreground shadow-sm",
-                )}
-                onClick={() => setViewMode(mode)}
-              >
-                <Icon className="size-3.5" />
-                <span>{label}</span>
-              </ButtonPrimitive>
+            ).map(([mode, label, Icon, description]) => (
+              <WithTooltip key={mode} description={description} label={label} side="bottom">
+                <ButtonPrimitive
+                  type="button"
+                  aria-pressed={viewMode === mode}
+                  className={cn(
+                    "flex h-6 items-center gap-1 rounded px-2 text-xs font-medium text-muted-foreground",
+                    viewMode === mode && "bg-background text-foreground shadow-sm",
+                  )}
+                  onClick={() => setViewMode(mode)}
+                >
+                  <Icon className="size-3.5" />
+                  <span>{label}</span>
+                </ButtonPrimitive>
+              </WithTooltip>
             ))}
           </div>
         </div>

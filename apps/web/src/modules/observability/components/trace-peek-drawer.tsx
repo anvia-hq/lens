@@ -9,21 +9,23 @@ import {
 import { Sheet, SheetContent, SheetTitle } from "@lens/ui/components/sheet";
 import { Spinner } from "@lens/ui/components/spinner";
 import { useIsMobile } from "@lens/ui/hooks/use-mobile";
+import { useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { cn } from "@lens/ui/lib/utils";
 import { ArrowDown, ArrowUp, ExternalLink } from "@mynaui/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../../lib/api";
+import { usePanelLayout } from "../hooks/use-panel-layout";
 import type { TraceSpanView } from "../types";
 import {
   buildTraceSpanForest,
   formatCost,
   formatDuration,
   formatNumber,
-  readStoredTraceView,
+  isTraceSpanView,
   resolveSelectedSpan,
-  writeStoredTraceView,
+  TRACE_VIEW_STORAGE_KEY,
 } from "../utils/trace-detail";
 import { SpanInspectorState } from "./span-inspector-state";
 import { StatusPill } from "./status-pill";
@@ -43,11 +45,16 @@ export function TracePeekDrawer(props: {
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex >= 0 && currentIndex < props.traces.length - 1;
 
-  const [view, setView] = useState<TraceSpanView>(readStoredTraceView);
-  const changeView = (next: TraceSpanView) => {
-    writeStoredTraceView(next);
-    setView(next);
-  };
+  const [storedView, setStoredView] = useStoredState<TraceSpanView>(
+    TRACE_VIEW_STORAGE_KEY,
+    "trajectory",
+    isTraceSpanView,
+  );
+  const view: TraceSpanView = storedView === "graph" ? "trajectory" : storedView;
+  const layout = usePanelLayout(stacked ? "trace-peek-layout:stacked" : "trace-peek-layout:split", [
+    "trace-peek-navigation",
+    "trace-peek-inspector",
+  ]);
   const [selectedSpanId, setSelectedSpanId] = useState<string | undefined>(undefined);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [search, setSearch] = useState("");
@@ -163,16 +170,18 @@ export function TracePeekDrawer(props: {
             ) : null}
           </div>
           {props.selectedTraceId ? (
-            <Link
-              aria-label="Open full page"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0")}
-              to="/$projectId/traces/$traceId"
-              params={{ projectId: props.projectId, traceId: props.selectedTraceId }}
-              search={{ view, span: resolvedSpan?.spanId }}
-            >
-              <span className="hidden sm:inline">Open full page</span>
-              <ExternalLink />
-            </Link>
+            <WithTooltip label="Open full page" side="bottom">
+              <Link
+                aria-label="Open full page"
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0")}
+                to="/$projectId/traces/$traceId"
+                params={{ projectId: props.projectId, traceId: props.selectedTraceId }}
+                search={{ view, span: resolvedSpan?.spanId }}
+              >
+                <span className="hidden sm:inline">Open full page</span>
+                <ExternalLink />
+              </Link>
+            </WithTooltip>
           ) : null}
         </div>
         <div className="min-h-0 flex-1 overflow-hidden">
@@ -193,8 +202,10 @@ export function TracePeekDrawer(props: {
                   key={stacked ? "stacked" : "split"}
                   orientation={stacked ? "vertical" : "horizontal"}
                   className="min-h-0 overflow-hidden"
+                  {...layout}
                 >
                   <ResizablePanel
+                    id="trace-peek-navigation"
                     defaultSize={stacked ? "40" : "46"}
                     minSize="25"
                     className="min-h-0 overflow-hidden"
@@ -211,11 +222,12 @@ export function TracePeekDrawer(props: {
                       onCollapsedChange={setCollapsed}
                       onSearchChange={setSearch}
                       onSelectSpan={setSelectedSpanId}
-                      onViewChange={changeView}
+                      onViewChange={setStoredView}
                     />
                   </ResizablePanel>
                   <ResizableHandle withHandle />
                   <ResizablePanel
+                    id="trace-peek-inspector"
                     defaultSize={stacked ? "60" : "54"}
                     minSize="35"
                     className="min-h-0 overflow-hidden"

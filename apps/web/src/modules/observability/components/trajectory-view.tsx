@@ -1,4 +1,5 @@
 import { Button, ButtonPrimitive, buttonVariants } from "@lens/ui/components/button";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import {
   ChevronRight,
@@ -283,18 +284,23 @@ export function TurnHeader(props: { index: number; projectId: string; trace: Tra
         {formatTimestamp(trace.startedAt)} · {formatDuration(trace.durationMs)}
         {trace.totalCost !== null ? ` · ${formatCost(trace.totalCost)}` : ""}
       </span>
-      <Link
-        aria-label={`Open trace ${trace.name}`}
-        title="Open trace"
-        className={cn(
-          buttonVariants({ variant: "ghost", size: "icon-sm" }),
-          "-mr-2 ml-auto sm:ml-0",
-        )}
-        to="/$projectId/traces/$traceId"
-        params={{ projectId: props.projectId, traceId: trace.traceId }}
+      <WithTooltip
+        description="Opens the full trace and its span inspector."
+        label="Open full trace"
+        side="bottom"
       >
-        <ExternalLink />
-      </Link>
+        <Link
+          aria-label={`Open trace ${trace.name}`}
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "icon-sm" }),
+            "-mr-2 ml-auto sm:ml-0",
+          )}
+          to="/$projectId/traces/$traceId"
+          params={{ projectId: props.projectId, traceId: trace.traceId }}
+        >
+          <ExternalLink />
+        </Link>
+      </WithTooltip>
     </header>
   );
 }

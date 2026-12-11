@@ -23,6 +23,7 @@ import { Form } from "@lens/ui/components/form";
 import { Input } from "@lens/ui/components/input";
 import { SelectField } from "@lens/ui/components/select";
 import { Spinner } from "@lens/ui/components/spinner";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Plus, Trash } from "@mynaui/icons-react";
 import { useState } from "react";
 import { ErrorAlert } from "../../../components/error-alert";
@@ -212,7 +213,12 @@ function McpTokensContent({
                 <span className="truncate text-base font-medium">{token.name}</span>
                 <span className="text-xs text-muted-foreground">{status}</span>
                 {token.allowRawPayloads ? (
-                  <span className="text-xs text-status-warning">Raw payloads</span>
+                  <WithTooltip
+                    label="Raw payload access"
+                    description="Allows MCP clients to explicitly request inputs, outputs, attributes, and evaluation payloads."
+                  >
+                    <span className="text-xs text-status-warning">Raw payloads</span>
+                  </WithTooltip>
                 ) : null}
               </div>
               <p className="truncate font-mono text-xs text-muted-foreground">
@@ -223,14 +229,16 @@ function McpTokensContent({
               </p>
             </div>
             {token.revokedAt === null ? (
-              <Button
-                aria-label={`Revoke ${token.name}`}
-                size="icon-sm"
-                variant="ghost"
-                onClick={() => onRevoke(token)}
-              >
-                <Trash />
-              </Button>
+              <WithTooltip label="Revoke MCP token" description="Stops MCP access immediately.">
+                <Button
+                  aria-label={`Revoke ${token.name}`}
+                  size="icon-sm"
+                  variant="ghost"
+                  onClick={() => onRevoke(token)}
+                >
+                  <Trash />
+                </Button>
+              </WithTooltip>
             ) : null}
           </div>
         );

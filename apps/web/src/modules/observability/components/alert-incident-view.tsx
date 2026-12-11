@@ -38,6 +38,7 @@ import {
   TableRow,
 } from "@lens/ui/components/table";
 import { Textarea } from "@lens/ui/components/textarea";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Activity, ArrowLeft, Bell, Check, Database } from "@mynaui/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -635,9 +636,9 @@ function DeliveriesCard({ deliveries }: { deliveries: AlertDelivery[] }) {
               · {delivery.attempts} {delivery.attempts === 1 ? "attempt" : "attempts"}
             </span>
             {delivery.error ? (
-              <span className="truncate text-xs text-destructive" title={delivery.error}>
-                {delivery.error}
-              </span>
+              <WithTooltip label={delivery.error}>
+                <span className="truncate text-xs text-destructive">{delivery.error}</span>
+              </WithTooltip>
             ) : null}
           </div>
         ))}

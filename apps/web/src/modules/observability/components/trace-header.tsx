@@ -1,6 +1,7 @@
 import type { TraceDetail } from "@lens/contracts";
 import { Badge } from "@lens/ui/components/badge";
 import { Button } from "@lens/ui/components/button";
+import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { ExternalLink, Trash } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -41,12 +42,11 @@ export function TraceHeader({
           <span className="hidden text-xs text-muted-foreground sm:inline" aria-hidden="true">
             ·
           </span>
-          <span
-            className="hidden font-mono text-xs text-muted-foreground md:inline"
-            title={summary.traceId}
-          >
-            {shortId(summary.traceId)}
-          </span>
+          <WithTooltip description={summary.traceId} label="Trace ID" side="bottom">
+            <span className="hidden font-mono text-xs text-muted-foreground md:inline">
+              {shortId(summary.traceId)}
+            </span>
+          </WithTooltip>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {actions}
@@ -73,15 +73,16 @@ export function TraceHeader({
             <div className="flex min-w-0 items-center gap-1">
               <dt className="text-muted-foreground">Thread</dt>
               <dd className="min-w-0">
-                <Link
-                  className="group flex min-w-0 items-center gap-1 font-mono font-medium hover:underline"
-                  to="/$projectId/threads/$sessionId"
-                  params={{ projectId, sessionId: summary.sessionId }}
-                  title={summary.sessionId}
-                >
-                  <span className="max-w-44 truncate">{shortId(summary.sessionId)}</span>
-                  <ExternalLink className="size-3 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
-                </Link>
+                <WithTooltip description={summary.sessionId} label="Open thread" side="bottom">
+                  <Link
+                    className="group flex min-w-0 items-center gap-1 font-mono font-medium hover:underline"
+                    to="/$projectId/threads/$sessionId"
+                    params={{ projectId, sessionId: summary.sessionId }}
+                  >
+                    <span className="max-w-44 truncate">{shortId(summary.sessionId)}</span>
+                    <ExternalLink className="size-3 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+                  </Link>
+                </WithTooltip>
               </dd>
             </div>
           ) : null}
@@ -106,13 +107,11 @@ export function TraceHeader({
             </Badge>
           ) : null}
           {summary.userId ? (
-            <Badge
-              className="h-5 max-w-44 px-1.5 text-xs"
-              variant="outline"
-              title={`User ${summary.userId}`}
-            >
-              <span className="truncate">User {summary.userId}</span>
-            </Badge>
+            <WithTooltip description={summary.userId} label="User ID" side="bottom">
+              <Badge className="h-5 max-w-44 px-1.5 text-xs" variant="outline">
+                <span className="truncate">User {summary.userId}</span>
+              </Badge>
+            </WithTooltip>
           ) : null}
           {summary.tags.map((tag) => (
             <Badge key={tag} className="h-5 px-1.5 text-xs" variant="outline">
@@ -131,18 +130,32 @@ export function TraceHeader({
               evaluations. Older results are not shown.
             </span>
           ) : null}
-          {detail.evaluations.map((evaluation) => (
-            <Badge
-              key={evaluation.id}
-              className="h-5 px-1.5 text-xs"
-              variant="outline"
-              title={evaluation.explanation ?? undefined}
-            >
-              {evaluation.metricName}:{" "}
-              {evaluation.numericValue ?? evaluation.categoricalValue ?? evaluation.outcome}
-              <span className="text-muted-foreground">({evaluation.outcome})</span>
-            </Badge>
-          ))}
+          {detail.evaluations.map((evaluation) => {
+            if (!evaluation.explanation) {
+              return (
+                <Badge key={evaluation.id} className="h-5 px-1.5 text-xs" variant="outline">
+                  {evaluation.metricName}:{" "}
+                  {evaluation.numericValue ?? evaluation.categoricalValue ?? evaluation.outcome}
+                  <span className="text-muted-foreground">({evaluation.outcome})</span>
+                </Badge>
+              );
+            }
+
+            return (
+              <WithTooltip
+                key={evaluation.id}
+                description={evaluation.explanation}
+                label={evaluation.metricName}
+                side="bottom"
+              >
+                <Badge className="h-5 px-1.5 text-xs" variant="outline">
+                  {evaluation.metricName}:{" "}
+                  {evaluation.numericValue ?? evaluation.categoricalValue ?? evaluation.outcome}
+                  <span className="text-muted-foreground">({evaluation.outcome})</span>
+                </Badge>
+              </WithTooltip>
+            );
+          })}
         </div>
       ) : null}
     </header>
