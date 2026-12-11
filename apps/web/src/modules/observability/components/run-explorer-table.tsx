@@ -1,4 +1,5 @@
 import type {
+  MetricsRangePreset,
   ObservationKind,
   Page as PaginatedPage,
   RunListItem,
@@ -28,7 +29,6 @@ import {
 import { cn } from "@lens/ui/lib/utils";
 import { ChevronDown, LayersTwo, Search, Filter as SlidersHorizontal } from "@mynaui/icons-react";
 import type { ReactNode } from "react";
-import { EmptyState } from "../../../components/empty-state";
 import { ErrorAlert } from "../../../components/error-alert";
 import {
   defaultRunColumns,
@@ -38,6 +38,7 @@ import {
 } from "../types";
 import { formatNumber, runColumnLabels } from "../utils/observability-view";
 import { LoadingRows } from "./loading-rows";
+import { ExplorerRangeEmptyState, RangeExpandedBar } from "./range-fallback-ui";
 import { RunDataTable } from "./run-data-table";
 
 type RunPreset = {
@@ -82,6 +83,9 @@ export function RunExplorerTable(props: {
   loading: boolean;
   error: unknown;
   activeFilterCount: number;
+  autoExpandedFrom?: MetricsRangePreset | null;
+  lastEventAt?: string | null;
+  onClearFilters?: () => void;
   onOpenMobileFilters: () => void;
   onChange: (changes: Partial<RunsSearch>, resetPage?: boolean) => void;
   activeSpanId?: string;
@@ -186,6 +190,12 @@ export function RunExplorerTable(props: {
         </DropdownMenu>
         {props.actions}
       </div>
+      <RangeExpandedBar
+        fromRange={props.autoExpandedFrom ?? null}
+        activeRange={props.filters.range}
+        lastEventAt={props.lastEventAt ?? null}
+        onSwitchRange={(range) => props.onChange({ range })}
+      />
       <div className="flex min-h-0 flex-1 flex-col">
         {(() => {
           if (props.error) {
@@ -213,10 +223,16 @@ export function RunExplorerTable(props: {
           }
 
           return (
-            <EmptyState
+            <ExplorerRangeEmptyState
               icon={<LayersTwo />}
-              title="No runs found"
-              text="Try another filter or send telemetry to this project."
+              noun="runs"
+              defaultTitle="No runs found"
+              defaultText="Try another filter or send telemetry to this project."
+              range={props.filters.range}
+              hasActiveFilters={props.activeFilterCount > 0}
+              lastEventAt={props.lastEventAt ?? null}
+              onSelectRange={(range) => props.onChange({ range })}
+              onClearFilters={props.onClearFilters}
             />
           );
         })()}

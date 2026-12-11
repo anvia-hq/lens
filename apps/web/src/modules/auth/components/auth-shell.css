@@ -138,7 +138,13 @@
 }
 
 .dark .auth-pillar-trigger {
-  color: rgba(255, 255, 255, 0.44);
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.auth-pillar-trigger:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .auth-pillar-trigger:hover {

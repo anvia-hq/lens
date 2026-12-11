@@ -1,3 +1,12 @@
+import { Separator } from "@lens/ui/components/separator";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@lens/ui/components/table";
 import { cn } from "@lens/ui/lib/utils";
 import { Fragment, type ReactNode } from "react";
 
@@ -255,36 +264,39 @@ function renderBlock(block: Block, key: number, compact: boolean): ReactNode {
     }
     case "table":
       return (
-        <div key={key} className="min-w-0 max-w-full overflow-x-auto rounded-md border">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead className="bg-muted/40">
-              <tr>
+        <div key={key} className="min-w-0 max-w-full overflow-hidden rounded-md border">
+          <Table className="border-collapse text-left text-xs">
+            <TableHeader className="bg-muted/40">
+              <TableRow className="h-auto border-border/50 hover:bg-transparent">
                 {block.headers.map((header, cellIndex) => (
-                  <th
+                  <TableHead
                     key={cellIndex}
-                    className="border-b px-2.5 py-1.5 font-semibold text-foreground"
+                    className="h-auto px-2.5 py-1.5 font-semibold whitespace-normal text-foreground"
                   >
                     {renderInline(header)}
-                  </th>
+                  </TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/50">
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {block.rows.map((row, rowIndex) => (
-                <tr key={rowIndex}>
+                <TableRow key={rowIndex} className="h-auto border-border/50 hover:bg-transparent">
                   {row.map((cell, cellIndex) => (
-                    <td key={cellIndex} className="px-2.5 py-1.5 align-top">
+                    <TableCell
+                      key={cellIndex}
+                      className="px-2.5 py-1.5 align-top whitespace-normal"
+                    >
                       {renderInline(cell)}
-                    </td>
+                    </TableCell>
                   ))}
-                </tr>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       );
     case "hr":
-      return <hr key={key} className="my-1 border-border" />;
+      return <Separator key={key} className="my-1" />;
     case "paragraph":
       return (
         <p key={key} className="m-0 min-w-0">

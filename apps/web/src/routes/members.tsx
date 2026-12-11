@@ -5,6 +5,6 @@ import { useProjectManagement } from "../modules/projects/hooks/use-project-mana
 export const Route = createFileRoute("/members")({ component: MembersPage });
 
 function MembersPage() {
-  const state = useProjectManagement();
+  const state = useProjectManagement({ includeMetrics: false });
   return <ProjectsView section="members" state={state} />;
 }

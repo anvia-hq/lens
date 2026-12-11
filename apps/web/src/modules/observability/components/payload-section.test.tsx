@@ -72,18 +72,16 @@ describe("evaluation payload rendering", () => {
     const first = render(
       <SpanPayloadSection field="metadata" title="Metadata" value={{ service: "api" }} />,
     );
-    const details = first.container.querySelector("details") as HTMLDetailsElement;
-    expect(details.open).toBe(false);
+    const trigger = screen.getByRole("button", { name: /Metadata/i });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
 
-    details.open = true;
-    fireEvent(details, new Event("toggle"));
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(window.localStorage.getItem("lens:ui:span-metadata-open")).toBe("true");
     first.unmount();
 
-    const second = render(
-      <SpanPayloadSection field="metadata" title="Metadata" value={{ service: "api" }} />,
-    );
-    const reopened = second.container.querySelector("details") as HTMLDetailsElement;
-    expect(reopened.open).toBe(true);
+    render(<SpanPayloadSection field="metadata" title="Metadata" value={{ service: "api" }} />);
+    const reopened = screen.getByRole("button", { name: /Metadata/i });
+    expect(reopened.getAttribute("aria-expanded")).toBe("true");
   });
 });

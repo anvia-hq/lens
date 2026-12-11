@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectWithRole } from "../modules/projects/types";
 import { renderWithRouter } from "../testing/render-with-router";
@@ -18,6 +18,18 @@ const project: ProjectWithRole = {
   role: "owner",
 };
 
+const secondProject: ProjectWithRole = {
+  id: "project-beta",
+  teamId: "anvia-lens",
+  name: "Beta",
+  slug: "beta",
+  state: "active",
+  settings: { retentionDays: 30 },
+  createdAt: "2026-08-06T00:00:00.000Z",
+  updatedAt: "2026-08-06T00:00:00.000Z",
+  role: "owner",
+};
+
 function jsonResponse(body: unknown) {
   return new Response(JSON.stringify(body), {
     status: 200,
@@ -29,7 +41,7 @@ function renderShell(pathname: string) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  queryClient.setQueryData(["projects"], { items: [project] });
+  queryClient.setQueryData(["projects"], { items: [project, secondProject] });
   queryClient.setQueryData(["alert-active-count", project.id], { count: 0 });
   return renderWithRouter(
     <ThemeProvider>
@@ -56,7 +68,7 @@ beforeEach(() => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = String(input);
 
-    if (url.endsWith("/api/v1/projects")) return jsonResponse({ items: [project] });
+    if (url.endsWith("/api/v1/projects")) return jsonResponse({ items: [project, secondProject] });
 
     if (url.endsWith("/alerts/active-count")) return jsonResponse({ count: 0 });
 
@@ -71,27 +83,27 @@ afterEach(() => {
 });
 
 describe("AuthenticatedApp shell", () => {
-  it("shows the project rail before the project sidebar on project pages", async () => {
+  it("renders a single sidebar with a project selector on top instead of a separate project rail", async () => {
     await renderShell("/project-alpha");
 
-    const projectRail = screen.getByRole("complementary", { name: "Projects" });
-    const appSidebar = screen.getByText("Observability").closest('[data-slot="sidebar"]');
+    expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
+    expect(screen.getByText("Observability").closest('[data-slot="sidebar"]')).not.toBeNull();
 
-    expect(screen.getByRole("link", { name: "Switch to Alpha" })).toBeTruthy();
-    expect(appSidebar).not.toBeNull();
-    expect(
-      Boolean(
-        projectRail.compareDocumentPosition(appSidebar as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ),
-    ).toBe(true);
+    const selector = screen.getByRole("button", { name: "Select project" });
+    expect(selector.textContent).toContain("Alpha");
+
+    fireEvent.click(selector);
+    expect(await screen.findByRole("menuitem", { name: /Beta/i })).toBeTruthy();
     expect(screen.getByText("Route content")).toBeTruthy();
   });
 
-  it("adds a logo-only rail without replacing the workspace sidebar on the projects page", async () => {
+  it("renders the workspace sidebar with the project selector on workspace pages", async () => {
     await renderShell("/");
 
-    expect(screen.getByRole("complementary", { name: "Projects" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Switch to Alpha" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Select project" }).textContent).toContain(
+      "All projects",
+    );
     expect(screen.getByRole("link", { name: "Members" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Cost Settings" })).toBeTruthy();
     expect(screen.queryByText("Observability")).toBeNull();
@@ -103,10 +115,10 @@ describe("AuthenticatedApp shell", () => {
     async (pathname) => {
       await renderShell(pathname);
 
+      expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Select project" })).toBeTruthy();
       expect(screen.getByRole("link", { name: "Members" })).toBeTruthy();
       expect(screen.getByRole("link", { name: "Cost Settings" })).toBeTruthy();
-      expect(screen.getByRole("complementary", { name: "Projects" })).toBeTruthy();
-      expect(screen.queryByRole("link", { name: "Switch to Alpha" })).toBeNull();
       expect(screen.getByRole("button", { name: /theme\. Switch to .* theme/i })).toBeTruthy();
     },
   );

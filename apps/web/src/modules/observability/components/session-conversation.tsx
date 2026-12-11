@@ -160,7 +160,7 @@ export function SessionConversation(props: {
                     {rows.length === 0 ? (
                       <p className="px-4 py-3 text-sm text-muted-foreground">No spans captured</p>
                     ) : (
-                      <div className="p-2" role="tree" aria-label={`Spans for ${turn.trace.name}`}>
+                      <div role="tree" aria-label={`Spans for ${turn.trace.name}`}>
                         {rows.map((row) => (
                           <SpanTreeRow
                             key={row.span.spanId}

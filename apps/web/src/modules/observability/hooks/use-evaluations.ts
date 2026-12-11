@@ -10,6 +10,7 @@ import {
   timeRangeForPreset,
 } from "../utils";
 import { useObservabilityProject } from "./use-observability-project";
+import { useProjectRangeFallback } from "./use-project-range-fallback";
 import { isBoolean, useRefreshInterval, useStoredState } from "./use-stored-state";
 
 export function useEvaluations() {
@@ -24,7 +25,7 @@ export function useEvaluations() {
   );
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [searchDraft, setSearchDraft] = useState(filters.search ?? "");
-  const setFilters = useCallback(
+  const navigateFilters = useCallback(
     (changes: Partial<EvaluationResultsSearch>, resetPage = true) => {
       void navigate({
         to: "/$projectId/evaluations/results",
@@ -35,16 +36,6 @@ export function useEvaluations() {
     },
     [filters, navigate, project.id],
   );
-  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
-  useEffect(() => {
-    if (searchDraft === (filters.search ?? "")) return;
-
-    const timeout = window.setTimeout(
-      () => setFilters({ search: searchDraft.trim() || undefined }),
-      300,
-    );
-    return () => window.clearTimeout(timeout);
-  }, [filters.search, searchDraft, setFilters]);
 
   const requestFilters = {
     suite: filters.suites,
@@ -94,6 +85,36 @@ export function useEvaluations() {
     placeholderData: keepPreviousData,
     refetchInterval: refreshMilliseconds(refreshInterval),
   });
+  const activeFilterCount = evaluationResultActiveFilterCount(filters);
+  const { autoExpandedFrom, lastEventAt, markManualRangeChange } = useProjectRangeFallback({
+    scope: "evaluations",
+    projectId: project.id,
+    range: filters.range,
+    isLoading: evaluations.isLoading || evaluations.isPlaceholderData,
+    isEmpty: evaluations.data !== undefined && evaluations.data.total === 0,
+    hasActiveFilters: activeFilterCount > 0,
+    onAutoExpand: (range) => navigateFilters({ range }),
+  });
+  const setFilters = useCallback(
+    (changes: Partial<EvaluationResultsSearch>, resetPage = true) => {
+      if (changes.range !== undefined) {
+        markManualRangeChange();
+      }
+
+      navigateFilters(changes, resetPage);
+    },
+    [markManualRangeChange, navigateFilters],
+  );
+  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
+  useEffect(() => {
+    if (searchDraft === (filters.search ?? "")) return;
+
+    const timeout = window.setTimeout(
+      () => setFilters({ search: searchDraft.trim() || undefined }),
+      300,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [filters.search, searchDraft, setFilters]);
   const clearFilters = () =>
     setFilters({
       suites: [],
@@ -106,12 +127,14 @@ export function useEvaluations() {
     });
 
   return {
-    activeFilterCount: evaluationResultActiveFilterCount(filters),
+    activeFilterCount,
+    autoExpandedFrom,
     clearFilters,
     evaluations,
     facets,
     filterPanelCollapsed,
     filters,
+    lastEventAt,
     mobileFiltersOpen,
     project,
     refreshInterval,

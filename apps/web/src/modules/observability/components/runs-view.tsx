@@ -9,10 +9,12 @@ import { RunPeekDrawer } from "./run-peek-drawer";
 export function RunsView({ state }: { state: RunsState }) {
   const {
     activeFilterCount,
+    autoExpandedFrom,
     clearFilters,
     facets,
     filterPanelCollapsed,
     filters,
+    lastEventAt,
     mobileFiltersOpen,
     peekedRun,
     project,
@@ -36,6 +38,9 @@ export function RunsView({ state }: { state: RunsState }) {
       loading={runs.isLoading}
       error={runs.error}
       activeFilterCount={activeFilterCount}
+      autoExpandedFrom={autoExpandedFrom}
+      lastEventAt={lastEventAt}
+      onClearFilters={clearFilters}
       onOpenMobileFilters={() => setMobileFiltersOpen(true)}
       onChange={(changes, resetPage) => setFilters(changes, resetPage)}
       activeSpanId={peekedRun?.spanId}

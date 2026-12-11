@@ -18,6 +18,7 @@ import { Route as SystemRouteImport } from './routes/system'
 import { Route as ProjectIdIndexRouteImport } from './routes/$projectId/index'
 import { Route as ProjectIdAlertsRouteImport } from './routes/$projectId/alerts'
 import { Route as ProjectIdConnectRouteImport } from './routes/$projectId/connect'
+import { Route as ProjectIdInsightsRouteImport } from './routes/$projectId/insights'
 import { Route as ProjectIdPromptsRouteImport } from './routes/$projectId/prompts'
 import { Route as ProjectIdSettingsRouteImport } from './routes/$projectId/settings'
 import { Route as AcceptInvitationInvitationIdRouteImport } from './routes/accept-invitation/$invitationId'
@@ -85,6 +86,11 @@ const ProjectIdAlertsRoute = ProjectIdAlertsRouteImport.update({
 const ProjectIdConnectRoute = ProjectIdConnectRouteImport.update({
   id: '/connect',
   path: '/connect',
+  getParentRoute: () => ProjectIdRouteRoute,
+} as any)
+const ProjectIdInsightsRoute = ProjectIdInsightsRouteImport.update({
+  id: '/insights',
+  path: '/insights',
   getParentRoute: () => ProjectIdRouteRoute,
 } as any)
 const ProjectIdPromptsRoute = ProjectIdPromptsRouteImport.update({
@@ -225,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/system': typeof SystemRoute
   '/$projectId/alerts': typeof ProjectIdAlertsRoute
   '/$projectId/connect': typeof ProjectIdConnectRoute
+  '/$projectId/insights': typeof ProjectIdInsightsRoute
   '/$projectId/prompts': typeof ProjectIdPromptsRoute
   '/$projectId/settings': typeof ProjectIdSettingsRoute
   '/accept-invitation/$invitationId': typeof AcceptInvitationInvitationIdRoute
@@ -258,6 +265,7 @@ export interface FileRoutesByTo {
   '/system': typeof SystemRoute
   '/$projectId/alerts': typeof ProjectIdAlertsRoute
   '/$projectId/connect': typeof ProjectIdConnectRoute
+  '/$projectId/insights': typeof ProjectIdInsightsRoute
   '/$projectId/prompts': typeof ProjectIdPromptsRoute
   '/$projectId/settings': typeof ProjectIdSettingsRoute
   '/accept-invitation/$invitationId': typeof AcceptInvitationInvitationIdRoute
@@ -293,6 +301,7 @@ export interface FileRoutesById {
   '/system': typeof SystemRoute
   '/$projectId/alerts': typeof ProjectIdAlertsRoute
   '/$projectId/connect': typeof ProjectIdConnectRoute
+  '/$projectId/insights': typeof ProjectIdInsightsRoute
   '/$projectId/prompts': typeof ProjectIdPromptsRoute
   '/$projectId/settings': typeof ProjectIdSettingsRoute
   '/accept-invitation/$invitationId': typeof AcceptInvitationInvitationIdRoute
@@ -329,6 +338,7 @@ export interface FileRouteTypes {
     | '/system'
     | '/$projectId/alerts'
     | '/$projectId/connect'
+    | '/$projectId/insights'
     | '/$projectId/prompts'
     | '/$projectId/settings'
     | '/accept-invitation/$invitationId'
@@ -362,6 +372,7 @@ export interface FileRouteTypes {
     | '/system'
     | '/$projectId/alerts'
     | '/$projectId/connect'
+    | '/$projectId/insights'
     | '/$projectId/prompts'
     | '/$projectId/settings'
     | '/accept-invitation/$invitationId'
@@ -396,6 +407,7 @@ export interface FileRouteTypes {
     | '/system'
     | '/$projectId/alerts'
     | '/$projectId/connect'
+    | '/$projectId/insights'
     | '/$projectId/prompts'
     | '/$projectId/settings'
     | '/accept-invitation/$invitationId'
@@ -495,6 +507,13 @@ declare module '@tanstack/react-router' {
       path: '/connect'
       fullPath: '/$projectId/connect'
       preLoaderRoute: typeof ProjectIdConnectRouteImport
+      parentRoute: typeof ProjectIdRouteRoute
+    }
+    '/$projectId/insights': {
+      id: '/$projectId/insights'
+      path: '/insights'
+      fullPath: '/$projectId/insights'
+      preLoaderRoute: typeof ProjectIdInsightsRouteImport
       parentRoute: typeof ProjectIdRouteRoute
     }
     '/$projectId/prompts': {
@@ -664,6 +683,7 @@ declare module '@tanstack/react-router' {
 interface ProjectIdRouteRouteChildren {
   ProjectIdAlertsRoute: typeof ProjectIdAlertsRoute
   ProjectIdConnectRoute: typeof ProjectIdConnectRoute
+  ProjectIdInsightsRoute: typeof ProjectIdInsightsRoute
   ProjectIdPromptsRoute: typeof ProjectIdPromptsRoute
   ProjectIdSettingsRoute: typeof ProjectIdSettingsRoute
   ProjectIdIndexRoute: typeof ProjectIdIndexRoute
@@ -692,6 +712,7 @@ interface ProjectIdRouteRouteChildren {
 const ProjectIdRouteRouteChildren: ProjectIdRouteRouteChildren = {
   ProjectIdAlertsRoute: ProjectIdAlertsRoute,
   ProjectIdConnectRoute: ProjectIdConnectRoute,
+  ProjectIdInsightsRoute: ProjectIdInsightsRoute,
   ProjectIdPromptsRoute: ProjectIdPromptsRoute,
   ProjectIdSettingsRoute: ProjectIdSettingsRoute,
   ProjectIdIndexRoute: ProjectIdIndexRoute,

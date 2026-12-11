@@ -920,9 +920,6 @@ export function formatMetricTimestamp(value: string, range: MetricsRangePreset, 
     ? date.toLocaleTimeString([], { hour: "2-digit" })
     : date.toLocaleDateString([], { month: "short", day: "numeric" });
 }
-export function truncateChartLabel(value: string) {
-  return value.length > 18 ? `${value.slice(0, 17)}…` : value;
-}
 export function formatPercent(value?: number) {
   return value === undefined ? "—" : `${(value * 100).toFixed(1)}%`;
 }

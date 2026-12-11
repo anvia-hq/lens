@@ -1,5 +1,4 @@
 import type { TraceSummary } from "@lens/contracts";
-import { Card } from "@lens/ui/components/card";
 import { cn } from "@lens/ui/lib/utils";
 import { ChevronRight } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
@@ -16,9 +15,9 @@ export function TraceRankingCard(props: {
   const maxTokens = Math.max(1, ...props.traces.map((trace) => trace.totalTokens));
   const isError = props.tone === "error";
   return (
-    <Card size="sm" className="gap-0 py-0">
-      <header className="flex h-9 items-baseline gap-2 border-b px-(--card-spacing) pt-2.5">
-        <h3 className="font-heading text-xs font-medium">{props.title}</h3>
+    <section className="overflow-hidden rounded-xl border border-border/65 bg-card/60">
+      <header className="flex h-9 items-center justify-between gap-2 border-b border-border/60 px-4">
+        <h3 className="font-heading text-xs font-medium text-foreground">{props.title}</h3>
         <p className="min-w-0 truncate text-xs text-muted-foreground">{props.description}</p>
       </header>
       {props.traces.length === 0 ? (
@@ -26,11 +25,11 @@ export function TraceRankingCard(props: {
           {props.emptyText ?? "No traces in this window."}
         </p>
       ) : (
-        <ol className="divide-y">
+        <ol className="divide-y divide-border/50">
           {props.traces.map((trace, index) => (
             <li key={trace.traceId}>
               <Link
-                className="group/row flex items-center gap-2.5 px-(--card-spacing) py-1.5 transition-colors hover:bg-row-hover"
+                className="group/row flex items-center gap-2.5 px-4 py-2 transition-colors hover:bg-row-hover"
                 to="/$projectId/traces/$traceId"
                 params={{ projectId: props.projectId, traceId: trace.traceId }}
               >
@@ -65,6 +64,6 @@ export function TraceRankingCard(props: {
           ))}
         </ol>
       )}
-    </Card>
+    </section>
   );
 }

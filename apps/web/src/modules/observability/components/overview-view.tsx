@@ -1,25 +1,20 @@
-import { buttonVariants } from "@lens/ui/components/button";
-import { Card, CardContent } from "@lens/ui/components/card";
-import {
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@lens/ui/components/chart";
+import { Alert, AlertAction, AlertDescription } from "@lens/ui/components/alert";
+import { Button, buttonVariants } from "@lens/ui/components/button";
+import { ChartContainer, ChartLegend, ChartLegendContent } from "@lens/ui/components/chart";
 import {
   Activity,
   Danger as AlertCircle,
   Clock12 as Clock3,
   Database,
   Dollar as DollarSign,
+  InfoCircle,
   LayersThree as Layers3,
   ChatMessages as MessagesSquare,
   Sparkles,
   Zap,
 } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, YAxis } from "recharts";
 import { EmptyState } from "../../../components/empty-state";
 import { ErrorAlert } from "../../../components/error-alert";
 import { Page } from "../../../components/page";
@@ -28,7 +23,6 @@ import {
   latencyChartConfig,
   metricsTooltip,
   metricsXAxis,
-  modelChartConfig,
   throughputChartConfig,
   tokenChartConfig,
 } from "../utils/observability-charts";
@@ -39,8 +33,13 @@ import {
   formatDuration,
   formatNumber,
   formatPercent,
-  truncateChartLabel,
 } from "../utils/observability-view";
+import {
+  formatRelativeAge,
+  formatShortEventDate,
+  isOlderThanOverviewWindow,
+  suggestOverviewRange,
+} from "../utils/overview-range";
 import { ComparisonMetricCard } from "./comparison-metric-card";
 import { LiveBadge } from "./live-badge";
 import { ModelBreakdownCard } from "./model-breakdown-card";
@@ -48,11 +47,21 @@ import { OverviewChartCard } from "./overview-chart-card";
 import { OverviewSkeleton } from "./overview-skeleton";
 import { RangeSelector } from "./range-selector";
 import { ServiceBreakdownCard } from "./service-breakdown-card";
+import { TokensByModelCard } from "./tokens-by-model-card";
 import { ToolHealthCard } from "./tool-health-card";
 import { TraceRankingCard } from "./trace-ranking-card";
 
 export function OverviewView({ state }: { state: OverviewState }) {
-  const { metrics, project, refreshInterval, search, setRange, setRefreshInterval, value } = state;
+  const {
+    autoExpandedFrom,
+    metrics,
+    project,
+    refreshInterval,
+    search,
+    setRange,
+    setRefreshInterval,
+    value,
+  } = state;
 
   function renderContent() {
     if (metrics.isLoading) return <OverviewSkeleton />;
@@ -60,32 +69,50 @@ export function OverviewView({ state }: { state: OverviewState }) {
     if (metrics.isError) return <ErrorAlert error={metrics.error} />;
 
     if (!value || value.current.traces === 0) {
+      if (value?.lastEventAt) {
+        return (
+          <RangeEmptyState
+            projectId={project.id}
+            range={search.range}
+            lastEventAt={value.lastEventAt}
+            onSelectRange={setRange}
+          />
+        );
+      }
+
       return (
-        <Card>
-          <CardContent>
-            <EmptyState
-              icon={<Sparkles />}
-              title="Waiting for your first trace"
-              text="Connect a Langfuse or OpenTelemetry exporter and activity will appear here."
-              action={
-                <Link
-                  className={buttonVariants()}
-                  to="/$projectId/connect"
-                  params={{ projectId: project.id }}
-                >
-                  Connect an app
-                </Link>
-              }
-            />
-          </CardContent>
-        </Card>
+        <div className="rounded-xl border border-border/65 bg-card/60 p-6">
+          <EmptyState
+            icon={<Sparkles />}
+            title="Waiting for your first trace"
+            text="Connect a Langfuse or OpenTelemetry exporter and activity will appear here."
+            action={
+              <Link
+                className={buttonVariants()}
+                to="/$projectId/connect"
+                params={{ projectId: project.id }}
+              >
+                Connect an app
+              </Link>
+            }
+          />
+        </div>
       );
     }
 
     return (
       <>
-        <StaleTelemetryBanner lastEventAt={value.lastEventAt} />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {autoExpandedFrom !== null ? (
+          <AutoExpandedBanner
+            fromRange={autoExpandedFrom}
+            activeRange={search.range}
+            lastEventAt={value.lastEventAt}
+            onSwitchRange={setRange}
+          />
+        ) : (
+          <StaleTelemetryBanner lastEventAt={value.lastEventAt} />
+        )}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <ComparisonMetricCard
             label="Total tokens"
             value={formatNumber(value.current.totalTokens)}
@@ -295,38 +322,7 @@ export function OverviewView({ state }: { state: OverviewState }) {
             </ChartContainer>
           </OverviewChartCard>
 
-          <OverviewChartCard title="Tokens by model" description="Share of total generation tokens">
-            <ChartContainer className="h-72 w-full" config={modelChartConfig}>
-              <BarChart
-                data={value.models.map((model) => ({
-                  ...model,
-                  label: model.model ?? "Unknown model",
-                }))}
-                layout="vertical"
-                margin={{ left: 8, right: 20 }}
-              >
-                <CartesianGrid horizontal={false} />
-                <XAxis
-                  type="number"
-                  tickFormatter={formatCompactAxis}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis
-                  dataKey="label"
-                  type="category"
-                  width={118}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={truncateChartLabel}
-                />
-                <ChartTooltip
-                  content={<ChartTooltipContent formatter={(item) => formatNumber(Number(item))} />}
-                />
-                <Bar dataKey="totalTokens" fill="var(--color-totalTokens)" radius={4} />
-              </BarChart>
-            </ChartContainer>
-          </OverviewChartCard>
+          <TokensByModelCard models={value.models} />
         </div>
 
         <ModelBreakdownCard metrics={value} projectId={project.id} range={search.range} />
@@ -386,6 +382,102 @@ function OverviewAreaGradient({ id, color }: { id: string; color: string }) {
   );
 }
 
+function RangeEmptyState({
+  projectId,
+  range,
+  lastEventAt,
+  onSelectRange,
+}: {
+  projectId: string;
+  range: OverviewState["search"]["range"];
+  lastEventAt: string;
+  onSelectRange: OverviewState["setRange"];
+}) {
+  const suggestedRange = suggestOverviewRange(range, lastEventAt);
+  const olderThan30d = isOlderThanOverviewWindow(lastEventAt);
+  const age = formatRelativeAge(lastEventAt);
+  const shortDate = formatShortEventDate(lastEventAt);
+  const when = shortDate ? `${age} (${shortDate})` : age;
+  let description = `Last trace arrived ${when}. No completed traces matched the ${range} window.`;
+
+  if (suggestedRange) {
+    description = `Last trace arrived ${when}. Expand the window to inspect earlier activity.`;
+  } else if (olderThan30d) {
+    description = `Last trace arrived ${when}, outside the 30-day overview window.`;
+  }
+
+  return (
+    <div className="rounded-xl border border-border/65 bg-card/60 p-6">
+      <EmptyState
+        icon={<Clock3 />}
+        title={`No traces in the last ${range}`}
+        text={description}
+        action={
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {suggestedRange ? (
+              <Button type="button" onClick={() => onSelectRange(suggestedRange)}>
+                Show last {suggestedRange}
+              </Button>
+            ) : null}
+            {suggestedRange ? (
+              <Link
+                className={buttonVariants({ variant: "outline" })}
+                to="/$projectId/traces"
+                params={{ projectId }}
+                search={{ range: suggestedRange }}
+              >
+                Open traces ({suggestedRange})
+              </Link>
+            ) : (
+              <Link
+                className={buttonVariants({ variant: "outline" })}
+                to="/$projectId/connect"
+                params={{ projectId }}
+              >
+                Check exporter setup
+              </Link>
+            )}
+          </div>
+        }
+      />
+    </div>
+  );
+}
+
+function AutoExpandedBanner({
+  fromRange,
+  activeRange,
+  lastEventAt,
+  onSwitchRange,
+}: {
+  fromRange: OverviewState["search"]["range"];
+  activeRange: OverviewState["search"]["range"];
+  lastEventAt: string | null;
+  onSwitchRange: OverviewState["setRange"];
+}) {
+  const lastSeenNote = lastEventAt ? ` (last trace ${formatRelativeAge(lastEventAt)})` : "";
+  return (
+    <Alert variant="info">
+      <InfoCircle />
+      <AlertDescription className="text-sm text-foreground">
+        No activity in the last {fromRange} — showing the last {activeRange}
+        {lastSeenNote}.
+      </AlertDescription>
+      <AlertAction>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-7 px-2.5 text-xs"
+          onClick={() => onSwitchRange(fromRange)}
+        >
+          Switch to {fromRange}
+        </Button>
+      </AlertAction>
+    </Alert>
+  );
+}
+
 const STALE_TELEMETRY_WARNING_MS = 3_600_000;
 
 function StaleTelemetryBanner({ lastEventAt }: { lastEventAt: string | null }) {
@@ -398,14 +490,12 @@ function StaleTelemetryBanner({ lastEventAt }: { lastEventAt: string | null }) {
   const hours = Math.floor(staleMs / 3_600_000);
   const age = hours >= 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : `${hours}h`;
   return (
-    <Card className="border-status-warning">
-      <CardContent className="flex items-center gap-3 p-4 text-base">
-        <AlertCircle className="size-5 shrink-0 text-status-warning" />
-        <span>
-          No telemetry has arrived for this project in the last {age}. Ingestion may be blocked —
-          check the exporter and the system health page.
-        </span>
-      </CardContent>
-    </Card>
+    <Alert variant="warning">
+      <AlertCircle />
+      <AlertDescription className="text-foreground">
+        No telemetry has arrived for this project in the last {age}. Ingestion may be blocked —
+        check the exporter and the system health page.
+      </AlertDescription>
+    </Alert>
   );
 }

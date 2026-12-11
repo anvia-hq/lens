@@ -225,11 +225,21 @@ export function GlassDispersionCanvas({ reducedMotion }: { reducedMotion: boolea
     const vert = compileShader(gl, gl.VERTEX_SHADER, VERT);
     const frag = compileShader(gl, gl.FRAGMENT_SHADER, FRAG);
 
-    if (!vert || !frag) return;
+    if (!vert || !frag) {
+      if (vert) gl.deleteShader(vert);
+
+      if (frag) gl.deleteShader(frag);
+
+      return;
+    }
 
     const program = gl.createProgram();
 
-    if (!program) return;
+    if (!program) {
+      gl.deleteShader(vert);
+      gl.deleteShader(frag);
+      return;
+    }
 
     gl.attachShader(program, vert);
     gl.attachShader(program, frag);
@@ -237,6 +247,8 @@ export function GlassDispersionCanvas({ reducedMotion }: { reducedMotion: boolea
 
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       gl.deleteProgram(program);
+      gl.deleteShader(vert);
+      gl.deleteShader(frag);
       return;
     }
 
@@ -287,8 +299,7 @@ export function GlassDispersionCanvas({ reducedMotion }: { reducedMotion: boolea
         ? null
         : new ResizeObserver(() => {
             resize();
-
-            if (reducedMotion) renderFrame(0);
+            renderFrame(reducedMotion ? 0 : performance.now());
           });
 
     const themeObserver =

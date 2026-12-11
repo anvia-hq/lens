@@ -1,4 +1,9 @@
-import type { Page as PaginatedPage, SessionSortField, SessionSummary } from "@lens/contracts";
+import type {
+  MetricsRangePreset,
+  Page as PaginatedPage,
+  SessionSortField,
+  SessionSummary,
+} from "@lens/contracts";
 import { Badge } from "@lens/ui/components/badge";
 import { Button } from "@lens/ui/components/button";
 import {
@@ -29,7 +34,6 @@ import {
   Trash,
 } from "@mynaui/icons-react";
 import type { ReactNode } from "react";
-import { EmptyState } from "../../../components/empty-state";
 import { ErrorAlert } from "../../../components/error-alert";
 import {
   defaultSessionColumns,
@@ -39,6 +43,7 @@ import {
 } from "../types";
 import { formatNumber, sessionColumnLabels } from "../utils/observability-view";
 import { LoadingRows } from "./loading-rows";
+import { ExplorerRangeEmptyState, RangeExpandedBar } from "./range-fallback-ui";
 import { SessionDataTable } from "./session-data-table";
 
 export function SessionExplorerTable(props: {
@@ -49,6 +54,9 @@ export function SessionExplorerTable(props: {
   loading: boolean;
   error: unknown;
   activeFilterCount: number;
+  autoExpandedFrom?: MetricsRangePreset | null;
+  lastEventAt?: string | null;
+  onClearFilters?: () => void;
   onOpenMobileFilters: () => void;
   onChange: (changes: Partial<SessionsSearch>, resetPage?: boolean) => void;
   actions?: ReactNode;
@@ -144,6 +152,12 @@ export function SessionExplorerTable(props: {
         </DropdownMenu>
         {props.actions}
       </div>
+      <RangeExpandedBar
+        fromRange={props.autoExpandedFrom ?? null}
+        activeRange={props.filters.range}
+        lastEventAt={props.lastEventAt ?? null}
+        onSwitchRange={(range) => props.onChange({ range })}
+      />
       <div className="flex min-h-0 flex-1 flex-col">
         {(() => {
           if (props.error) {
@@ -175,10 +189,16 @@ export function SessionExplorerTable(props: {
           }
 
           return (
-            <EmptyState
+            <ExplorerRangeEmptyState
               icon={<MessagesSquare />}
-              title="No threads found"
-              text="Try another filter or send traces containing a session or thread ID."
+              noun="threads"
+              defaultTitle="No threads found"
+              defaultText="Try another filter or send traces containing a session or thread ID."
+              range={props.filters.range}
+              hasActiveFilters={props.activeFilterCount > 0}
+              lastEventAt={props.lastEventAt ?? null}
+              onSelectRange={(range) => props.onChange({ range })}
+              onClearFilters={props.onClearFilters}
             />
           );
         })()}

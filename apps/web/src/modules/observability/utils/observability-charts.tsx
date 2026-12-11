@@ -19,10 +19,6 @@ export const latencyChartConfig = {
   generationDurationP95Ms: { label: "P95", color: "var(--viz-indigo)" },
 } satisfies ChartConfig;
 
-export const modelChartConfig = {
-  totalTokens: { label: "Total tokens", color: "var(--viz-indigo)" },
-} satisfies ChartConfig;
-
 export function metricsXAxis(range: MetricsRangePreset) {
   return (
     <XAxis

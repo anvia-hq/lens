@@ -20,11 +20,11 @@ const project: ProjectWithRole = {
   role: "owner",
 };
 
-function renderSidebar() {
+function renderSidebar(alertCounts = { count: 0, openCount: 0, acknowledgedCount: 0 }) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  queryClient.setQueryData(["alert-active-count", project.id], { count: 0 });
+  queryClient.setQueryData(["alert-active-count", project.id], alertCounts);
   return renderWithRouter(
     <QueryClientProvider client={queryClient}>
       <SidebarProvider>
@@ -67,6 +67,10 @@ describe("AppSidebar prompt management navigation", () => {
     expect(observabilityGroup).not.toBeNull();
     expect(promptGroup).not.toBeNull();
     expect(evaluationGroup).not.toBeNull();
+    expect(within(observabilityGroup as HTMLElement).getByText("Insights")).toBeTruthy();
+    expect(screen.getByText("Insights").closest("a")?.getAttribute("href")).toBe(
+      "/project-alpha/insights",
+    );
     expect(within(observabilityGroup as HTMLElement).getByText("Traces")).toBeTruthy();
     expect(within(observabilityGroup as HTMLElement).getByText("Runs")).toBeTruthy();
     expect(within(observabilityGroup as HTMLElement).getByText("Threads")).toBeTruthy();
@@ -94,5 +98,16 @@ describe("AppSidebar prompt management navigation", () => {
     unmount();
     await renderSidebar();
     expect(screen.queryByText("Enjoying Anvia Lens?")).toBeNull();
+  });
+
+  it("distinguishes open alerts from all-acknowledged alerts in the sidebar badge", async () => {
+    const { unmount } = await renderSidebar({ count: 2, openCount: 2, acknowledgedCount: 0 });
+    expect(screen.getByText("open alerts", { exact: false })).toBeTruthy();
+    expect(screen.getByText("2").className).toContain("bg-destructive");
+    unmount();
+
+    await renderSidebar({ count: 1, openCount: 0, acknowledgedCount: 1 });
+    expect(screen.getByText("acknowledged alerts", { exact: false })).toBeTruthy();
+    expect(screen.getByText("1").className).toContain("bg-secondary");
   });
 });

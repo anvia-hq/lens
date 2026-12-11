@@ -53,7 +53,7 @@ export function SpanTimeline(props: {
     count: props.rows.length,
     getScrollElement: () => scrollRef.current,
     getItemKey: (index) => props.rows[index]?.span.spanId ?? index,
-    estimateSize: () => 32,
+    estimateSize: () => 44,
     initialRect: { width: 960, height: 600 },
     observeElementRect: observeVirtualElementRect,
     overscan: 10,
@@ -65,18 +65,18 @@ export function SpanTimeline(props: {
       ref={scrollRef}
     >
       <div className="min-w-max" style={{ width: `${240 + TIMELINE_WIDTH}px` }}>
-        <div className="sticky top-0 z-20 grid h-8 grid-cols-[240px_720px] border-b bg-background text-xs text-muted-foreground">
-          <div className="sticky left-0 z-30 flex items-center border-r bg-background px-3 font-medium uppercase tracking-wide">
+        <div className="sticky top-0 z-20 grid h-9 grid-cols-[240px_720px] border-b bg-background text-xs text-muted-foreground">
+          <div className="sticky left-0 z-30 flex items-center border-r bg-background px-3 font-medium text-foreground">
             Span
           </div>
-          <div className="relative">
+          <div className="relative font-mono text-[11px] tabular-nums">
             {[0, 0.25, 0.5, 0.75, 1].map((point) => (
               <span
                 className={cn(
-                  "absolute inset-y-0 pt-1.5",
-                  point === 0 && "left-0 pl-1",
-                  point > 0 && point < 1 && "border-l pl-1",
-                  point === 1 && "right-0 border-r pr-1 text-right",
+                  "absolute inset-y-0 flex items-center",
+                  point === 0 && "left-0 pl-1.5",
+                  point > 0 && point < 1 && "border-l border-border/60 pl-1.5",
+                  point === 1 && "right-0 border-r border-border/60 pr-1.5 text-right",
                 )}
                 key={point}
                 style={point > 0 && point < 1 ? { left: `${point * TIMELINE_WIDTH}px` } : undefined}
@@ -104,8 +104,13 @@ export function SpanTimeline(props: {
                 onClick={() => props.onSelectSpan(row.span.spanId)}
               >
                 <TreeIndent row={row} collapsed={isCollapsed} />
-                <span className="min-w-0 flex-1 truncate py-2 pr-1 text-xs font-medium">
-                  {row.span.name}
+                <span className="grid min-w-0 flex-1 content-center py-1 pr-1.5">
+                  <span className="truncate text-sm font-medium text-current" title={row.span.name}>
+                    {row.span.name}
+                  </span>
+                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                    {formatDuration(spanDurationMs(row.span))}
+                  </span>
                 </span>
                 {renderTimelineStatusBadge(row.provisional, row.span.status)}
               </ButtonPrimitive>
@@ -119,8 +124,8 @@ export function SpanTimeline(props: {
               >
                 <span
                   className={cn(
-                    "absolute top-2 h-4 rounded-sm bg-muted-foreground/25",
-                    row.span.status === "error" && "bg-status-error/50",
+                    "absolute top-1/2 h-4.5 -translate-y-1/2 rounded-sm bg-muted-foreground/25 transition-colors",
+                    row.span.status === "error" && "bg-status-error/55",
                     selected && "bg-viz-indigo",
                   )}
                   data-timeline-bar={row.span.spanId}
@@ -131,18 +136,20 @@ export function SpanTimeline(props: {
             return (
               <div
                 className={cn(
-                  "group/timeline absolute left-0 top-0 grid h-8 w-full grid-cols-[240px_720px] border-b border-border/50",
+                  "group/timeline absolute left-0 top-0 grid h-11 w-full grid-cols-[240px_720px] border-b border-border/40 transition-colors",
                   selected
-                    ? "border-border-strong bg-row-active"
-                    : "hover:border-border-strong hover:bg-muted",
+                    ? "bg-row-active text-foreground"
+                    : "text-muted-foreground hover:bg-row-hover hover:text-foreground",
                 )}
                 key={row.span.spanId}
                 style={{ transform: `translateY(${virtualRow.start}px)` }}
               >
                 <div
                   className={cn(
-                    "sticky left-0 z-10 flex min-w-0 items-stretch border-r px-2",
-                    selected ? "bg-row-active" : "bg-background/95 group-hover/timeline:bg-muted",
+                    "sticky left-0 z-10 flex min-w-0 items-stretch border-r border-l-2 border-l-transparent pr-1.5 pl-2.5 transition-colors",
+                    selected
+                      ? "border-l-viz-indigo bg-row-active"
+                      : "bg-background group-hover/timeline:bg-muted",
                   )}
                 >
                   {row.provisional ? (

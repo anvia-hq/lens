@@ -12,9 +12,9 @@ export function SidebarGithubPromo() {
   if (dismissed) return null;
 
   return (
-    <div className="relative mx-2 mb-2">
+    <div className="relative">
       <a
-        className="flex items-center gap-2 rounded-lg border border-sidebar-border bg-sidebar-promo py-2.5 pl-3 pr-8 transition-colors hover:border-border-strong hover:bg-sidebar-hover hover:text-sidebar-accent-foreground"
+        className="flex items-center gap-2.5 rounded-lg border border-sidebar-border bg-sidebar-promo py-2 pl-2.5 pr-8 transition-colors hover:border-border-strong hover:bg-sidebar-hover hover:text-sidebar-accent-foreground"
         href="https://github.com/anvia-hq/lens"
         target="_blank"
         rel="noreferrer"

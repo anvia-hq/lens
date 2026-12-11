@@ -44,7 +44,7 @@ export function ServiceBreakdownCard(props: {
         <TableBody>
           {props.metrics.services.map((service) => (
             <TableRow key={service.serviceName}>
-              <TableCell className="max-w-48 py-1 font-medium first:pl-(--card-spacing)">
+              <TableCell className="max-w-48 font-medium first:pl-(--card-spacing)">
                 <Link
                   className="block truncate hover:underline"
                   to="/$projectId/traces"

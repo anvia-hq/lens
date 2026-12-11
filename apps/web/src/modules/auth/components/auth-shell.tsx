@@ -31,7 +31,13 @@ const PILLARS = [
   },
 ] as const;
 
-const CYCLE_MS = 6500;
+function matchesMedia(query: string): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(query).matches
+  );
+}
 
 export function AuthShell(props: {
   sectionIndex: string;
@@ -44,26 +50,27 @@ export function AuthShell(props: {
   const baseId = useId();
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    matchesMedia("(prefers-reduced-motion: reduce)"),
+  );
+  const [showAsideCanvas, setShowAsideCanvas] = useState(() => matchesMedia("(min-width: 1024px)"));
 
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
 
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => setReducedMotion(query.matches);
-    sync();
-    query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const desktopQuery = window.matchMedia("(min-width: 1024px)");
+    const syncMotion = () => setReducedMotion(motionQuery.matches);
+    const syncDesktop = () => setShowAsideCanvas(desktopQuery.matches);
+    syncMotion();
+    syncDesktop();
+    motionQuery.addEventListener("change", syncMotion);
+    desktopQuery.addEventListener("change", syncDesktop);
+    return () => {
+      motionQuery.removeEventListener("change", syncMotion);
+      desktopQuery.removeEventListener("change", syncDesktop);
+    };
   }, []);
-
-  useEffect(() => {
-    if (paused || reducedMotion) return;
-
-    const timer = window.setInterval(() => {
-      setActive((current) => (current + 1) % PILLARS.length);
-    }, CYCLE_MS);
-    return () => window.clearInterval(timer);
-  }, [paused, reducedMotion, active]);
 
   return (
     <main className="grid min-h-svh grid-cols-1 bg-background text-foreground lg:grid-cols-[minmax(0,1fr)_28px_minmax(0,2fr)]">
@@ -80,7 +87,7 @@ export function AuthShell(props: {
       >
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           <div className="auth-glass-fallback" />
-          <GlassDispersionCanvas reducedMotion={reducedMotion} />
+          {showAsideCanvas ? <GlassDispersionCanvas reducedMotion={reducedMotion} /> : null}
         </div>
 
         <div className="relative z-10 flex flex-1 flex-col justify-between gap-10 p-8 xl:p-10">
@@ -131,7 +138,15 @@ export function AuthShell(props: {
                 >
                   <span className="auth-pillar-rule" aria-hidden="true">
                     {isActive ? (
-                      <span key={`${pillar.id}-${active}`} className="auth-pillar-progress" />
+                      <span
+                        key={`${pillar.id}-${active}`}
+                        className="auth-pillar-progress"
+                        onAnimationEnd={() => {
+                          if (!reducedMotion) {
+                            setActive((current) => (current + 1) % PILLARS.length);
+                          }
+                        }}
+                      />
                     ) : null}
                   </span>
                   <ButtonPrimitive

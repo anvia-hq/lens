@@ -6,6 +6,7 @@ import { api, queryString } from "../../../lib/api";
 import type { ResolvedRunsSearch, RunsSearch } from "../types";
 import { refreshMilliseconds, runActiveFilterCount, timeRangeForPreset } from "../utils";
 import { useObservabilityProject } from "./use-observability-project";
+import { useProjectRangeFallback } from "./use-project-range-fallback";
 import { isBoolean, useRefreshInterval, useStoredState } from "./use-stored-state";
 
 export function useRuns() {
@@ -22,7 +23,7 @@ export function useRuns() {
   const [searchDraft, setSearchDraft] = useState(filters.search ?? "");
   const [peekedRun, setPeekedRun] = useState<{ traceId: string; spanId: string } | null>(null);
 
-  const setFilters = useCallback(
+  const navigateFilters = useCallback(
     (changes: Partial<RunsSearch>, resetPage = true) => {
       void navigate({
         to: "/$projectId/runs",
@@ -33,17 +34,6 @@ export function useRuns() {
     },
     [filters, navigate, project.id],
   );
-
-  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
-  useEffect(() => {
-    if (searchDraft === (filters.search ?? "")) return;
-
-    const timeout = window.setTimeout(
-      () => setFilters({ search: searchDraft.trim() || undefined }),
-      300,
-    );
-    return () => window.clearTimeout(timeout);
-  }, [filters.search, searchDraft, setFilters]);
 
   const requestFilters = {
     observationKind: filters.observationKinds,
@@ -110,6 +100,36 @@ export function useRuns() {
   });
 
   const activeFilterCount = runActiveFilterCount(filters);
+  const { autoExpandedFrom, lastEventAt, markManualRangeChange } = useProjectRangeFallback({
+    scope: "runs",
+    projectId: project.id,
+    range: filters.range,
+    isLoading: runs.isLoading || runs.isPlaceholderData,
+    isEmpty: runs.data !== undefined && runs.data.total === 0,
+    hasActiveFilters: activeFilterCount > 0,
+    onAutoExpand: (range) => navigateFilters({ range }),
+  });
+  const setFilters = useCallback(
+    (changes: Partial<RunsSearch>, resetPage = true) => {
+      if (changes.range !== undefined) {
+        markManualRangeChange();
+      }
+
+      navigateFilters(changes, resetPage);
+    },
+    [markManualRangeChange, navigateFilters],
+  );
+
+  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
+  useEffect(() => {
+    if (searchDraft === (filters.search ?? "")) return;
+
+    const timeout = window.setTimeout(
+      () => setFilters({ search: searchDraft.trim() || undefined }),
+      300,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [filters.search, searchDraft, setFilters]);
 
   const clearFilters = () =>
     setFilters({
@@ -137,10 +157,12 @@ export function useRuns() {
 
   return {
     activeFilterCount,
+    autoExpandedFrom,
     clearFilters,
     facets,
     filterPanelCollapsed,
     filters,
+    lastEventAt,
     mobileFiltersOpen,
     peekedRun,
     project,

@@ -1,4 +1,5 @@
 import type {
+  ActiveAlertCounts,
   AlertChannel,
   AlertChannelInput,
   AlertIncident,
@@ -20,7 +21,7 @@ export function useActiveAlertCount(projectId: string) {
   return useQuery({
     queryKey: ["alert-active-count", projectId],
     queryFn: ({ signal }) =>
-      api<{ count: number }>(`/api/v1/projects/${projectId}/alerts/active-count`, { signal }),
+      api<ActiveAlertCounts>(`/api/v1/projects/${projectId}/alerts/active-count`, { signal }),
     refetchInterval: 30_000,
   });
 }
