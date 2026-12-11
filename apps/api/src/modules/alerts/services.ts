@@ -6,7 +6,7 @@ import type {
 } from "@lens/contracts";
 import {
   acknowledgeAlertIncident,
-  activeAlertCount,
+  activeAlertCounts,
   alertChannelCount,
   alertRuleCount,
   alertRuleSnapshot,
@@ -144,7 +144,7 @@ export function fetchAlertChannelWithConfig(
 }
 
 export function countActiveAlerts(deps: ApiDependencies, projectId: string) {
-  return activeAlertCount(deps.postgres.db, projectId);
+  return activeAlertCounts(deps.postgres.db, projectId);
 }
 
 export function fetchAlertIncidents(

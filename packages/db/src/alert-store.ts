@@ -1,4 +1,5 @@
 import type {
+  ActiveAlertCounts,
   AlertIncident,
   AlertIncidentEvidence,
   AlertRule,
@@ -183,17 +184,39 @@ export async function listAlertIncidents(
   };
 }
 
-export async function activeAlertCount(db: LensPostgres, projectId: string): Promise<number> {
-  const [row] = await db
-    .select({ total: count() })
+export async function activeAlertCounts(
+  db: LensPostgres,
+  projectId: string,
+): Promise<ActiveAlertCounts> {
+  const rows = await db
+    .select({ status: alertIncident.status, total: count() })
     .from(alertIncident)
     .where(
       and(
         eq(alertIncident.projectId, projectId),
         inArray(alertIncident.status, ["open", "acknowledged"]),
       ),
-    );
-  return Number(row?.total ?? 0);
+    )
+    .groupBy(alertIncident.status);
+
+  let openCount = 0;
+  let acknowledgedCount = 0;
+
+  for (const row of rows) {
+    if (row.status === "open") openCount = Number(row.total);
+    else if (row.status === "acknowledged") acknowledgedCount = Number(row.total);
+  }
+
+  return {
+    count: openCount + acknowledgedCount,
+    openCount,
+    acknowledgedCount,
+  };
+}
+
+export async function activeAlertCount(db: LensPostgres, projectId: string): Promise<number> {
+  const summary = await activeAlertCounts(db, projectId);
+  return summary.count;
 }
 
 export async function getAlertIncident(

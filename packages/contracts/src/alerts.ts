@@ -14,6 +14,12 @@ export type AlertRuleKind = (typeof alertRuleKinds)[number];
 export const alertIncidentStatuses = ["open", "acknowledged", "resolved"] as const;
 export type AlertIncidentStatus = (typeof alertIncidentStatuses)[number];
 
+export type ActiveAlertCounts = {
+  count: number;
+  openCount: number;
+  acknowledgedCount: number;
+};
+
 const optionalScope = z
   .string()
   .trim()

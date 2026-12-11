@@ -1,4 +1,5 @@
 import type { ClickHouseClient } from "@clickhouse/client";
+import { readCancellation } from "./read-cancellation.js";
 import { clickHouseDateTimeParam, ensureIso } from "./values.js";
 
 export type IngestionThroughput = {
@@ -64,9 +65,10 @@ export async function queryProjectLastEventAt(
   client: ClickHouseClient,
   projectId: string,
   now = new Date(),
+  signal?: AbortSignal,
 ): Promise<string | null> {
   const from30d = new Date(now.getTime() - 30 * 24 * 3_600_000);
-  const result = await client.query({
+  const recentResult = await client.query({
     query: `
       SELECT maxOrNull(ingested_at) AS last_event_at
       FROM spans
@@ -77,8 +79,28 @@ export async function queryProjectLastEventAt(
       from: clickHouseDateTimeParam(from30d.toISOString()),
     },
     format: "JSONEachRow",
+    ...readCancellation(signal),
   });
-  const rows = await result.json<{ last_event_at: string | null }>();
-  const lastEventAt = rows[0]?.last_event_at ?? null;
+  const recentRows = await recentResult.json<{ last_event_at: string | null }>();
+  const recent = recentRows[0]?.last_event_at ?? null;
+
+  if (recent !== null) {
+    return ensureIso(recent);
+  }
+
+  const fallbackResult = await client.query({
+    query: `
+      SELECT maxOrNull(ingested_at) AS last_event_at
+      FROM spans
+      WHERE project_id = {projectId:UUID}
+    `,
+    query_params: {
+      projectId,
+    },
+    format: "JSONEachRow",
+    ...readCancellation(signal),
+  });
+  const fallbackRows = await fallbackResult.json<{ last_event_at: string | null }>();
+  const lastEventAt = fallbackRows[0]?.last_event_at ?? null;
   return lastEventAt === null ? null : ensureIso(lastEventAt);
 }
