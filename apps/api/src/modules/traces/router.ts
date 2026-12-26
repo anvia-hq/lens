@@ -101,14 +101,9 @@ export const createTracesRouter = (deps: ApiDependencies, overrides?: TracesRout
           return apiError(c, 409, "project_deleting", "Project deletion is in progress");
         }
 
-        await recordHumanReviewAlert(
-          deps.postgres,
-          deps.queues,
-          deps.logger,
-          outcome.trace,
-          outcome.result,
-        ).catch((error: unknown) =>
-          deps.logger.warn({ err: error, projectId, traceId }, "failed to record review alert"),
+        await recordHumanReviewAlert(deps.postgres, outcome.trace, outcome.result).catch(
+          (error: unknown) =>
+            deps.logger.warn({ err: error, projectId, traceId }, "failed to record review alert"),
         );
         return c.json(outcome.result);
       },

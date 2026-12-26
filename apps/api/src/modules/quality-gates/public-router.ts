@@ -72,12 +72,8 @@ export const createPublicQualityGatesRouter = (
         candidateRunId: input.candidateRunId,
         baselineRunId: input.baselineRunId,
       };
-      await recordAlert(deps.postgres, deps.queues, deps.logger, key.project.id, response).catch(
-        (error: unknown) =>
-          deps.logger.warn(
-            { err: error, projectId: key.project.id },
-            "failed to record gate alert",
-          ),
+      await recordAlert(deps.postgres, key.project.id, response).catch((error: unknown) =>
+        deps.logger.warn({ err: error, projectId: key.project.id }, "failed to record gate alert"),
       );
       recordUsage(deps, key.apiKeyId, key.project.id);
       return c.json(response);

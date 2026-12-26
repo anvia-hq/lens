@@ -15,7 +15,7 @@ import {
   isEncryptedAlertSecret,
   loadAlertSecretKeyring,
 } from "./alert-secrets.js";
-import { incidentFromRow } from "./alert-store.js";
+import { incidentFromRow, openAlertIncident, type StoredAlertRule } from "./alert-store.js";
 import type { LensPostgres } from "./index.js";
 import { jobOutboxValues } from "./job-outbox-store.js";
 import {
@@ -250,26 +250,11 @@ export async function deleteAlertChannel(
   });
 }
 
-export async function listAlertChannelsByIds(
-  db: LensPostgres,
-  projectId: string,
-  ids: string[],
-  keyring: AlertSecretKeyring = loadAlertSecretKeyring(),
-): Promise<StoredAlertChannel[]> {
-  if (ids.length === 0) return [];
-
-  const rows = await db
-    .select()
-    .from(alertChannel)
-    .where(and(eq(alertChannel.projectId, projectId), inArray(alertChannel.id, ids)));
-  return rows.map((row) => storedChannelFromRow(row, keyring));
-}
-
 export async function createPendingDeliveries(
   db: LensPostgres,
   projectId: string,
   incidentId: string,
-  channels: StoredAlertChannel[],
+  channels: Array<Pick<AlertChannel, "id" | "name" | "type">>,
 ): Promise<AlertDelivery[]> {
   if (channels.length === 0) return [];
 
@@ -305,6 +290,32 @@ export async function createPendingDeliveries(
   return channels.flatMap((channel) => {
     const row = byChannel.get(channel.id);
     return row === undefined ? [] : [deliveryFromRow(row)];
+  });
+}
+
+export async function raiseAlertIncident(
+  db: LensPostgres,
+  rule: StoredAlertRule,
+  input: Parameters<typeof openAlertIncident>[2],
+  now = new Date(),
+): Promise<Awaited<ReturnType<typeof openAlertIncident>>> {
+  return db.transaction(async (tx) => {
+    const opened = await openAlertIncident(tx, rule, input, now);
+
+    if (opened.created && opened.incidentId !== null && rule.channelIds.length > 0) {
+      const channels = await tx
+        .select({ id: alertChannel.id, name: alertChannel.name, type: alertChannel.type })
+        .from(alertChannel)
+        .where(
+          and(
+            eq(alertChannel.projectId, rule.projectId),
+            inArray(alertChannel.id, rule.channelIds),
+          ),
+        );
+      await createPendingDeliveries(tx, rule.projectId, opened.incidentId, channels);
+    }
+
+    return opened;
   });
 }
 

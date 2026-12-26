@@ -11,7 +11,6 @@ import {
   createAlertChannel,
   getAlertChannelWithConfig,
   listAlertChannels,
-  listAlertChannelsByIds,
   loadDeliveryForDispatch,
   updateAlertChannel,
 } from "../src/alert-channel-store.js";
@@ -133,10 +132,6 @@ describe("alert channel secret encryption", () => {
     const db = mockDb([encrypted]);
     const channel = await getAlertChannelWithConfig(db as never, projectId, channelId, ring);
     expect(channel).toMatchObject({ config: { botToken: "123:abc", chatId: "@alerts" } });
-
-    const dbByIds = mockDb([encrypted]);
-    const channels = await listAlertChannelsByIds(dbByIds as never, projectId, [channelId], ring);
-    expect(channels[0]).toMatchObject({ config: { botToken: "123:abc" } });
     expect(stored.config.botToken).not.toContain("123:abc");
   });
 

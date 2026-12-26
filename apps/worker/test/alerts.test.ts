@@ -6,7 +6,7 @@ import { type AlertProcessorDependencies, createAlertProcessor } from "../src/al
 const dbFunctions = {
   autoResolveAlertIncident: vi.fn(),
   listEnabledAlertRules: vi.fn(),
-  openAlertIncident: vi.fn(),
+  raiseAlertIncident: vi.fn(),
   queryAlertMeasurement: vi.fn(),
   updateAlertRuleState: vi.fn(),
 };
@@ -34,7 +34,7 @@ describe("alert processor", () => {
       sampleCount: 25,
       evidence: { traceIds: ["trace-1"] },
     });
-    dbFunctions.openAlertIncident.mockResolvedValue({
+    dbFunctions.raiseAlertIncident.mockResolvedValue({
       incidentId: "20000000-0000-4000-8000-000000000009",
       created: true,
     });
@@ -51,7 +51,7 @@ describe("alert processor", () => {
       "rule-1",
       expect.objectContaining({ consecutiveBreaches: 2 }),
     );
-    expect(dbFunctions.openAlertIncident).toHaveBeenCalledWith(
+    expect(dbFunctions.raiseAlertIncident).toHaveBeenCalledWith(
       deps.postgres.db,
       rule,
       expect.objectContaining({
