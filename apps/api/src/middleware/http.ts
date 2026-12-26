@@ -3,11 +3,10 @@ import type { Context, MiddlewareHandler, Next } from "hono";
 import type { z } from "zod";
 import { isPgUniqueViolation } from "../utils/pg-errors.js";
 import type { AppEnv, SessionValue } from "../utils/types.js";
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isUuid } from "../utils/access.js";
 
 export function isUuidParam(value: string | undefined): value is string {
-  return value !== undefined && UUID_PATTERN.test(value);
+  return value !== undefined && isUuid(value);
 }
 
 export async function safeJson(c: Context): Promise<Record<string, unknown> | undefined> {

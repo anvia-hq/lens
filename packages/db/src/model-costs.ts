@@ -1,5 +1,6 @@
 import type { ClickHouseClient } from "@clickhouse/client";
 import type { LlmModelPriceSnapshot, NormalizedSpan } from "@lens/contracts";
+import { clickHouseTime } from "./values.js";
 
 export function applyModelPrices(
   spans: NormalizedSpan[],
@@ -170,17 +171,13 @@ function costFilter(
 
   if (from !== null) {
     filters.push("start_time >= {from:DateTime64(3)}");
-    params.from = clickHouseDateTime(from);
+    params.from = clickHouseTime(from);
   }
 
   if (to !== null) {
     filters.push("start_time < {to:DateTime64(3)}");
-    params.to = clickHouseDateTime(to);
+    params.to = clickHouseTime(to);
   }
 
   return { filter: filters.join(" AND "), params };
-}
-
-function clickHouseDateTime(value: string): string {
-  return value.replace("T", " ").replace("Z", "");
 }

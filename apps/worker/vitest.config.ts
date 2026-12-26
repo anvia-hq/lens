@@ -11,7 +11,7 @@ export default defineConfig({
     exclude,
     coverage: {
       provider: "v8",
-      include: ["src/{outbox-dispatcher,processors}.ts"],
+      include: ["src/{alerts,outbox-dispatcher,processors}.ts"],
       thresholds: { branches: 85, functions: 90, lines: 90, statements: 90 },
     },
   },

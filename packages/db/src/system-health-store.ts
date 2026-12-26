@@ -1,5 +1,6 @@
 import type { ClickHouseClient } from "@clickhouse/client";
 import type { Sql } from "postgres";
+import { numeric } from "./values.js";
 
 export type ClickHouseDiskCapacity = {
   name: string;
@@ -76,17 +77,16 @@ export async function queryClickHouseCapacity(
     }>[number]
   >();
   return {
-    databaseBytes: numeric(sizes[0]?.database_bytes),
+    databaseBytes: nonNegative(sizes[0]?.database_bytes),
     disks: disks.map((disk) => ({
       name: disk.name,
       path: disk.path,
-      totalBytes: numeric(disk.total_space),
-      availableBytes: numeric(disk.free_space),
+      totalBytes: nonNegative(disk.total_space),
+      availableBytes: nonNegative(disk.free_space),
     })),
   };
 }
 
-function numeric(value: number | string | undefined): number {
-  const parsed = Number(value ?? 0);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+function nonNegative(value: number | string | undefined): number {
+  return Math.max(0, numeric(value));
 }

@@ -31,6 +31,7 @@ import {
   removeAlertChannel,
   removeAlertRule,
 } from "./services.js";
+import { positiveInteger } from "../../utils/query-schema.js";
 
 export type AlertsRouterOverrides = {
   requireProjectAccess?: typeof requireProjectAccess;
@@ -362,9 +363,4 @@ function queueEvaluation(deps: ApiDependencies, projectId: string) {
     .catch((error: unknown) =>
       deps.logger.warn({ err: error, projectId }, "failed to queue alert evaluation"),
     );
-}
-
-function positiveInteger(value: string | undefined, fallback: number) {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }

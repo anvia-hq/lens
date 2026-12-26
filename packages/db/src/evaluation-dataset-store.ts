@@ -10,6 +10,7 @@ import type {
   Page,
 } from "@lens/contracts";
 import { listEvaluationRunsForDataset, listRunResults } from "./evaluation-run-store.js";
+import { isoTime, numeric } from "./values.js";
 
 type DatasetRow = {
   name: string;
@@ -277,15 +278,4 @@ function stableJson(value: unknown): string {
   }
 
   return JSON.stringify(value);
-}
-
-function numeric(value: number | string | undefined): number {
-  const result = Number(value ?? 0);
-  return Number.isFinite(result) ? result : 0;
-}
-
-function isoTime(value: string): string {
-  const normalized = value.includes("T") ? value : `${value.replace(" ", "T")}Z`;
-  const date = new Date(normalized);
-  return Number.isNaN(date.getTime()) ? value : date.toISOString();
 }

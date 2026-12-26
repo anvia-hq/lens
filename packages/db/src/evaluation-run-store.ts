@@ -16,6 +16,7 @@ import type {
 import { compareMetrics, comparisonValue, groupRunCases } from "./evaluation-comparison.js";
 import { queryCaseChanges } from "./evaluation-case-query.js";
 import { listEvaluations } from "./evaluation-store.js";
+import { clickHouseTime, isoTime, nullableNumeric, numeric, parseJsonObject } from "./values.js";
 
 type RunRow = {
   project_id: string;
@@ -462,8 +463,8 @@ async function hydrateRunSummaries(
       passRate: passed + failed === 0 ? 0 : passed / (passed + failed),
       evaluatedCases: numeric(aggregate?.evaluated_cases),
       evaluatedTraces: numeric(aggregate?.evaluated_traces),
-      p95LatencyMs: nullableNumber(ops?.p95_latency_ms),
-      averageTotalTokens: nullableNumber(ops?.average_total_tokens),
+      p95LatencyMs: nullableNumeric(ops?.p95_latency_ms),
+      averageTotalTokens: nullableNumeric(ops?.average_total_tokens),
       traceCoverage: expectedTraces === 0 ? 0 : foundTraces / expectedTraces,
     };
   });
@@ -507,10 +508,10 @@ async function queryRunMetrics(
       invalid: numeric(row.invalid),
       unknown: numeric(row.unknown),
       passRate: passed + failed === 0 ? 0 : passed / (passed + failed),
-      averageNumericValue: nullableNumber(row.average_numeric_value),
+      averageNumericValue: nullableNumeric(row.average_numeric_value),
       validCaseCount: numeric(row.valid_case_count),
       validScoreCaseCount: numeric(row.valid_score_case_count),
-      averageValidScore: nullableNumber(row.average_valid_score),
+      averageValidScore: nullableNumeric(row.average_valid_score),
     };
   });
 }
@@ -610,12 +611,12 @@ function runFromRow(row: RunRow): EvaluationRun {
     suiteName: row.suite_name,
     startedAt: isoTime(row.started_at),
     completedAt: row.completed_at === null ? null : isoTime(row.completed_at),
-    durationMs: nullableNumber(row.duration_ms),
+    durationMs: nullableNumeric(row.duration_ms),
     caseCount: numeric(row.case_count),
     metricNames: row.metric_names,
-    passed: nullableNumber(row.passed),
-    failed: nullableNumber(row.failed),
-    invalid: nullableNumber(row.invalid),
+    passed: nullableNumeric(row.passed),
+    failed: nullableNumeric(row.failed),
+    invalid: nullableNumeric(row.invalid),
     serviceName: row.service_name,
     environment: row.environment,
     release: row.release,
@@ -623,7 +624,7 @@ function runFromRow(row: RunRow): EvaluationRun {
     datasetVersion: row.dataset_version,
     promptName: row.prompt_name,
     promptVersion: row.prompt_version,
-    metadata: parseMetadata(row.metadata),
+    metadata: parseJsonObject(row.metadata),
     expiresAt: isoTime(row.expires_at),
     ingestedAt: isoTime(row.ingested_at),
     ingestVersion: String(row.ingest_version),
@@ -642,43 +643,10 @@ function runSummaryFromRow(row: RunSummaryRow): EvaluationRunSummary {
     passRate: numeric(row.pass_rate),
     evaluatedCases: numeric(row.evaluated_cases),
     evaluatedTraces: numeric(row.evaluated_traces),
-    p95LatencyMs: nullableNumber(row.p95_latency_ms),
-    averageTotalTokens: nullableNumber(row.average_total_tokens),
+    p95LatencyMs: nullableNumeric(row.p95_latency_ms),
+    averageTotalTokens: nullableNumeric(row.average_total_tokens),
     traceCoverage: numeric(row.trace_coverage),
   };
-}
-
-function numeric(value: unknown): number {
-  const result = Number(value ?? 0);
-  return Number.isFinite(result) ? result : 0;
-}
-
-function nullableNumber(value: unknown): number | null {
-  if (value === null || value === undefined || value === "") return null;
-
-  const result = Number(value);
-  return Number.isFinite(result) ? result : null;
-}
-
-function parseMetadata(value: string): EvaluationRun["metadata"] {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-      ? (parsed as EvaluationRun["metadata"])
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-function clickHouseTime(value: string): string {
-  return value.replace("T", " ").replace("Z", "");
-}
-
-function isoTime(value: string): string {
-  const candidate = value.includes("T") ? value : `${value.replace(" ", "T")}Z`;
-  const date = new Date(candidate);
-  return Number.isNaN(date.getTime()) ? value : date.toISOString();
 }
 
 export { groupRunCases } from "./evaluation-comparison.js";

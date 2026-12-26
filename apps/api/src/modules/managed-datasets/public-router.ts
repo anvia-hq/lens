@@ -4,6 +4,7 @@ import { apiError } from "../../middleware/http.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import { recordProjectKeyUsage } from "../ingestion/services.js";
 import { fetchPublishedManagedDataset } from "./service.js";
+import { positiveInteger } from "../../utils/query-schema.js";
 
 export const createPublicDatasetsRouter = (deps: ApiDependencies) =>
   new Hono<AppEnv>().get("/:name", projectKey(deps, "Lens datasets"), async (c) => {
@@ -46,8 +47,3 @@ export const createPublicDatasetsRouter = (deps: ApiDependencies) =>
 
     return c.json(payload);
   });
-
-function positiveInteger(value: string | undefined, fallback: number): number {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
-}
