@@ -1,7 +1,7 @@
 import { createProjectSchema, projectSettingsSchema } from "@lens/contracts";
 import { Hono } from "hono";
-import { apiError, conflictOrThrow, jsonInput, requiredSession } from "../../middleware/http.js";
-import { appMembership, canManage, requireProjectAccess } from "../../utils/access.js";
+import { projectAdmin, workspaceAdmin, workspaceMember } from "../../middleware/access.js";
+import { apiError, conflictOrThrow, jsonInput } from "../../middleware/http.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import {
   createProjectForOrganization,
@@ -12,11 +12,8 @@ import {
 
 export const createProjectsRouter = (deps: ApiDependencies) =>
   new Hono<AppEnv>()
-    .get("/", async (c) => {
-      const session = requiredSession(c);
-      const app = await appMembership(deps.postgres.db, session.user.id);
-
-      if (app === undefined) return apiError(c, 403, "forbidden", "Membership is required");
+    .get("/", workspaceMember(deps), async (c) => {
+      const app = c.get("workspace");
 
       return c.json({
         items: await listProjectsForOrganization(
@@ -28,17 +25,11 @@ export const createProjectsRouter = (deps: ApiDependencies) =>
     })
     .post(
       "/",
+      workspaceAdmin(deps),
       jsonInput(createProjectSchema, "invalid_project", "Invalid project data"),
       async (c) => {
-        const session = requiredSession(c);
         const parsed = c.req.valid("json");
-        const app = await appMembership(deps.postgres.db, session.user.id);
-
-        if (app === undefined) return apiError(c, 403, "forbidden", "Membership is required");
-
-        if (!canManage(app.membership.role)) {
-          return apiError(c, 403, "forbidden", "Admin access is required");
-        }
+        const app = c.get("workspace");
 
         let created: Awaited<ReturnType<typeof createProjectForOrganization>>;
         try {
@@ -65,19 +56,10 @@ export const createProjectsRouter = (deps: ApiDependencies) =>
     )
     .patch(
       "/:projectId/settings",
+      projectAdmin(deps),
       jsonInput(projectSettingsSchema, "invalid_settings", "Invalid project settings"),
       async (c) => {
-        const access = await requireProjectAccess(
-          deps.postgres.db,
-          c.req.param("projectId"),
-          requiredSession(c).user.id,
-        );
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) {
-          return apiError(c, 403, "forbidden", "Admin access is required");
-        }
+        const access = c.get("access");
 
         if (access.project.state !== "active") {
           return apiError(c, 409, "project_deleting", "Project deletion is already in progress");
@@ -97,18 +79,8 @@ export const createProjectsRouter = (deps: ApiDependencies) =>
         return c.json(updated);
       },
     )
-    .delete("/:projectId", async (c) => {
-      const access = await requireProjectAccess(
-        deps.postgres.db,
-        c.req.param("projectId"),
-        requiredSession(c).user.id,
-      );
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-      if (!canManage(access.role)) {
-        return apiError(c, 403, "forbidden", "Admin access is required");
-      }
+    .delete("/:projectId", projectAdmin(deps), async (c) => {
+      const access = c.get("access");
 
       if (access.project.state === "deleting") return c.body(null, 202);
 

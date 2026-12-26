@@ -1,43 +1,24 @@
 import { createApiKeySchema } from "@lens/contracts";
 import { Hono } from "hono";
+import { projectAdmin } from "../../middleware/access.js";
 import { apiError, isUuidParam, jsonInput, requiredSession } from "../../middleware/http.js";
-import { canManage, requireProjectAccess } from "../../utils/access.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import { createProjectApiKey, deleteProjectApiKey, listProjectApiKeys } from "./services.js";
 
 export const createApiKeysRouter = (deps: ApiDependencies) =>
   new Hono<AppEnv>()
-    .get("/:projectId/keys", async (c) => {
-      const access = await requireProjectAccess(
-        deps.postgres.db,
-        c.req.param("projectId"),
-        requiredSession(c).user.id,
-      );
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-      if (!canManage(access.role)) {
-        return apiError(c, 403, "forbidden", "Admin access is required");
-      }
+    .get("/:projectId/keys", projectAdmin(deps), async (c) => {
+      const access = c.get("access");
 
       return c.json({ items: await listProjectApiKeys(deps.postgres.db, access.project.id) });
     })
     .post(
       "/:projectId/keys",
+      projectAdmin(deps),
       jsonInput(createApiKeySchema, "invalid_key", "A key name is required"),
       async (c) => {
         const session = requiredSession(c);
-        const access = await requireProjectAccess(
-          deps.postgres.db,
-          c.req.param("projectId"),
-          session.user.id,
-        );
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) {
-          return apiError(c, 403, "forbidden", "Admin access is required");
-        }
+        const access = c.get("access");
 
         const { name } = c.req.valid("json");
         const created = await createProjectApiKey(
@@ -53,18 +34,8 @@ export const createApiKeysRouter = (deps: ApiDependencies) =>
         return c.json(created, 201);
       },
     )
-    .delete("/:projectId/keys/:keyId", async (c) => {
-      const access = await requireProjectAccess(
-        deps.postgres.db,
-        c.req.param("projectId"),
-        requiredSession(c).user.id,
-      );
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-      if (!canManage(access.role)) {
-        return apiError(c, 403, "forbidden", "Admin access is required");
-      }
+    .delete("/:projectId/keys/:keyId", projectAdmin(deps), async (c) => {
+      const access = c.get("access");
 
       const keyId = c.req.param("keyId");
 

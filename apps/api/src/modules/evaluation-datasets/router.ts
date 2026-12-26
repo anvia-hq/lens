@@ -1,21 +1,13 @@
 import { Hono } from "hono";
-import { apiError, requiredSession } from "../../middleware/http.js";
-import { requireProjectAccess } from "../../utils/access.js";
+import { projectMember } from "../../middleware/access.js";
+import { apiError } from "../../middleware/http.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import { fetchEvaluationDatasetDetail, fetchEvaluationDatasets } from "./service.js";
 
 export const createEvaluationDatasetsRouter = (deps: ApiDependencies) =>
   new Hono<AppEnv>()
-    .get("/:projectId/evaluation-datasets/detail", async (c) => {
+    .get("/:projectId/evaluation-datasets/detail", projectMember(deps), async (c) => {
       const projectId = c.req.param("projectId");
-      const access = await requireProjectAccess(
-        deps.postgres.db,
-        projectId,
-        requiredSession(c).user.id,
-      );
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
       const name = c.req.query("name")?.trim();
 
       if (!name) return apiError(c, 400, "invalid_query", "Dataset name is required");
@@ -26,16 +18,8 @@ export const createEvaluationDatasetsRouter = (deps: ApiDependencies) =>
         ? apiError(c, 404, "not_found", "Evaluation dataset was not found")
         : c.json(detail);
     })
-    .get("/:projectId/evaluation-datasets", async (c) => {
+    .get("/:projectId/evaluation-datasets", projectMember(deps), async (c) => {
       const projectId = c.req.param("projectId");
-      const access = await requireProjectAccess(
-        deps.postgres.db,
-        projectId,
-        requiredSession(c).user.id,
-      );
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
       const page = positiveInteger(c.req.query("page"), 1);
       const pageSize = pageSizeValue(c.req.query("pageSize"));
       const search = c.req.query("search")?.trim() || undefined;

@@ -1,35 +1,13 @@
 import { Hono } from "hono";
+import { projectKey } from "../../middleware/access.js";
 import { apiError } from "../../middleware/http.js";
-import { enforcePublicApiRateLimit } from "../../middleware/rate-limit.js";
-import { parseBasicAuthorization } from "../../utils/security.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
-import { authenticateIngestionKey, recordProjectKeyUsage } from "../ingestion/services.js";
+import { recordProjectKeyUsage } from "../ingestion/services.js";
 import { fetchPublishedManagedDataset } from "./service.js";
 
 export const createPublicDatasetsRouter = (deps: ApiDependencies) =>
-  new Hono<AppEnv>().get("/:name", async (c) => {
-    const credentials = parseBasicAuthorization(c.req.header("authorization"));
-
-    if (credentials === undefined) {
-      c.header("WWW-Authenticate", 'Basic realm="Lens datasets"');
-      return apiError(c, 401, "unauthorized", "Lens public and secret keys are required");
-    }
-
-    const key = await authenticateIngestionKey(
-      deps.postgres.db,
-      credentials.publicKey,
-      credentials.secretKey,
-      deps.config.INGESTION_KEY_PEPPER,
-    );
-
-    if (key === undefined || key.project.state !== "active") {
-      return apiError(c, 401, "unauthorized", "Invalid or revoked project key");
-    }
-
-    const rateLimited = await enforcePublicApiRateLimit(c, deps, key.project.id);
-
-    if (rateLimited !== undefined) return rateLimited;
-
+  new Hono<AppEnv>().get("/:name", projectKey(deps, "Lens datasets"), async (c) => {
+    const key = c.get("projectKey");
     const name = c.req.param("name").trim();
     const version = c.req.query("version")?.trim() || undefined;
     const dataset = await fetchPublishedManagedDataset(deps, key.project.id, name, version);

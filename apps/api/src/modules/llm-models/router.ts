@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { workspaceAdmin, workspaceMember } from "../../middleware/access.js";
 import {
   apiError,
   conflictOrThrow,
@@ -6,7 +7,7 @@ import {
   jsonInput,
   requiredSession,
 } from "../../middleware/http.js";
-import { appMembership, canManage } from "../../utils/access.js";
+import { appMembership } from "../../utils/access.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import { modelPriceSchema, recalculationSchema, updateModelPriceSchema } from "./schema.js";
 import {
@@ -28,24 +29,21 @@ export const createLlmModelsRouter = (
 ) => {
   const loadMembership = overrides?.appMembership ?? appMembership;
   return new Hono<AppEnv>()
-    .get("/", async (c) => {
-      const app = await loadMembership(deps.postgres.db, requiredSession(c).user.id);
-
-      if (app === undefined) return apiError(c, 403, "forbidden", "Membership is required");
+    .get("/", workspaceMember(deps, loadMembership), async (c) => {
+      const app = c.get("workspace");
 
       return c.json(
         await listOrganizationModels(deps.postgres.db, deps.clickhouse, app.organization.id),
       );
     })
-    .get("/recalculations", async (c) => {
-      const app = await loadMembership(deps.postgres.db, requiredSession(c).user.id);
-
-      if (app === undefined) return apiError(c, 403, "forbidden", "Membership is required");
+    .get("/recalculations", workspaceMember(deps, loadMembership), async (c) => {
+      const app = c.get("workspace");
 
       return c.json(await listOrganizationRecalculations(deps.postgres.db, app.organization.id));
     })
     .post(
       "/recalculations",
+      workspaceAdmin(deps, loadMembership),
       jsonInput(
         recalculationSchema,
         "invalid_range",
@@ -53,13 +51,7 @@ export const createLlmModelsRouter = (
       ),
       async (c) => {
         const session = requiredSession(c);
-        const app = await loadMembership(deps.postgres.db, session.user.id);
-
-        if (app === undefined) return apiError(c, 403, "forbidden", "Membership is required");
-
-        if (!canManage(app.membership.role)) {
-          return apiError(c, 403, "forbidden", "Admin access is required");
-        }
+        const app = c.get("workspace");
 
         const parsed = c.req.valid("json");
         const outcome = await startOrganizationRecalculation(
@@ -84,38 +76,32 @@ export const createLlmModelsRouter = (
         return c.json({ id: outcome.id, status: outcome.recalculationStatus }, 202);
       },
     )
-    .post("/", jsonInput(modelPriceSchema, "invalid_price", "Invalid model price"), async (c) => {
-      const app = await loadMembership(deps.postgres.db, requiredSession(c).user.id);
+    .post(
+      "/",
+      workspaceAdmin(deps, loadMembership),
+      jsonInput(modelPriceSchema, "invalid_price", "Invalid model price"),
+      async (c) => {
+        const app = c.get("workspace");
 
-      if (app === undefined) return apiError(c, 403, "forbidden", "Membership is required");
-
-      if (!canManage(app.membership.role)) {
-        return apiError(c, 403, "forbidden", "Admin access is required");
-      }
-
-      const parsed = c.req.valid("json");
-      try {
-        const created = await createOrganizationModelPrice(
-          deps.postgres.db,
-          app.organization.id,
-          parsed,
-        );
-        return c.json(created, 201);
-      } catch (error) {
-        return conflictOrThrow(c, error, "model_exists", "This model is already configured");
-      }
-    })
+        const parsed = c.req.valid("json");
+        try {
+          const created = await createOrganizationModelPrice(
+            deps.postgres.db,
+            app.organization.id,
+            parsed,
+          );
+          return c.json(created, 201);
+        } catch (error) {
+          return conflictOrThrow(c, error, "model_exists", "This model is already configured");
+        }
+      },
+    )
     .patch(
       "/:modelId",
+      workspaceAdmin(deps, loadMembership),
       jsonInput(updateModelPriceSchema, "invalid_price", "Invalid model price"),
       async (c) => {
-        const app = await loadMembership(deps.postgres.db, requiredSession(c).user.id);
-
-        if (app === undefined) return apiError(c, 403, "forbidden", "Membership is required");
-
-        if (!canManage(app.membership.role)) {
-          return apiError(c, 403, "forbidden", "Admin access is required");
-        }
+        const app = c.get("workspace");
 
         const modelId = c.req.param("modelId");
 
@@ -134,14 +120,8 @@ export const createLlmModelsRouter = (
         return c.json(updated);
       },
     )
-    .delete("/:modelId", async (c) => {
-      const app = await loadMembership(deps.postgres.db, requiredSession(c).user.id);
-
-      if (app === undefined) return apiError(c, 403, "forbidden", "Membership is required");
-
-      if (!canManage(app.membership.role)) {
-        return apiError(c, 403, "forbidden", "Admin access is required");
-      }
+    .delete("/:modelId", workspaceAdmin(deps, loadMembership), async (c) => {
+      const app = c.get("workspace");
 
       const modelId = c.req.param("modelId");
 

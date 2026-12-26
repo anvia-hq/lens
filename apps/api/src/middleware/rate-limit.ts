@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import type IORedis from "ioredis";
-import type { ApiDependencies, AppEnv } from "../utils/types.js";
+import type { ApiDependencies } from "../utils/types.js";
 import { apiError } from "./http.js";
 
 export async function withinFixedWindowRateLimit(
@@ -17,7 +17,7 @@ export async function withinFixedWindowRateLimit(
 }
 
 export async function enforcePublicApiRateLimit(
-  c: Context<AppEnv>,
+  c: Context,
   deps: ApiDependencies,
   projectId: string,
 ): Promise<Response | undefined> {

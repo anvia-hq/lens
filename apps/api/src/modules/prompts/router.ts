@@ -8,6 +8,7 @@ import {
   promptVersionCommitSchema,
 } from "@lens/contracts";
 import { Hono } from "hono";
+import { projectAdmin, projectMember } from "../../middleware/access.js";
 import {
   apiError,
   conflictOrThrow,
@@ -15,7 +16,7 @@ import {
   jsonInput,
   requiredSession,
 } from "../../middleware/http.js";
-import { canManage, requireProjectAccess } from "../../utils/access.js";
+import { requireProjectAccess } from "../../utils/access.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import {
   addPrompt,
@@ -35,10 +36,8 @@ export type PromptsRouterOverrides = {
 export const createPromptsRouter = (deps: ApiDependencies, overrides?: PromptsRouterOverrides) => {
   const checkAccess = overrides?.requireProjectAccess ?? requireProjectAccess;
   return new Hono<AppEnv>()
-    .get("/:projectId/prompts", async (c) => {
-      const access = await accessFor(c, deps, checkAccess);
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
+    .get("/:projectId/prompts", projectMember(deps, checkAccess), async (c) => {
+      const access = c.get("access");
 
       return c.json({
         items: await fetchPrompts(deps, access.project.id, {
@@ -48,13 +47,10 @@ export const createPromptsRouter = (deps: ApiDependencies, overrides?: PromptsRo
     })
     .post(
       "/:projectId/prompts",
+      projectAdmin(deps, checkAccess),
       jsonInput(promptInputSchema, "invalid_prompt", "Invalid prompt"),
       async (c) => {
-        const access = await accessFor(c, deps, checkAccess);
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         try {
           return c.json(
@@ -76,10 +72,8 @@ export const createPromptsRouter = (deps: ApiDependencies, overrides?: PromptsRo
         }
       },
     )
-    .get("/:projectId/prompts/:promptId", async (c) => {
-      const access = await accessFor(c, deps, checkAccess);
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
+    .get("/:projectId/prompts/:promptId", projectMember(deps, checkAccess), async (c) => {
+      const access = c.get("access");
 
       const promptId = c.req.param("promptId");
 
@@ -92,13 +86,10 @@ export const createPromptsRouter = (deps: ApiDependencies, overrides?: PromptsRo
     })
     .patch(
       "/:projectId/prompts/:promptId",
+      projectAdmin(deps, checkAccess),
       jsonInput(promptUpdateSchema, "invalid_prompt", "Invalid prompt update"),
       async (c) => {
-        const access = await accessFor(c, deps, checkAccess);
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         const promptId = c.req.param("promptId");
 
@@ -115,12 +106,8 @@ export const createPromptsRouter = (deps: ApiDependencies, overrides?: PromptsRo
           : c.json(updated);
       },
     )
-    .delete("/:projectId/prompts/:promptId", async (c) => {
-      const access = await accessFor(c, deps, checkAccess);
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-      if (!canManage(access.role)) return adminRequired(c);
+    .delete("/:projectId/prompts/:promptId", projectAdmin(deps, checkAccess), async (c) => {
+      const access = c.get("access");
 
       const promptId = c.req.param("promptId");
 
@@ -131,13 +118,10 @@ export const createPromptsRouter = (deps: ApiDependencies, overrides?: PromptsRo
     })
     .post(
       "/:projectId/prompts/:promptId/versions",
+      projectAdmin(deps, checkAccess),
       jsonInput(promptVersionCommitSchema, "invalid_version", "Invalid prompt version"),
       async (c) => {
-        const access = await accessFor(c, deps, checkAccess);
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         const promptId = c.req.param("promptId");
 
@@ -157,13 +141,10 @@ export const createPromptsRouter = (deps: ApiDependencies, overrides?: PromptsRo
     )
     .post(
       "/:projectId/prompts/:promptId/labels",
+      projectAdmin(deps, checkAccess),
       jsonInput(promptLabelInputSchema, "invalid_label", "Invalid prompt label"),
       async (c) => {
-        const access = await accessFor(c, deps, checkAccess);
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         const promptId = c.req.param("promptId");
 
@@ -186,10 +167,8 @@ export const createPromptsRouter = (deps: ApiDependencies, overrides?: PromptsRo
           : c.json(result);
       },
     )
-    .get("/:projectId/prompts/:promptId/history", async (c) => {
-      const access = await accessFor(c, deps, checkAccess);
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
+    .get("/:projectId/prompts/:promptId/history", projectMember(deps, checkAccess), async (c) => {
+      const access = c.get("access");
 
       const promptId = c.req.param("promptId");
 
@@ -208,15 +187,3 @@ export const createPromptsRouter = (deps: ApiDependencies, overrides?: PromptsRo
       return c.json({ items: events });
     });
 };
-
-async function accessFor(
-  c: Parameters<typeof requiredSession>[0],
-  deps: ApiDependencies,
-  checkAccess: typeof requireProjectAccess,
-) {
-  return checkAccess(deps.postgres.db, c.req.param("projectId") ?? "", requiredSession(c).user.id);
-}
-
-function adminRequired(c: Parameters<typeof apiError>[0]) {
-  return apiError(c, 403, "forbidden", "Admin access is required");
-}

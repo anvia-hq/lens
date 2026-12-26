@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { traceReviewInputSchema } from "@lens/contracts";
 import type { Context } from "hono";
 import { Hono } from "hono";
+import { projectMember } from "../../middleware/access.js";
 import { apiError, jsonInput, queryInput, requiredSession } from "../../middleware/http.js";
 import { requireProjectAccess } from "../../utils/access.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
@@ -24,32 +25,30 @@ export type TracesRouterOverrides = {
 export const createTracesRouter = (deps: ApiDependencies, overrides?: TracesRouterOverrides) => {
   const checkAccess = overrides?.requireProjectAccess ?? requireProjectAccess;
   return new Hono<AppEnv>()
-    .get("/:projectId/traces", queryInput(traceQuerySchema), async (c) => {
-      const projectId = c.req.param("projectId");
-      const access = await checkAccess(deps.postgres.db, projectId, requiredSession(c).user.id);
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-      const parsed = c.req.valid("query");
-      const page = await fetchTraces(deps, projectId, parsed);
-      return c.json(page);
-    })
-    .get("/:projectId/traces/facets", queryInput(traceQuerySchema), async (c) => {
-      const projectId = c.req.param("projectId");
-      const access = await checkAccess(deps.postgres.db, projectId, requiredSession(c).user.id);
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-      const parsed = c.req.valid("query");
-      return c.json(await fetchTraceFacets(deps, projectId, parsed));
-    })
-    .get("/:projectId/traces/:traceId", async (c) => {
+    .get(
+      "/:projectId/traces",
+      projectMember(deps, checkAccess),
+      queryInput(traceQuerySchema),
+      async (c) => {
+        const projectId = c.req.param("projectId");
+        const parsed = c.req.valid("query");
+        const page = await fetchTraces(deps, projectId, parsed);
+        return c.json(page);
+      },
+    )
+    .get(
+      "/:projectId/traces/facets",
+      projectMember(deps, checkAccess),
+      queryInput(traceQuerySchema),
+      async (c) => {
+        const projectId = c.req.param("projectId");
+        const parsed = c.req.valid("query");
+        return c.json(await fetchTraceFacets(deps, projectId, parsed));
+      },
+    )
+    .get("/:projectId/traces/:traceId", projectMember(deps, checkAccess), async (c) => {
       const startedAt = performance.now();
       const projectId = c.req.param("projectId");
-      const access = await checkAccess(deps.postgres.db, projectId, requiredSession(c).user.id);
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
       const trace = await fetchTrace(deps, projectId, c.req.param("traceId"), overrides?.service);
 
       if (trace === undefined) return apiError(c, 404, "not_found", "Trace not found");
@@ -67,27 +66,29 @@ export const createTracesRouter = (deps: ApiDependencies, overrides?: TracesRout
       );
       return cachedJson(c, body);
     })
-    .get("/:projectId/traces/:traceId/spans/:spanId", async (c) => {
-      const projectId = c.req.param("projectId");
-      const access = await checkAccess(deps.postgres.db, projectId, requiredSession(c).user.id);
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-      const span = await fetchSpan(deps, projectId, c.req.param("traceId"), c.req.param("spanId"));
-      return span === undefined
-        ? apiError(c, 404, "not_found", "Span not found")
-        : cachedJson(c, JSON.stringify(span));
-    })
+    .get(
+      "/:projectId/traces/:traceId/spans/:spanId",
+      projectMember(deps, checkAccess),
+      async (c) => {
+        const projectId = c.req.param("projectId");
+        const span = await fetchSpan(
+          deps,
+          projectId,
+          c.req.param("traceId"),
+          c.req.param("spanId"),
+        );
+        return span === undefined
+          ? apiError(c, 404, "not_found", "Span not found")
+          : cachedJson(c, JSON.stringify(span));
+      },
+    )
     .put(
       "/:projectId/traces/:traceId/review",
+      projectMember(deps, checkAccess),
       jsonInput(traceReviewInputSchema, "invalid_review", "Invalid trace review"),
       async (c) => {
         const projectId = c.req.param("projectId");
         const session = requiredSession(c);
-        const access = await checkAccess(deps.postgres.db, projectId, session.user.id);
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
         const input = c.req.valid("json");
         const traceId = c.req.param("traceId");
         const outcome = await saveTraceReview(deps, projectId, traceId, input, {
@@ -110,7 +111,7 @@ export const createTracesRouter = (deps: ApiDependencies, overrides?: TracesRout
     );
 };
 
-export function cachedJson(c: Context<AppEnv>, body: string): Response {
+export function cachedJson(c: Context, body: string): Response {
   const tag = `"${createHash("sha256").update(body).digest("base64url")}"`;
   c.header("Cache-Control", "private, no-cache");
   c.header("ETag", tag);
