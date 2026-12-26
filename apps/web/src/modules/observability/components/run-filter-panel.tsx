@@ -1,6 +1,6 @@
 import type { RunFacets } from "@lens/contracts";
 import type { ResolvedRunsSearch, RunsSearch } from "../types";
-import { runFacetSections } from "../utils/observability-view";
+import { runFacetSections } from "./explorer-columns";
 import { CommittedFilterInput } from "./committed-filter-input";
 import { FacetFilterPanel, toggleValue } from "./facet-filter-panel";
 

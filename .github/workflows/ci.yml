@@ -39,6 +39,9 @@ jobs:
       - name: Check formatting and linting
         run: pnpm check
 
+      - name: Test custom lint rules
+        run: pnpm test:lint-rules
+
       - name: Typecheck
         run: pnpm typecheck
 

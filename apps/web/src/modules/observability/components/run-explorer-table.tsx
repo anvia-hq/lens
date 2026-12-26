@@ -36,7 +36,7 @@ import {
   type RunsSearch,
   runColumnIds,
 } from "../types";
-import { runColumnLabels } from "../utils/observability-view";
+import { runColumnLabels } from "./explorer-columns";
 import { LoadingRows } from "./loading-rows";
 import { ExplorerRangeEmptyState, RangeExpandedBar } from "./range-fallback-ui";
 import { RunDataTable } from "./run-data-table";

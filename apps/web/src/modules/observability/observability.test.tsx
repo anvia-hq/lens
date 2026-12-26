@@ -35,7 +35,7 @@ import {
   defaultUserColumns,
 } from "./types";
 import { adaptiveRefreshInterval, comparisonDelta, refreshMilliseconds } from "./utils";
-import { traceColumnLabels } from "./utils/observability-view";
+import { traceColumnLabels } from "./components/explorer-columns";
 import { formatListDuration } from "../../utils/format";
 
 afterEach(cleanup);

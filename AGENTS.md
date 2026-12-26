@@ -58,6 +58,7 @@ CI's required quality checks are:
 
 ```sh
 pnpm check
+pnpm test:lint-rules
 pnpm typecheck
 pnpm build
 pnpm check:bundle
@@ -102,7 +103,13 @@ tests are colocated. Buildable workspaces emit `dist/`.
 Follow `packages/README.md`: applications consume package export maps, never
 package implementation files. `config` and `contracts` have no application or
 infrastructure dependencies. Telemetry normalization has no persistence; queue
-construction and routing belong in `queue`; database access belongs in `db`.
+construction and routing belong in `queue`; database access belongs in `db`, or in
+a module's `repository.ts` when only that module needs the query.
+
+Lint enforces these boundaries, and also the layers inside `src/modules/*`: routers
+call services, services call repositories, and web `utils` never import components
+or hooks. The layers are defined in `.oxlintrc.json`; the custom rules and their
+tests are in `tooling/oxlint`.
 
 Most shared backend packages expose built JavaScript and declarations.
 `@lens/db` also exports `./schema`; `@lens/ui` exports source components, hooks,
@@ -167,7 +174,7 @@ Database changes need special care:
 
 Root scripts in `scripts/` provide verification:
 
-- `scripts/verify-packages.mjs`: runs lint/format checks, typechecking, build,
+- `scripts/verify-packages.mjs`: runs lint/format checks, lint rule tests, typechecking, build,
   coverage, bundle budgets, and dependency audit through `pnpm verify:packages`.
 - `scripts/run-package-integration-tests.mjs`: starts isolated services with
   dynamic ports, runs migrations and tests, and removes its containers and volumes

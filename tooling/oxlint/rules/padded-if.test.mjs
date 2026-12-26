@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 import { lint, lintFix } from "../testing/lint.mjs";
 
 const rule = "padded-if";

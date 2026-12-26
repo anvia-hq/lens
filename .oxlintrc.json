@@ -51,7 +51,7 @@
               {
                 "name": "client-apps",
                 "files": ["apps/web/**"],
-                "allow": ["client-apps", "ui", "contracts", "capabilities"]
+                "allow": ["client-apps", "ui", "contracts"]
               },
               {
                 "name": "server-apps",
@@ -85,15 +85,6 @@
                 "allow": ["repository", "domain"]
               },
               {
-                "name": "service",
-                "files": [
-                  "**/modules/*/service.ts",
-                  "**/modules/*/services.ts",
-                  "**/modules/*/service/**"
-                ],
-                "allow": ["service", "repository", "domain"]
-              },
-              {
                 "name": "router",
                 "files": [
                   "**/modules/*/router.ts",
@@ -104,24 +95,37 @@
                 "forbid": ["packages/db/**"]
               },
               {
+                "name": "service",
+                "files": [
+                  "apps/{api,worker,monitor}/src/modules/*/*.ts",
+                  "**/modules/*/service/**"
+                ],
+                "allow": ["service", "repository", "domain"]
+              },
+              {
+                "name": "utils",
+                "files": ["apps/web/src/modules/*/*.ts", "apps/web/src/modules/*/utils/**"],
+                "allow": ["utils", "domain"]
+              },
+              {
                 "name": "atoms",
                 "files": ["**/modules/*/atoms/**"],
-                "allow": ["atoms", "domain"]
+                "allow": ["atoms", "domain", "utils"]
               },
               {
                 "name": "hooks",
                 "files": ["**/modules/*/hooks/**"],
-                "allow": ["hooks", "atoms", "domain"]
+                "allow": ["hooks", "atoms", "domain", "utils"]
               },
               {
                 "name": "components",
                 "files": ["**/modules/*/components/**"],
-                "allow": ["components", "hooks", "domain"]
+                "allow": ["components", "hooks", "domain", "utils"]
               },
               {
                 "name": "routes",
                 "files": ["**/routes/**"],
-                "allow": ["routes", "components", "hooks", "domain"]
+                "allow": ["routes", "components", "hooks", "domain", "utils"]
               }
             ]
           }

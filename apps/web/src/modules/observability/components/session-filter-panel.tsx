@@ -1,6 +1,6 @@
 import type { SessionFacets } from "@lens/contracts";
 import type { ResolvedSessionsSearch, SessionsSearch } from "../types";
-import { sessionFacetSections } from "../utils/observability-view";
+import { sessionFacetSections } from "./explorer-columns";
 import { FacetFilterPanel, toggleValue } from "./facet-filter-panel";
 
 export function SessionFilterPanel(props: {
