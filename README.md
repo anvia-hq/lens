@@ -313,6 +313,37 @@ The [evaluation benchmark](packages/db/scripts/benchmark-evaluations.ts) exercis
 10k/100k-result runs, standard and constrained ClickHouse settings, and request cancellation. See
 [benchmark results and reproduction](docs/evaluation-query-benchmark.md).
 
+### Trace a pipeline
+
+Give the pipeline a `pipelineObserver()` and run agents as `.agent()` stages. Use the same
+`primaryTrace` name on the pipeline and the agent:
+
+```ts
+import { Pipeline } from "@anvia/core/pipeline";
+import { z } from "zod";
+
+const pipeline = new Pipeline({
+  id: "support-flow",
+  inputSchema: z.string(),
+  observability: {
+    observers: { lens: tracing.pipelineObserver() },
+    primaryTrace: "lens",
+  },
+}).agent({
+  id: "answer",
+  agent,
+  suspension: "reject",
+  request: ({ input }) => ({ prompt: input }),
+});
+
+const { output, trace } = await pipeline.run({ input: "How do refunds work?" });
+```
+
+Lens adds up tokens and cost per trace. When the names match, the agent runs inside the pipeline
+trace and its usage counts toward the pipeline. If `primaryTrace` is missing or different on either
+side, or a `.step()` calls `agent.generate()` without linking it, each agent run becomes a separate
+trace and the pipeline shows zero tokens.
+
 ## Connect Langfuse instrumentation
 
 Existing `@langfuse/otel` v5 applications can send traces to Lens without changing their
