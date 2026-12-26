@@ -12,7 +12,7 @@ import {
   queryIngestionThroughput,
   queryPostgresDatabaseBytes,
 } from "@lens/db";
-import { listWorkerHeartbeats, queryQueueHealth } from "@lens/queue";
+import { listWorkerHeartbeats, queryQueueHealth, queueDefinitions } from "@lens/queue";
 import type { ApiDependencies } from "../../utils/types.js";
 import { readIngestionRejections } from "../ingestion/counters.js";
 
@@ -92,7 +92,7 @@ export async function collectSystemHealth(
   const workerStatus = workers.ok && workers.value.length > 0 ? "healthy" : "critical";
   const queueStatus = queues.ok ? "healthy" : "unavailable";
   const ingestionQueue = queues.ok
-    ? (queues.value.find((queue) => queue.name === "Trace ingestion") ?? null)
+    ? (queues.value.find((queue) => queue.name === queueDefinitions.ingest.displayName) ?? null)
     : null;
   const ingestion = ingestionHealth(
     ingestMetrics.ok ? ingestMetrics.value[0] : null,

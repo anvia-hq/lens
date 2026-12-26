@@ -10,6 +10,7 @@ import type {
   MetricsRangePreset,
   Page,
 } from "@lens/contracts";
+import { clickHouseTime, isoTime, nullableNumeric, numeric, parseJsonObject } from "./values.js";
 
 type EvaluationRow = {
   project_id: string;
@@ -148,7 +149,7 @@ export async function listEvaluations(
   ]);
   const rows = await rowsResult.json<EvaluationRow>();
   const counts = await countResult?.json<{ total: number | string }>();
-  const total = options.total ?? numberValue(counts?.[0]?.total);
+  const total = options.total ?? numeric(counts?.[0]?.total);
   return {
     items: rows.map(evaluationFromRow),
     total,
@@ -213,10 +214,7 @@ export async function listEvaluationFacets(
         format: "JSONEachRow",
       });
       const rows = await result.json<{ value: string; count: number | string }>();
-      return [
-        facet,
-        rows.map((row) => ({ value: row.value, count: numberValue(row.count) })),
-      ] as const;
+      return [facet, rows.map((row) => ({ value: row.value, count: numeric(row.count) }))] as const;
     }),
   );
   return Object.fromEntries(values) as EvaluationFacets;
@@ -295,7 +293,7 @@ export async function queryEvaluationOverview(
     summary: {
       ...summary,
       passRate: passRate(summary.passed, summary.failed),
-      evaluatedTraces: numberValue(summaries[0]?.evaluated_traces),
+      evaluatedTraces: numeric(summaries[0]?.evaluated_traces),
     },
     series: seriesRows.map((row) => {
       const counts = outcomeCounts(row);
@@ -311,7 +309,7 @@ export async function queryEvaluationOverview(
         metricName: String(row.metric_name ?? ""),
         ...counts,
         passRate: passRate(counts.passed, counts.failed),
-        averageNumericValue: nullableNumber(row.average_numeric_value),
+        averageNumericValue: nullableNumeric(row.average_numeric_value),
       };
     }),
     suites: suiteRows.map((row) => {
@@ -406,15 +404,15 @@ function evaluationFromRow(row: EvaluationRow): EvaluationResult {
     responseId: row.response_id,
     suiteName: row.suite_name,
     caseId: row.case_id,
-    trial: nullableNumber(row.trial),
-    trialCount: nullableNumber(row.trial_count),
+    trial: nullableNumeric(row.trial),
+    trialCount: nullableNumeric(row.trial_count),
     cached: nullableBoolean(row.cached),
     metricName: row.metric_name,
     metricProvider: row.metric_provider ?? null,
     metricModel: row.metric_model ?? null,
     outcome: row.outcome,
     dataType: row.data_type,
-    numericValue: nullableNumber(row.numeric_value),
+    numericValue: nullableNumeric(row.numeric_value),
     categoricalValue: row.categorical_value,
     explanation: row.explanation,
     payload: jsonPayload(row.payload),
@@ -423,7 +421,7 @@ function evaluationFromRow(row: EvaluationRow): EvaluationResult {
     serviceName: row.service_name,
     environment: row.environment,
     release: row.release,
-    metadata: parseMetadata(row.metadata),
+    metadata: parseJsonObject(row.metadata),
     source: row.source,
     reviewer:
       row.reviewer_id === null || row.reviewer_name === null
@@ -450,11 +448,11 @@ function jsonPayload(value: string | null): EvaluationResult["payload"] {
 
 function outcomeCounts(row: Record<string, number | string | null | undefined>) {
   return {
-    results: numberValue(row.results),
-    passed: numberValue(row.passed),
-    failed: numberValue(row.failed),
-    invalid: numberValue(row.invalid),
-    unknown: numberValue(row.unknown),
+    results: numeric(row.results),
+    passed: numeric(row.passed),
+    failed: numeric(row.failed),
+    invalid: numeric(row.invalid),
+    unknown: numeric(row.unknown),
   };
 }
 
@@ -490,18 +488,6 @@ function passRate(passed: number, failed: number): number {
   return total === 0 ? 0 : passed / total;
 }
 
-function numberValue(value: unknown): number {
-  const result = Number(value ?? 0);
-  return Number.isFinite(result) ? result : 0;
-}
-
-function nullableNumber(value: unknown): number | null {
-  if (value === null || value === undefined || value === "") return null;
-
-  const result = Number(value);
-  return Number.isFinite(result) ? result : null;
-}
-
 function nullableBoolean(value: unknown): boolean | null {
   if (value === null || value === undefined || value === "") return null;
 
@@ -512,25 +498,4 @@ function nullableBoolean(value: unknown): boolean | null {
   if (value === 0 || value === "0" || value === "false") return false;
 
   return null;
-}
-
-function parseMetadata(value: string): EvaluationResult["metadata"] {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-      ? (parsed as EvaluationResult["metadata"])
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-function clickHouseTime(value: string): string {
-  return value.replace("T", " ").replace("Z", "");
-}
-
-function isoTime(value: string): string {
-  const candidate = value.includes("T") ? value : `${value.replace(" ", "T")}Z`;
-  const date = new Date(candidate);
-  return Number.isNaN(date.getTime()) ? value : date.toISOString();
 }

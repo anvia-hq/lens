@@ -2,7 +2,7 @@ import { type SessionFilters, type SessionSortField, sessionSortFields } from "@
 import { z } from "zod";
 import {
   clippedText,
-  decodeCursor,
+  cursorField,
   fromBeforeTo,
   isoDate,
   nonNegativeNumber,
@@ -87,26 +87,7 @@ export const sessionQuerySchema = z
 export const sessionDetailQuerySchema = z
   .object({
     pageSize: pageSizeField(100),
-    cursor: z.preprocess(
-      (value) => {
-        const raw = Array.isArray(value) ? value[0] : value;
-        const text = typeof raw === "string" ? raw.trim() : undefined;
-        return text === undefined || text.length === 0 ? undefined : text;
-      },
-      z
-        .string()
-        .max(1_024, { message: "cursor is invalid" })
-        .transform((value) => decodeCursor(value))
-        .refine(
-          (cursor): cursor is { startedAt: string; traceId: string } =>
-            cursor !== undefined &&
-            Number.isFinite(Date.parse(cursor.startedAt)) &&
-            cursor.traceId.length > 0 &&
-            cursor.traceId.length <= 256,
-          { message: "cursor is invalid" },
-        )
-        .optional(),
-    ),
+    cursor: cursorField(),
   })
   .transform((value): SessionDetailRequest =>
     stripUndefined({ pageSize: value.pageSize, cursor: value.cursor }),

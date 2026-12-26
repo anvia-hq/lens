@@ -1,3 +1,4 @@
+import { decodeCursor } from "@lens/db";
 import { z } from "zod";
 
 interface IssueContext {
@@ -153,21 +154,30 @@ export function stripUndefined<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T;
 }
 
-export function decodeCursor(cursor: string): { startedAt: string; traceId: string } | undefined {
-  try {
-    const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+export function positiveInteger(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
 
-    if (
-      !Array.isArray(parsed) ||
-      parsed.length !== 2 ||
-      typeof parsed[0] !== "string" ||
-      typeof parsed[1] !== "string"
-    ) {
-      return undefined;
-    }
-
-    return { startedAt: parsed[0], traceId: parsed[1] };
-  } catch {
-    return undefined;
-  }
+export function cursorField() {
+  return z.preprocess(
+    (value) => {
+      const raw = Array.isArray(value) ? value[0] : value;
+      const text = typeof raw === "string" ? raw.trim() : undefined;
+      return text === undefined || text.length === 0 ? undefined : text;
+    },
+    z
+      .string()
+      .max(1_024, { message: "cursor is invalid" })
+      .transform((value) => decodeCursor(value))
+      .refine(
+        (cursor): cursor is { startedAt: string; traceId: string } =>
+          cursor !== undefined &&
+          Number.isFinite(Date.parse(cursor.startedAt)) &&
+          cursor.traceId.length > 0 &&
+          cursor.traceId.length <= 256,
+        { message: "cursor is invalid" },
+      )
+      .optional(),
+  );
 }

@@ -254,8 +254,8 @@ export async function queryProjectInsights(
     queryProjectLastEventAt(client, projectId, now, signal),
   ]);
 
-  const scannedTraces = num(totalsRows[0]?.traces);
-  const scannedSpans = num(totalsRows[0]?.spans);
+  const scannedTraces = numeric(totalsRows[0]?.traces);
+  const scannedSpans = numeric(totalsRows[0]?.spans);
 
   const drafts: DraftInsight[] = [
     ...buildToolLoopInsights(loopRows, scannedTraces, range),
@@ -330,9 +330,9 @@ function buildToolLoopInsights(
     const serviceName = nonEmpty(row.service_name);
     const rawToolName = String(row.tool_name ?? "tool");
     const toolName = cleanToolName(rawToolName);
-    const affectedTraces = num(row.affected_traces);
-    const totalCalls = num(row.total_calls);
-    const maxCalls = num(row.max_calls);
+    const affectedTraces = numeric(row.affected_traces);
+    const totalCalls = numeric(row.total_calls);
+    const maxCalls = numeric(row.max_calls);
     const avgCalls = affectedTraces > 0 ? totalCalls / affectedTraces : maxCalls;
     const share = shareOf(affectedTraces, scannedTraces);
     const severity: InsightSeverity =
@@ -370,8 +370,8 @@ function buildSilentToolErrorInsights(
     const serviceName = nonEmpty(row.service_name);
     const rawToolName = String(row.tool_name ?? "tool");
     const toolName = cleanToolName(rawToolName);
-    const affectedTraces = num(row.affected_traces);
-    const totalErrors = num(row.total_errors);
+    const affectedTraces = numeric(row.affected_traces);
+    const totalErrors = numeric(row.total_errors);
     const sampleMessage = nonEmpty(row.sample_message);
     const share = shareOf(affectedTraces, scannedTraces);
     const severity: InsightSeverity = affectedTraces >= 3 || share >= 0.05 ? "high" : "medium";
@@ -412,8 +412,8 @@ function buildErrorClusterInsights(
     const observationKind = String(row.observation_kind ?? "");
     const model = nonEmpty(row.model);
     const toolName = observationKind === "tool" ? cleanToolName(spanName) : null;
-    const affectedTraces = num(row.affected_traces);
-    const totalErrors = num(row.total_errors);
+    const affectedTraces = numeric(row.affected_traces);
+    const totalErrors = numeric(row.total_errors);
     const share = shareOf(affectedTraces, scannedTraces);
     const severity = severityFromVolume(affectedTraces, share);
 
@@ -447,9 +447,9 @@ function buildLatencyRegressionInsights(
 ): DraftInsight[] {
   return rows.map((row) => {
     const serviceName = nonEmpty(row.service_name) ?? "unknown";
-    const affectedTraces = num(row.current_traces);
-    const currentP95 = num(row.current_p95);
-    const previousP95 = num(row.previous_p95);
+    const affectedTraces = numeric(row.current_traces);
+    const currentP95 = numeric(row.current_p95);
+    const previousP95 = numeric(row.previous_p95);
     const pctIncrease =
       previousP95 > 0 ? Math.round(((currentP95 - previousP95) / previousP95) * 100) : 0;
     const share = shareOf(affectedTraces, scannedTraces);
@@ -486,10 +486,10 @@ function buildTokenSpikeInsights(
   return rows.map((row) => {
     const serviceName = nonEmpty(row.service_name);
     const model = nonEmpty(row.model_name ?? row.model);
-    const affectedTraces = num(row.affected_traces);
-    const avgTokens = Math.round(num(row.avg_tokens));
-    const maxTokens = Math.round(num(row.max_tokens));
-    const medianTokens = Math.max(1, Math.round(num(row.median_tokens)));
+    const affectedTraces = numeric(row.affected_traces);
+    const avgTokens = Math.round(numeric(row.avg_tokens));
+    const maxTokens = Math.round(numeric(row.max_tokens));
+    const medianTokens = Math.max(1, Math.round(numeric(row.median_tokens)));
     const multiplier = (maxTokens / medianTokens).toFixed(1);
     const share = shareOf(affectedTraces, scannedTraces);
     const target = model ?? serviceName ?? "agent";
@@ -526,9 +526,9 @@ function buildEvalRegressionInsights(
     const suiteName = String(row.suite_name ?? "eval");
     const metricName = String(row.metric_name ?? "metric");
     const serviceName = nonEmpty(row.service_name);
-    const totalCount = Math.max(1, num(row.total_count));
-    const failedCount = num(row.failed_count);
-    const affectedTraces = num(row.affected_traces);
+    const totalCount = Math.max(1, numeric(row.total_count));
+    const failedCount = numeric(row.failed_count);
+    const affectedTraces = numeric(row.affected_traces);
     const failRate = failedCount / totalCount;
     const explanation = nonEmpty(row.sample_explanation);
     const explanationNote = explanation ? ` Typical reason: "${truncate(explanation, 110)}".` : "";
@@ -597,7 +597,7 @@ async function hydrateSampleTraces(
       name: String(row.name ?? traceId),
       serviceName: String(row.service_name ?? "unknown"),
       startedAt: isoOrFallback(row.started_at, new Date().toISOString()),
-      durationMs: num(row.duration_ms),
+      durationMs: numeric(row.duration_ms),
       status: String(row.status ?? "ok"),
     });
   }
@@ -622,10 +622,6 @@ async function runQuery(
 function insightId(category: string, parts: string[]): string {
   const digest = createHash("sha256").update(parts.join("\u0000")).digest("hex").slice(0, 12);
   return `${category}:${digest}`;
-}
-
-function num(value: unknown): number {
-  return numeric(typeof value === "string" || typeof value === "number" ? value : null);
 }
 
 function severityFromVolume(affectedTraces: number, share: number): InsightSeverity {

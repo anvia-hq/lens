@@ -1,9 +1,11 @@
-export function numeric(value: number | string | null | undefined): number {
+import type { JsonValue } from "@lens/contracts";
+
+export function numeric(value: unknown): number {
   const parsed = Number(value ?? 0);
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export function nullableNumeric(value: number | string | null | undefined): number | null {
+export function nullableNumeric(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
 
   const parsed = Number(value);
@@ -37,4 +39,25 @@ export function clickHouseDateTime9Param(value: string): string {
   }
 
   return clickHouseDateTimeParam(value);
+}
+
+export function clickHouseTime(value: string): string {
+  return value.replace("T", " ").replace("Z", "");
+}
+
+export function isoTime(value: string): string {
+  const candidate = value.includes("T") ? value : `${value.replace(" ", "T")}Z`;
+  const date = new Date(candidate);
+  return Number.isNaN(date.getTime()) ? value : date.toISOString();
+}
+
+export function parseJsonObject(value: string): { [key: string]: JsonValue } {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as { [key: string]: JsonValue })
+      : {};
+  } catch {
+    return {};
+  }
 }

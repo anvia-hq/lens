@@ -3,6 +3,7 @@ import { projectMember } from "../../middleware/access.js";
 import { apiError } from "../../middleware/http.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import { fetchEvaluationDatasetDetail, fetchEvaluationDatasets } from "./service.js";
+import { positiveInteger } from "../../utils/query-schema.js";
 
 export const createEvaluationDatasetsRouter = (deps: ApiDependencies) =>
   new Hono<AppEnv>()
@@ -25,11 +26,6 @@ export const createEvaluationDatasetsRouter = (deps: ApiDependencies) =>
       const search = c.req.query("search")?.trim() || undefined;
       return c.json(await fetchEvaluationDatasets(deps, projectId, { page, pageSize, search }));
     });
-
-function positiveInteger(value: string | undefined, fallback: number): number {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
-}
 
 function pageSizeValue(value: string | undefined): 25 | 50 | 100 {
   const parsed = Number(value);
