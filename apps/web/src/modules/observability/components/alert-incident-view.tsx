@@ -54,6 +54,7 @@ import type { AlertIncidentState } from "../hooks/use-alerts";
 import { formatDuration, formatTimestamp } from "../../../utils/format";
 import { buildSpanForest } from "../utils/trace-detail";
 import { StatusBadge } from "./status-badge";
+import { hasManageAccess } from "../../../utils/access";
 
 const kindLabels: Record<AlertRuleKind, string> = {
   trace_error_rate: "Trace error rate",
@@ -88,7 +89,7 @@ export function AlertIncidentView({ state }: { state: AlertIncidentState }) {
 
   if (!detail) return <FullPageMessage icon={<Bell />} text="Incident not found" contained />;
 
-  const canManage = state.project.role === "owner" || state.project.role === "admin";
+  const canManage = hasManageAccess(state.project.role);
   const active = detail.incident.status !== "resolved";
   const selectable = detail.evidenceTraces.filter((item) => item.trace !== null);
 

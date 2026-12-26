@@ -23,11 +23,12 @@ import type { AuthenticatedUser } from "../types";
 import { SidebarGithubPromo } from "./github-star-banner";
 import { SidebarProjectSwitcher } from "./sidebar-project-switcher";
 import { SidebarUserMenu } from "./sidebar-user-menu";
+import { hasManageAccess } from "../utils/access";
 
 export function WorkspaceSidebar({ user }: { user: AuthenticatedUser }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { project } = useProject();
-  const canManage = project.role === "owner" || project.role === "admin";
+  const canManage = hasManageAccess(project.role);
   const links: Array<{
     to: "/" | "/members" | "/cost-settings" | "/mcp" | "/system";
     label: string;

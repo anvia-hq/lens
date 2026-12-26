@@ -4,10 +4,11 @@ import { api } from "../../../lib/api";
 import { useRefreshInterval } from "../../observability/hooks/use-stored-state";
 import { refreshMilliseconds } from "../../observability/utils";
 import { useProject } from "../../projects/hooks/use-project";
+import { hasManageAccess } from "../../../utils/access";
 
 export function useSystemHealth() {
   const { project } = useProject();
-  const canManage = project.role === "owner" || project.role === "admin";
+  const canManage = hasManageAccess(project.role);
   const [refreshInterval, setRefreshInterval] = useRefreshInterval("system-health", "10s");
   const health = useQuery({
     queryKey: ["system-health"],

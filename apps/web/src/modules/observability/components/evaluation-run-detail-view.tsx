@@ -51,6 +51,7 @@ import { EvaluationStatusBadge } from "./evaluation-status-badge";
 import { HeaderMetric } from "./header-metric";
 import { PayloadSection } from "./payload-section";
 import { formatDuration, formatNumber, formatTimestamp, shortId } from "../../../utils/format";
+import { hasManageAccess } from "../../../utils/access";
 
 const unspecifiedCaseSearchValue = "__unspecified_case__";
 const runTabs = ["cases", "metrics"] as const;
@@ -146,7 +147,7 @@ export function EvaluationRunDetailView({ state }: { state: EvaluationRunDetailS
                 <ArrowsLeftRight /> Compare
               </Button>
             ) : null}
-            {state.project.role === "owner" || state.project.role === "admin" ? (
+            {hasManageAccess(state.project.role) ? (
               <Button size="sm" variant="destructive" onClick={() => setDeleteOpen(true)}>
                 <Trash /> Delete
               </Button>

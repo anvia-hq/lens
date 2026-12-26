@@ -1,13 +1,12 @@
-import type { RunListItem, SpanDetail } from "@lens/contracts";
+import type { RunListItem } from "@lens/contracts";
 import { Button, buttonVariants } from "@lens/ui/components/button";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Sheet, SheetContent, SheetTitle } from "@lens/ui/components/sheet";
 import { ArrowDown, ArrowUp, ExternalLink } from "@mynaui/icons-react";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { api } from "../../../lib/api";
 import { SpanInspectorState } from "./span-inspector-state";
+import { useSpanDetail } from "../hooks/use-span-detail";
 
 export function RunPeekDrawer(props: {
   projectId: string;
@@ -25,16 +24,7 @@ export function RunPeekDrawer(props: {
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex >= 0 && currentIndex < props.runs.length - 1;
 
-  const span = useQuery({
-    queryKey: ["trace-span", props.projectId, props.selected?.traceId, props.selected?.spanId],
-    queryFn: ({ signal }) =>
-      api<SpanDetail>(
-        `/api/v1/projects/${props.projectId}/traces/${props.selected?.traceId}/spans/${props.selected?.spanId}`,
-        { signal },
-      ),
-    enabled: props.selected !== null,
-    staleTime: 5 * 60 * 1_000,
-  });
+  const span = useSpanDetail(props.projectId, props.selected?.traceId, props.selected?.spanId);
 
   useEffect(() => {
     if (!open) return;

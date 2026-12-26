@@ -15,12 +15,14 @@ import type { ProjectWithRole } from "../../projects/types";
 import {
   validateEvaluationResultsSearch,
   validateEvaluationRunsSearch,
+  validateRunsSearch,
   validateSessionsSearch,
   validateTracesSearch,
   validateUsersSearch,
 } from "../utils";
 import { useEvaluationRuns } from "./use-evaluation-runs";
 import { useEvaluations } from "./use-evaluations";
+import { useRuns } from "./use-runs";
 import { useSessions } from "./use-sessions";
 import { useTraces } from "./use-traces";
 import { useUsers } from "./use-users";
@@ -40,6 +42,14 @@ const project: ProjectWithRole = {
 const initialTime = Date.parse("2026-10-06T12:00:00Z");
 const activityTime = initialTime + 2_000;
 const cases = [
+  {
+    name: "runs",
+    validate: validateRunsSearch,
+    useState: () => {
+      const state = useRuns();
+      return { ...state, list: state.runs };
+    },
+  },
   {
     name: "traces",
     validate: validateTracesSearch,

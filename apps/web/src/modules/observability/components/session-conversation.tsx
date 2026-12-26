@@ -1,4 +1,4 @@
-import type { SessionDetail, SpanDetail } from "@lens/contracts";
+import type { SessionDetail } from "@lens/contracts";
 import { Button, ButtonPrimitive, buttonVariants } from "@lens/ui/components/button";
 import {
   ResizableHandle,
@@ -10,10 +10,8 @@ import { useIsMobile } from "@lens/ui/hooks/use-mobile";
 import { isOneOf, useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { cn } from "@lens/ui/lib/utils";
 import { Activity, ExternalLink, GitBranch as ListTree, Trash } from "@mynaui/icons-react";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { api } from "../../../lib/api";
 import { usePanelLayout } from "../hooks/use-panel-layout";
 import { buildSpanForest, flattenSpanForest, toggleCollapsed } from "../utils/trace-detail";
 import { buildTrajectoryTurn } from "../utils/trajectory";
@@ -23,6 +21,7 @@ import { SpanInspectorState } from "./span-inspector-state";
 import { SpanTreeRow } from "./span-tree-row";
 import { TrajectoryView, TurnHeader } from "./trajectory-view";
 import { formatNumber } from "../../../utils/format";
+import { useSpanDetail } from "../hooks/use-span-detail";
 
 type ThreadViewMode = "trajectory" | "traces";
 type RightPanelTab = "details" | "step";
@@ -305,15 +304,7 @@ export function SessionConversation(props: {
 }
 
 function ThreadStepInspector(props: { projectId: string; traceId: string; spanId: string }) {
-  const span = useQuery({
-    queryKey: ["trace-span", props.projectId, props.traceId, props.spanId],
-    queryFn: ({ signal }) =>
-      api<SpanDetail>(
-        `/api/v1/projects/${props.projectId}/traces/${props.traceId}/spans/${props.spanId}`,
-        { signal },
-      ),
-    staleTime: 5 * 60 * 1_000,
-  });
+  const span = useSpanDetail(props.projectId, props.traceId, props.spanId);
 
   return (
     <SpanInspectorState

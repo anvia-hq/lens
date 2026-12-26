@@ -1,7 +1,7 @@
 import type { EvaluationFacets, EvaluationResult, Page } from "@lens/contracts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { api, queryString } from "../../../lib/api";
 import type { EvaluationResultsSearch, ResolvedEvaluationResultsSearch } from "../types";
 import {
@@ -11,6 +11,7 @@ import {
 } from "../utils";
 import { useObservabilityProject } from "./use-observability-project";
 import { useProjectRangeFallback } from "./use-project-range-fallback";
+import { useSearchDraft } from "./use-search-draft";
 import { isBoolean, useRefreshInterval, useStoredState } from "./use-stored-state";
 
 export function useEvaluations() {
@@ -24,7 +25,6 @@ export function useEvaluations() {
     isBoolean,
   );
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [searchDraft, setSearchDraft] = useState(filters.search ?? "");
   const navigateFilters = useCallback(
     (changes: Partial<EvaluationResultsSearch>, resetPage = true) => {
       void navigate({
@@ -105,16 +105,7 @@ export function useEvaluations() {
     },
     [markManualRangeChange, navigateFilters],
   );
-  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
-  useEffect(() => {
-    if (searchDraft === (filters.search ?? "")) return;
-
-    const timeout = window.setTimeout(
-      () => setFilters({ search: searchDraft.trim() || undefined }),
-      300,
-    );
-    return () => window.clearTimeout(timeout);
-  }, [filters.search, searchDraft, setFilters]);
+  const [searchDraft, setSearchDraft] = useSearchDraft(filters.search, setFilters);
   const clearFilters = () =>
     setFilters({
       suites: [],

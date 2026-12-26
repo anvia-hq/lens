@@ -44,6 +44,7 @@ import { DatasetTabs } from "./dataset-tabs";
 import { ManagedDatasetsView } from "./managed-datasets-view";
 import { PayloadSection } from "./payload-section";
 import { formatNumber, formatTimestamp, shortId } from "../../../utils/format";
+import { hasManageAccess } from "../../../utils/access";
 
 const datasetVersionStatusDescriptions: Record<"complete" | "incomplete" | "conflict", string> = {
   complete: "All cases have consistent captured payloads and can be saved as a managed dataset.",
@@ -224,8 +225,7 @@ export function ObservedDatasetDetailView({ state }: { state: ObservedDatasetDet
               </p>
             </div>
           </div>
-          {detail.selectedVersion.status === "complete" &&
-          (state.project.role === "owner" || state.project.role === "admin") ? (
+          {detail.selectedVersion.status === "complete" && hasManageAccess(state.project.role) ? (
             <Button size="sm" variant="outline" onClick={() => setSaveManagedOpen(true)}>
               Save as managed
             </Button>

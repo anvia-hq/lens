@@ -1,11 +1,12 @@
 import type { Page as PaginatedPage, UserSummary } from "@lens/contracts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { api, queryString } from "../../../lib/api";
 import type { UsersSearch } from "../types";
 import { refreshMilliseconds, timeRangeForUserRange } from "../utils";
 import { useObservabilityProject } from "./use-observability-project";
+import { useSearchDraft } from "./use-search-draft";
 import { useRefreshInterval } from "./use-stored-state";
 
 export function useUsers() {
@@ -13,7 +14,6 @@ export function useUsers() {
   const navigate = useNavigate();
   const filters = useSearch({ strict: false }) as UsersSearch;
   const [refreshInterval, setRefreshInterval] = useRefreshInterval("users", "30s");
-  const [searchDraft, setSearchDraft] = useState(filters.search ?? "");
   const setFilters = useCallback(
     (changes: Partial<UsersSearch>, resetPage = true) => {
       void navigate({
@@ -26,16 +26,7 @@ export function useUsers() {
     [filters, navigate, project.id],
   );
 
-  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
-  useEffect(() => {
-    if (searchDraft === (filters.search ?? "")) return;
-
-    const timeout = window.setTimeout(
-      () => setFilters({ search: searchDraft.trim() || undefined }),
-      300,
-    );
-    return () => window.clearTimeout(timeout);
-  }, [filters.search, searchDraft, setFilters]);
+  const [searchDraft, setSearchDraft] = useSearchDraft(filters.search, setFilters);
 
   const users = useQuery({
     queryKey: [

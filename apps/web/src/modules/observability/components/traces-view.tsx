@@ -7,6 +7,7 @@ import { RangeSelector } from "./range-selector";
 import { TraceExplorerTable } from "./trace-explorer-table";
 import { TraceFilterPanel } from "./trace-filter-panel";
 import { TracePeekDrawer } from "./trace-peek-drawer";
+import { hasManageAccess } from "../../../utils/access";
 
 export function TracesView({ state }: { state: TracesState }) {
   const [deleting, setDeleting] = useState<string[]>([]);
@@ -60,7 +61,7 @@ export function TracesView({ state }: { state: TracesState }) {
       onCompare={compareSelectedTraces}
       onTraceSelectionChange={toggleTraceSelection}
       onVisibleSelectionChange={toggleVisibleTraceSelection}
-      canManage={state.project.role === "owner" || state.project.role === "admin"}
+      canManage={hasManageAccess(state.project.role)}
       onDelete={setDeleting}
       activeTraceId={peekedTraceId ?? undefined}
       onPeekTrace={setPeekedTraceId}

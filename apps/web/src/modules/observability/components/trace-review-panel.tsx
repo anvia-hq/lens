@@ -4,7 +4,6 @@ import {
   type ManagedDatasetSummary,
   type ManagedDatasetVersionDetail,
   managedDatasetCaseInputSchema,
-  type SpanDetail,
   type TraceDetail,
   type TraceReviewInput,
 } from "@lens/contracts";
@@ -29,6 +28,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../../../lib/api";
 import { notify } from "../../projects/utils";
 import { buildSpanForest, traceReview, traceReviewDatasetCase } from "../utils/trace-detail";
+import { useSpanDetail } from "../hooks/use-span-detail";
 
 export function TraceReviewPanel(props: {
   canManage: boolean;
@@ -192,15 +192,8 @@ function PromoteTraceButton(props: {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const root = useMemo(() => buildSpanForest(props.detail.spans)[0]?.span, [props.detail.spans]);
-  const rootSpan = useQuery({
-    queryKey: ["trace-span", props.projectId, props.detail.summary.traceId, root?.spanId],
-    queryFn: ({ signal }) =>
-      api<SpanDetail>(
-        `/api/v1/projects/${props.projectId}/traces/${props.detail.summary.traceId}/spans/${root?.spanId}`,
-        { signal },
-      ),
-    enabled: open && root !== undefined,
-    staleTime: 5 * 60 * 1_000,
+  const rootSpan = useSpanDetail(props.projectId, props.detail.summary.traceId, root?.spanId, {
+    enabled: open,
   });
   const original = useMemo(
     () => traceReviewDatasetCase(props.detail, props.review, rootSpan.data),

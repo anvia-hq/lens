@@ -10,6 +10,7 @@ import { useState } from "react";
 import { api } from "../../../lib/api";
 import { useProject } from "../../projects/hooks/use-project";
 import { notify } from "../../projects/utils";
+import { hasManageAccess } from "../../../utils/access";
 
 export function useMcpAccess() {
   const { project } = useProject();
@@ -18,7 +19,7 @@ export function useMcpAccess() {
   const [mcpTokenName, setMcpTokenName] = useState("AI assistant");
   const [mcpExpiryDays, setMcpExpiryDays] = useState("never");
   const [allowRawPayloads, setAllowRawPayloads] = useState(false);
-  const canManage = project.role === "owner" || project.role === "admin";
+  const canManage = hasManageAccess(project.role);
   const mcpTokens = useQuery({
     queryKey: ["mcp-tokens"],
     queryFn: () => api<{ items: McpToken[] }>("/api/v1/mcp-tokens"),

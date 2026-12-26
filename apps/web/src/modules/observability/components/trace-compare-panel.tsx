@@ -1,14 +1,12 @@
-import type { SpanDetail, TraceDetail } from "@lens/contracts";
+import type { TraceDetail } from "@lens/contracts";
 import { Badge } from "@lens/ui/components/badge";
 import { Button, buttonVariants } from "@lens/ui/components/button";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { useStoredState } from "@lens/ui/hooks/use-stored-state";
 import { cn } from "@lens/ui/lib/utils";
 import { ArrowLeft, ExternalLink } from "@mynaui/icons-react";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { api } from "../../../lib/api";
 import type { TraceSpanView } from "../types";
 import {
   buildTraceSpanForest,
@@ -27,6 +25,7 @@ import {
   formatTimestamp,
   shortId,
 } from "../../../utils/format";
+import { useSpanDetail } from "../hooks/use-span-detail";
 
 export function TraceComparePanel(props: { detail: TraceDetail; projectId: string }) {
   const summary = props.detail.summary;
@@ -42,16 +41,7 @@ export function TraceComparePanel(props: { detail: TraceDetail; projectId: strin
   );
   const view: TraceSpanView = storedView === "graph" ? "trajectory" : storedView;
   const selected = props.detail.spans.find((span) => span.spanId === selectedSpanId);
-  const selectedSpan = useQuery({
-    queryKey: ["trace-span", props.projectId, summary.traceId, selectedSpanId],
-    queryFn: ({ signal }) =>
-      api<SpanDetail>(
-        `/api/v1/projects/${props.projectId}/traces/${summary.traceId}/spans/${selectedSpanId}`,
-        { signal },
-      ),
-    enabled: selected !== undefined,
-    staleTime: 5 * 60 * 1_000,
-  });
+  const selectedSpan = useSpanDetail(props.projectId, summary.traceId, selected?.spanId);
   return (
     <article className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border bg-background">
       <header className="shrink-0 border-b px-3 py-2.5">

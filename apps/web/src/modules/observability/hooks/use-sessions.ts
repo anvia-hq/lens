@@ -1,39 +1,28 @@
-import type { Page as PaginatedPage, SessionFacets, SessionSummary } from "@lens/contracts";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type { SessionFacets, SessionSummary } from "@lens/contracts";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
-import { api, queryString } from "../../../lib/api";
-import type { ResolvedSessionsSearch, SessionsSearch } from "../types";
-import { refreshMilliseconds, sessionActiveFilterCount, timeRangeForPreset } from "../utils";
+import { useCallback } from "react";
+import type { ResolvedSessionsSearch } from "../types";
+import { sessionActiveFilterCount } from "../utils";
 import { useDataDeletions } from "./use-data-deletions";
+import { useExplorer } from "./use-explorer";
 import { useObservabilityProject } from "./use-observability-project";
-import { useProjectRangeFallback } from "./use-project-range-fallback";
-import { isBoolean, useRefreshInterval, useStoredState } from "./use-stored-state";
+import { useRowSelection } from "./use-row-selection";
 
 export function useSessions() {
   const { project } = useObservabilityProject();
   const navigate = useNavigate();
   const filters = useSearch({ strict: false }) as ResolvedSessionsSearch;
-  const [refreshInterval, setRefreshInterval] = useRefreshInterval("threads", "5s");
-  const [filterPanelCollapsed, setFilterPanelCollapsed] = useStoredState(
-    "filter-panel-collapsed:sessions",
-    false,
-    isBoolean,
-  );
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [searchDraft, setSearchDraft] = useState(filters.search ?? "");
-  const [selectedSessionIds, setSelectedSessionIds] = useState<string[]>([]);
+  const selection = useRowSelection();
   const deletions = useDataDeletions(project.id, "session");
-  const navigateFilters = useCallback(
-    (changes: Partial<SessionsSearch>, resetPage = true) => {
+  const navigateToSessions = useCallback(
+    (search: ResolvedSessionsSearch) =>
       void navigate({
         to: "/$projectId/threads",
         params: { projectId: project.id },
-        search: { ...filters, ...changes, page: resetPage ? 1 : (changes.page ?? filters.page) },
+        search,
         replace: true,
-      });
-    },
-    [filters, navigate, project.id],
+      }),
+    [navigate, project.id],
   );
   const requestFilters = {
     status: filters.statuses,
@@ -50,77 +39,18 @@ export function useSessions() {
     minTotalCost: filters.minTotalCost,
     maxTotalCost: filters.maxTotalCost,
   };
-  const sessions = useQuery({
-    queryKey: [
-      "sessions",
-      project.id,
-      filters.range,
-      requestFilters,
-      filters.page,
-      filters.pageSize,
-      filters.sort,
-      filters.order,
-    ],
-    queryFn: ({ signal }) =>
-      api<PaginatedPage<SessionSummary>>(
-        `/api/v1/projects/${project.id}/sessions?${queryString({
-          ...requestFilters,
-          ...timeRangeForPreset(filters.range),
-          page: filters.page,
-          pageSize: filters.pageSize,
-          sort: filters.sort,
-          order: filters.order,
-        })}`,
-        { signal },
-      ),
-    placeholderData: keepPreviousData,
-    refetchInterval: refreshMilliseconds(refreshInterval),
-  });
-  const facets = useQuery({
-    queryKey: ["session-facets", project.id, filters.range, requestFilters],
-    queryFn: ({ signal }) =>
-      api<SessionFacets>(
-        `/api/v1/projects/${project.id}/sessions/facets?${queryString({
-          ...requestFilters,
-          ...timeRangeForPreset(filters.range),
-        })}`,
-        { signal },
-      ),
-    placeholderData: keepPreviousData,
-    refetchInterval: refreshMilliseconds(refreshInterval),
-  });
-  const activeFilterCount = sessionActiveFilterCount(filters);
-  const { autoExpandedFrom, lastEventAt, markManualRangeChange } = useProjectRangeFallback({
-    scope: "threads",
+  const { list, state } = useExplorer<SessionSummary, SessionFacets, ResolvedSessionsSearch>({
     projectId: project.id,
-    range: filters.range,
-    isLoading: sessions.isLoading || sessions.isPlaceholderData,
-    isEmpty: sessions.data !== undefined && sessions.data.total === 0,
-    hasActiveFilters: activeFilterCount > 0,
-    onAutoExpand: (range) => navigateFilters({ range }),
+    resource: "sessions",
+    facetsKey: "session-facets",
+    preferenceKey: "threads",
+    filters,
+    requestFilters,
+    activeFilterCount: sessionActiveFilterCount(filters),
+    navigate: navigateToSessions,
   });
-  const setFilters = useCallback(
-    (changes: Partial<SessionsSearch>, resetPage = true) => {
-      if (changes.range !== undefined) {
-        markManualRangeChange();
-      }
-
-      navigateFilters(changes, resetPage);
-    },
-    [markManualRangeChange, navigateFilters],
-  );
-  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
-  useEffect(() => {
-    if (searchDraft === (filters.search ?? "")) return;
-
-    const timeout = window.setTimeout(
-      () => setFilters({ search: searchDraft.trim() || undefined }),
-      300,
-    );
-    return () => window.clearTimeout(timeout);
-  }, [filters.search, searchDraft, setFilters]);
   const clearFilters = () =>
-    setFilters({
+    state.setFilters({
       statuses: [],
       users: [],
       services: [],
@@ -135,52 +65,17 @@ export function useSessions() {
       minTotalCost: undefined,
       maxTotalCost: undefined,
     });
-  const toggleSessionSelection = (sessionId: string, selected: boolean) => {
-    setSelectedSessionIds((current) => {
-      if (!selected) return current.filter((item) => item !== sessionId);
-
-      return current.includes(sessionId) || current.length >= 100
-        ? current
-        : [...current, sessionId];
-    });
-  };
-  const toggleVisibleSessionSelection = (sessionIds: string[], selected: boolean) => {
-    setSelectedSessionIds((current) => {
-      if (!selected) return current.filter((item) => !sessionIds.includes(item));
-
-      const next = new Set(current);
-      for (const id of sessionIds) {
-        if (next.size >= 100) break;
-
-        next.add(id);
-      }
-      return [...next];
-    });
-  };
 
   return {
-    activeFilterCount,
-    autoExpandedFrom,
+    ...state,
     clearFilters,
-    clearSessionSelection: () => setSelectedSessionIds([]),
-    deletions,
-    facets,
-    filterPanelCollapsed,
-    filters,
-    lastEventAt,
-    mobileFiltersOpen,
     project,
-    refreshInterval,
-    searchDraft,
-    selectedSessionIds,
-    sessions,
-    setFilterPanelCollapsed,
-    setFilters,
-    setMobileFiltersOpen,
-    setRefreshInterval,
-    setSearchDraft,
-    toggleSessionSelection,
-    toggleVisibleSessionSelection,
+    sessions: list,
+    deletions,
+    clearSessionSelection: selection.clear,
+    selectedSessionIds: selection.selectedIds,
+    toggleSessionSelection: selection.toggle,
+    toggleVisibleSessionSelection: selection.toggleVisible,
   };
 }
 

@@ -29,6 +29,7 @@ import { ErrorAlert } from "../../../components/error-alert";
 import { Page } from "../../../components/page";
 import type { ProjectSettingsState } from "../hooks/use-project-settings";
 import { SecretReveal } from "./secret-reveal";
+import { hasManageAccess } from "../../../utils/access";
 
 export function ProjectSettings({ state }: { state: ProjectSettingsState }) {
   const {
@@ -47,7 +48,7 @@ export function ProjectSettings({ state }: { state: ProjectSettingsState }) {
   } = state;
   const [keyToRevoke, setKeyToRevoke] = useState<{ id: string; name: string } | null>(null);
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
-  const canManage = project.role === "owner" || project.role === "admin";
+  const canManage = hasManageAccess(project.role);
   const activeKeys = keys.data?.items.filter((key) => !key.revokedAt) ?? [];
 
   return (
