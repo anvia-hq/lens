@@ -15,6 +15,7 @@ export const INGESTION_REJECTION_REASONS = [
   "content_encoding",
   "decode",
   "invalid_span",
+  "invalid_evaluation",
 ] as const;
 
 export type IngestionRejectionReason = (typeof INGESTION_REJECTION_REASONS)[number];
