@@ -10,10 +10,16 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { api, queryString } from "../../../lib/api";
 import type { EvaluationRunsSearch, ResolvedEvaluationRunsSearch } from "../types";
-import { evaluationRunActiveFilterCount, refreshMilliseconds, timeRangeForPreset } from "../utils";
+import { evaluationRunActiveFilterCount, refreshMilliseconds, requestTimeRange } from "../utils";
 import { savedFiltersSearch } from "../utils/saved-filters";
 import { useDataDeletions } from "./use-data-deletions";
 import { useObservabilityProject } from "./use-observability-project";
+import {
+  activePreset,
+  applyTimeRange,
+  changesTimeRange,
+  timeRangeKey,
+} from "../utils/custom-range";
 import { useProjectRangeFallback } from "./use-project-range-fallback";
 import { useSearchDraft } from "./use-search-draft";
 import { isBoolean, useRefreshInterval, useStoredState } from "./use-stored-state";
@@ -55,7 +61,7 @@ export function useEvaluationRuns() {
     queryKey: [
       "evaluation-runs",
       project.id,
-      filters.range,
+      timeRangeKey(filters),
       requestFilters,
       filters.page,
       filters.pageSize,
@@ -66,7 +72,7 @@ export function useEvaluationRuns() {
       api<Page<EvaluationRunSummary>>(
         `/api/v1/projects/${project.id}/evaluation-runs?${queryString({
           ...requestFilters,
-          ...timeRangeForPreset(filters.range),
+          ...requestTimeRange(filters),
           page: filters.page,
           pageSize: filters.pageSize,
           sort: filters.sort,
@@ -78,12 +84,12 @@ export function useEvaluationRuns() {
     refetchInterval: refreshMilliseconds(refreshInterval),
   });
   const facets = useQuery({
-    queryKey: ["evaluation-run-facets", project.id, filters.range, requestFilters],
+    queryKey: ["evaluation-run-facets", project.id, timeRangeKey(filters), requestFilters],
     queryFn: ({ signal }) =>
       api<EvaluationRunFacets>(
         `/api/v1/projects/${project.id}/evaluation-runs/facets?${queryString({
           ...requestFilters,
-          ...timeRangeForPreset(filters.range),
+          ...requestTimeRange(filters),
         })}`,
         { signal },
       ),
@@ -94,7 +100,7 @@ export function useEvaluationRuns() {
   const { autoExpandedFrom, lastEventAt, markManualRangeChange } = useProjectRangeFallback({
     scope: "evaluation-runs",
     projectId: project.id,
-    range: filters.range,
+    range: activePreset(filters),
     isLoading: runs.isLoading || runs.isPlaceholderData,
     isEmpty: runs.data !== undefined && runs.data.total === 0,
     hasActiveFilters: activeFilterCount > 0,
@@ -102,11 +108,11 @@ export function useEvaluationRuns() {
   });
   const setFilters = useCallback(
     (changes: Partial<EvaluationRunsSearch>, resetPage = true) => {
-      if (changes.range !== undefined) {
+      if (changesTimeRange(changes)) {
         markManualRangeChange();
       }
 
-      navigateFilters(changes, resetPage);
+      navigateFilters(applyTimeRange(changes), resetPage);
     },
     [markManualRangeChange, navigateFilters],
   );

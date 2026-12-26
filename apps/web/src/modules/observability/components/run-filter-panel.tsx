@@ -3,6 +3,7 @@ import type { ResolvedRunsSearch, RunsSearch } from "../types";
 import { runFacetSections } from "./explorer-columns";
 import { CommittedFilterInput } from "./committed-filter-input";
 import { FacetFilterPanel, toggleValue } from "./facet-filter-panel";
+import { timeRangeKey } from "../utils/custom-range";
 
 export function RunFilterPanel(props: {
   filters: ResolvedRunsSearch;
@@ -27,7 +28,7 @@ export function RunFilterPanel(props: {
   });
   return (
     <FacetFilterPanel
-      resetKey={props.filters.range}
+      resetKey={timeRangeKey(props.filters)}
       storageKey="runs"
       sections={sections}
       defaultOpen={["observationKind", "status", "model"]}

@@ -12,13 +12,13 @@ import {
 
 export function RangeExpandedBar(props: {
   fromRange: MetricsRangePreset | null;
-  activeRange: MetricsRangePreset;
+  activeRange: MetricsRangePreset | null;
   lastEventAt: string | null;
   onSwitchRange: (range: MetricsRangePreset) => void;
 }) {
   const { activeRange, fromRange, lastEventAt, onSwitchRange } = props;
 
-  if (fromRange === null) return null;
+  if (fromRange === null || activeRange === null) return null;
 
   const lastSeenNote = lastEventAt ? ` (last activity ${formatRelativeAge(lastEventAt)})` : "";
 
@@ -52,7 +52,7 @@ export function ExplorerRangeEmptyState(props: {
   noun: string;
   defaultTitle: string;
   defaultText: string;
-  range: MetricsRangePreset;
+  range: MetricsRangePreset | null;
   hasActiveFilters: boolean;
   lastEventAt: string | null;
   onSelectRange: (range: MetricsRangePreset) => void;
@@ -71,6 +71,16 @@ export function ExplorerRangeEmptyState(props: {
             </Button>
           ) : undefined
         }
+      />
+    );
+  }
+
+  if (props.range === null) {
+    return (
+      <EmptyState
+        icon={<Clock3 />}
+        title={`No ${props.noun} in this time range`}
+        text="Try a longer period, or check the start and end times."
       />
     );
   }

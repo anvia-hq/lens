@@ -85,6 +85,31 @@ describe("useProjectRangeFallback", () => {
     expect(onAutoExpand).not.toHaveBeenCalled();
   });
 
+  it("never widens an explicit period", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const onAutoExpand = vi.fn();
+
+    renderHook(
+      () =>
+        useProjectRangeFallback({
+          scope: "traces",
+          projectId: "proj-custom",
+          range: null,
+          isLoading: false,
+          isEmpty: true,
+          hasActiveFilters: false,
+          onAutoExpand,
+        }),
+      { wrapper: createWrapper(client) },
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(onAutoExpand).not.toHaveBeenCalled();
+  });
+
   it("remembers manual range overrides across unmount and remount", async () => {
     client.setQueryData(["metrics", "proj-manual", "24h"], {
       current: { traces: 0 },
