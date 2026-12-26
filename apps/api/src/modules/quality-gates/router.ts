@@ -1,6 +1,12 @@
 import { qualityGateInputSchema } from "@lens/contracts";
 import { Hono } from "hono";
-import { apiError, isUuidParam, jsonInput, requiredSession } from "../../middleware/http.js";
+import {
+  apiError,
+  conflictOrThrow,
+  isUuidParam,
+  jsonInput,
+  requiredSession,
+} from "../../middleware/http.js";
 import { canManage, requireProjectAccess } from "../../utils/access.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import {
@@ -36,16 +42,12 @@ export const createQualityGatesRouter = (deps: ApiDependencies) =>
         try {
           return c.json(await addQualityGate(deps, access.project.id, parsed), 201);
         } catch (error) {
-          if (
-            typeof error === "object" &&
-            error !== null &&
-            "code" in error &&
-            error.code === "23505"
-          ) {
-            return apiError(c, 409, "duplicate_gate", "A gate with this name already exists");
-          }
-
-          throw error;
+          return conflictOrThrow(
+            c,
+            error,
+            "duplicate_gate",
+            "A gate with this name already exists",
+          );
         }
       },
     )
@@ -73,16 +75,12 @@ export const createQualityGatesRouter = (deps: ApiDependencies) =>
         try {
           return c.json(await editQualityGate(deps, access.project.id, gateId, parsed));
         } catch (error) {
-          if (
-            typeof error === "object" &&
-            error !== null &&
-            "code" in error &&
-            error.code === "23505"
-          ) {
-            return apiError(c, 409, "duplicate_gate", "A gate with this name already exists");
-          }
-
-          throw error;
+          return conflictOrThrow(
+            c,
+            error,
+            "duplicate_gate",
+            "A gate with this name already exists",
+          );
         }
       },
     )

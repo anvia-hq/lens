@@ -9,7 +9,13 @@ import {
   managedDatasetVersionInputSchema,
 } from "@lens/contracts";
 import { Hono } from "hono";
-import { apiError, isUuidParam, jsonInput, requiredSession } from "../../middleware/http.js";
+import {
+  apiError,
+  conflictOrThrow,
+  isUuidParam,
+  jsonInput,
+  requiredSession,
+} from "../../middleware/http.js";
 import { canManage, requireProjectAccess } from "../../utils/access.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import {
@@ -54,7 +60,12 @@ export const createManagedDatasetsRouter = (deps: ApiDependencies) =>
             201,
           );
         } catch (error) {
-          return duplicateOrThrow(c, error, "A dataset with this name already exists");
+          return conflictOrThrow(
+            c,
+            error,
+            "duplicate_dataset",
+            "A dataset with this name already exists",
+          );
         }
       },
     )
@@ -118,7 +129,12 @@ export const createManagedDatasetsRouter = (deps: ApiDependencies) =>
             201,
           );
         } catch (error) {
-          return duplicateOrThrow(c, error, "A dataset with this name already exists");
+          return conflictOrThrow(
+            c,
+            error,
+            "duplicate_dataset",
+            "A dataset with this name already exists",
+          );
         }
       },
     )
@@ -161,7 +177,12 @@ export const createManagedDatasetsRouter = (deps: ApiDependencies) =>
             ? apiError(c, 404, "not_found", "Managed dataset not found")
             : c.json(dataset);
         } catch (error) {
-          return duplicateOrThrow(c, error, "A dataset with this name already exists");
+          return conflictOrThrow(
+            c,
+            error,
+            "duplicate_dataset",
+            "A dataset with this name already exists",
+          );
         }
       },
     )
@@ -212,7 +233,12 @@ export const createManagedDatasetsRouter = (deps: ApiDependencies) =>
             ? apiError(c, 404, "not_found", "Managed dataset not found")
             : c.json(version, 201);
         } catch (error) {
-          return duplicateOrThrow(c, error, "A draft or version with this label already exists");
+          return conflictOrThrow(
+            c,
+            error,
+            "duplicate_dataset",
+            "A draft or version with this label already exists",
+          );
         }
       },
     )
@@ -373,14 +399,6 @@ async function requireDraft(
 
 function adminRequired(c: Parameters<typeof apiError>[0]) {
   return apiError(c, 403, "forbidden", "Admin access is required");
-}
-
-function duplicateOrThrow(c: Parameters<typeof apiError>[0], error: unknown, message: string) {
-  if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
-    return apiError(c, 409, "duplicate_dataset", message);
-  }
-
-  throw error;
 }
 
 function observedCaseInput(observed: EvaluationDatasetCase): ManagedDatasetCaseInput | undefined {

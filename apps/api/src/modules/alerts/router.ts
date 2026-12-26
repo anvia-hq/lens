@@ -1,7 +1,13 @@
 import { alertChannelInputSchema, alertRuleInputSchema, alertRuleKinds } from "@lens/contracts";
 import { AlertDeliveryError, deliverAlert, renderAlertMessage } from "@lens/notifications";
 import { Hono } from "hono";
-import { apiError, isUuidParam, jsonInput, requiredSession } from "../../middleware/http.js";
+import {
+  apiError,
+  conflictOrThrow,
+  isUuidParam,
+  jsonInput,
+  requiredSession,
+} from "../../middleware/http.js";
 import { canManage, requireProjectAccess } from "../../utils/access.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import {
@@ -73,7 +79,12 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
           queueEvaluation(deps, access.project.id);
           return c.json(rule, 201);
         } catch (error) {
-          return duplicateOrThrow(c, error, "An alert rule with this name already exists");
+          return conflictOrThrow(
+            c,
+            error,
+            "duplicate_rule",
+            "An alert rule with this name already exists",
+          );
         }
       },
     )
@@ -105,7 +116,12 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
           queueEvaluation(deps, access.project.id);
           return c.json(rule);
         } catch (error) {
-          return duplicateOrThrow(c, error, "An alert rule with this name already exists");
+          return conflictOrThrow(
+            c,
+            error,
+            "duplicate_rule",
+            "An alert rule with this name already exists",
+          );
         }
       },
     )
@@ -156,7 +172,12 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
           );
           return c.json(channel, 201);
         } catch (error) {
-          return duplicateOrThrow(c, error, "An alert channel with this name already exists");
+          return conflictOrThrow(
+            c,
+            error,
+            "duplicate_rule",
+            "An alert channel with this name already exists",
+          );
         }
       },
     )
@@ -190,7 +211,12 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
 
           return c.json(channel);
         } catch (error) {
-          return duplicateOrThrow(c, error, "An alert channel with this name already exists");
+          return conflictOrThrow(
+            c,
+            error,
+            "duplicate_rule",
+            "An alert channel with this name already exists",
+          );
         }
       },
     )
@@ -374,18 +400,6 @@ function queueEvaluation(deps: ApiDependencies, projectId: string) {
 
 function adminRequired(c: Parameters<typeof requiredSession>[0]) {
   return apiError(c, 403, "forbidden", "Admin access is required");
-}
-
-function duplicateOrThrow(
-  c: Parameters<typeof requiredSession>[0],
-  error: unknown,
-  message: string,
-) {
-  if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
-    return apiError(c, 409, "duplicate_rule", message);
-  }
-
-  throw error;
 }
 
 function positiveInteger(value: string | undefined, fallback: number) {
