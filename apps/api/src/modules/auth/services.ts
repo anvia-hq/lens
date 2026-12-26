@@ -78,6 +78,7 @@ export function createAuth(db: LensPostgres, config: LensConfig) {
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: authSchema,
+      transaction: true,
     }),
     emailAndPassword: {
       enabled: config.PASSWORD_LOGIN_ENABLED,

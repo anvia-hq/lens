@@ -239,7 +239,7 @@ describe("OIDC account linking without email_verified", () => {
     expect(isPgUniqueViolation(error)).toBe(true);
   });
 
-  it("reports a conflict when two setup requests race", async () => {
+  it("initializes once when two setup requests race", async () => {
     const bootstrap = (email: string) =>
       auth.handler(
         new Request(`${config.PUBLIC_APP_URL}/api/auth/bootstrap`, {
@@ -254,6 +254,9 @@ describe("OIDC account linking without email_verified", () => {
     ]);
 
     expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    expect(await postgres.db.select({ id: userTable.id }).from(userTable)).toHaveLength(1);
+    expect(await postgres.db.select({ id: account.id }).from(account)).toHaveLength(1);
+    expect(await postgres.db.select({ id: member.id }).from(member)).toHaveLength(1);
   });
 
   it("links the OIDC identity of an existing member and opens the workspace session", async () => {
@@ -294,6 +297,67 @@ describe("OIDC account linking without email_verified", () => {
       .from(sessionTable);
     expect(sessionRow?.userId).toBe(existingUserId);
     expect(sessionRow?.activeOrganizationId).toBe(organizationId);
+  });
+
+  it("leaves no account behind when claiming an invitation fails partway", async () => {
+    const organizationId = await seedOrganization();
+    const inviterId = await seedUser("owner@example.com", organizationId);
+    const invitationId = randomUUID();
+    await postgres.db.insert(invitation).values({
+      id: invitationId,
+      organizationId,
+      email: "invited@example.com",
+      role: "member",
+      status: "pending",
+      expiresAt: new Date(Date.now() + 3_600_000),
+      inviterId,
+    });
+    const claim = () =>
+      auth.handler(
+        new Request(`${config.PUBLIC_APP_URL}/api/auth/claim-invitation`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: config.PUBLIC_APP_URL },
+          body: JSON.stringify({
+            name: "Invited",
+            password: "correct-horse-battery",
+            invitationId,
+          }),
+        }),
+      );
+    const invitedUsers = () =>
+      postgres.db
+        .select({ id: userTable.id })
+        .from(userTable)
+        .where(eq(userTable.email, "invited@example.com"));
+
+    await postgres.sql`ALTER TABLE members ADD CONSTRAINT reject_members CHECK (false) NOT VALID`;
+    try {
+      expect((await claim()).status).toBe(500);
+    } finally {
+      await postgres.sql`ALTER TABLE members DROP CONSTRAINT reject_members`;
+    }
+    expect(await invitedUsers()).toHaveLength(0);
+
+    expect((await claim()).status).toBe(200);
+    expect(await invitedUsers()).toHaveLength(1);
+  });
+
+  it("provisions a new verified user from an allowed domain", async () => {
+    const organizationId = await seedOrganization();
+
+    const response = await signInThroughProvider(auth, config, provider, {
+      sub: "provider-sub-new",
+      email: "new@example.com",
+      name: "New member",
+      email_verified: true,
+    });
+
+    expect(response.headers.get("location")).toBe(`${config.PUBLIC_APP_URL}/auth/sso`);
+    const memberships = await postgres.db
+      .select({ organizationId: member.organizationId, email: userTable.email })
+      .from(member)
+      .innerJoin(userTable, eq(member.userId, userTable.id));
+    expect(memberships).toEqual([{ organizationId, email: "new@example.com" }]);
   });
 
   it("links an invited existing user and consumes the invitation", async () => {
