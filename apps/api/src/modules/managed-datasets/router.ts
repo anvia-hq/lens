@@ -8,7 +8,8 @@ import {
   managedDatasetUpdateSchema,
   managedDatasetVersionInputSchema,
 } from "@lens/contracts";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
+import { projectAdmin, projectMember } from "../../middleware/access.js";
 import {
   apiError,
   conflictOrThrow,
@@ -16,7 +17,6 @@ import {
   jsonInput,
   requiredSession,
 } from "../../middleware/http.js";
-import { canManage, requireProjectAccess } from "../../utils/access.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import {
   addManagedDataset,
@@ -36,22 +36,17 @@ import {
 
 export const createManagedDatasetsRouter = (deps: ApiDependencies) =>
   new Hono<AppEnv>()
-    .get("/:projectId/managed-datasets", async (c) => {
-      const access = await accessFor(c, deps);
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
+    .get("/:projectId/managed-datasets", projectMember(deps), async (c) => {
+      const access = c.get("access");
 
       return c.json({ items: await fetchManagedDatasets(deps, access.project.id) });
     })
     .post(
       "/:projectId/managed-datasets",
+      projectAdmin(deps),
       jsonInput(managedDatasetInputSchema, "invalid_dataset", "Invalid dataset"),
       async (c) => {
-        const access = await accessFor(c, deps);
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         const parsed = c.req.valid("json");
         try {
@@ -71,17 +66,14 @@ export const createManagedDatasetsRouter = (deps: ApiDependencies) =>
     )
     .post(
       "/:projectId/managed-datasets/import-observed",
+      projectAdmin(deps),
       jsonInput(
         managedDatasetObservedImportSchema,
         "invalid_import",
         "Invalid observed dataset import",
       ),
       async (c) => {
-        const access = await accessFor(c, deps);
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         const parsed = c.req.valid("json");
         const observed = await fetchObservedDatasetForImport(
@@ -138,10 +130,8 @@ export const createManagedDatasetsRouter = (deps: ApiDependencies) =>
         }
       },
     )
-    .get("/:projectId/managed-datasets/:datasetId", async (c) => {
-      const access = await accessFor(c, deps);
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
+    .get("/:projectId/managed-datasets/:datasetId", projectMember(deps), async (c) => {
+      const access = c.get("access");
 
       const datasetId = c.req.param("datasetId");
 
@@ -156,13 +146,10 @@ export const createManagedDatasetsRouter = (deps: ApiDependencies) =>
     })
     .patch(
       "/:projectId/managed-datasets/:datasetId",
+      projectAdmin(deps),
       jsonInput(managedDatasetUpdateSchema, "invalid_dataset", "Invalid dataset update"),
       async (c) => {
-        const access = await accessFor(c, deps);
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         const datasetId = c.req.param("datasetId");
 
@@ -186,12 +173,8 @@ export const createManagedDatasetsRouter = (deps: ApiDependencies) =>
         }
       },
     )
-    .delete("/:projectId/managed-datasets/:datasetId", async (c) => {
-      const access = await accessFor(c, deps);
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-      if (!canManage(access.role)) return adminRequired(c);
+    .delete("/:projectId/managed-datasets/:datasetId", projectAdmin(deps), async (c) => {
+      const access = c.get("access");
 
       const datasetId = c.req.param("datasetId");
 
@@ -206,13 +189,10 @@ export const createManagedDatasetsRouter = (deps: ApiDependencies) =>
     })
     .post(
       "/:projectId/managed-datasets/:datasetId/versions",
+      projectAdmin(deps),
       jsonInput(managedDatasetVersionInputSchema, "invalid_version", "Invalid version label"),
       async (c) => {
-        const access = await accessFor(c, deps);
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         const datasetId = c.req.param("datasetId");
 
@@ -242,25 +222,24 @@ export const createManagedDatasetsRouter = (deps: ApiDependencies) =>
         }
       },
     )
-    .get("/:projectId/managed-datasets/:datasetId/versions/:versionId", async (c) => {
-      const access = await accessFor(c, deps);
+    .get(
+      "/:projectId/managed-datasets/:datasetId/versions/:versionId",
+      projectMember(deps),
+      async (c) => {
+        const access = c.get("access");
 
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-      const version = await versionFor(c, deps, access.project.id);
-      return version === undefined
-        ? apiError(c, 404, "not_found", "Managed dataset version not found")
-        : c.json(version);
-    })
+        const version = await versionFor(c, deps, access.project.id);
+        return version === undefined
+          ? apiError(c, 404, "not_found", "Managed dataset version not found")
+          : c.json(version);
+      },
+    )
     .post(
       "/:projectId/managed-datasets/:datasetId/versions/:versionId/cases",
+      projectAdmin(deps),
       jsonInput(managedDatasetCaseInputSchema, "invalid_case", "Invalid dataset case"),
       async (c) => {
-        const access = await accessFor(c, deps);
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         const parsed = c.req.valid("json");
         const state = await requireDraft(c, deps, access.project.id);
@@ -281,13 +260,10 @@ export const createManagedDatasetsRouter = (deps: ApiDependencies) =>
     )
     .post(
       "/:projectId/managed-datasets/:datasetId/versions/:versionId/cases/import",
+      projectAdmin(deps),
       jsonInput(managedDatasetCaseImportSchema, "invalid_import", "Invalid case import"),
       async (c) => {
-        const access = await accessFor(c, deps);
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         const parsed = c.req.valid("json");
         const state = await requireDraft(c, deps, access.project.id);
@@ -308,12 +284,9 @@ export const createManagedDatasetsRouter = (deps: ApiDependencies) =>
     )
     .delete(
       "/:projectId/managed-datasets/:datasetId/versions/:versionId/cases/:caseId",
+      projectAdmin(deps),
       async (c) => {
-        const access = await accessFor(c, deps);
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         const state = await requireDraft(c, deps, access.project.id);
 
@@ -331,46 +304,34 @@ export const createManagedDatasetsRouter = (deps: ApiDependencies) =>
           : apiError(c, 404, "not_found", "Dataset case not found");
       },
     )
-    .post("/:projectId/managed-datasets/:datasetId/versions/:versionId/publish", async (c) => {
-      const access = await accessFor(c, deps);
+    .post(
+      "/:projectId/managed-datasets/:datasetId/versions/:versionId/publish",
+      projectAdmin(deps),
+      async (c) => {
+        const access = c.get("access");
 
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
+        const state = await requireDraft(c, deps, access.project.id);
 
-      if (!canManage(access.role)) return adminRequired(c);
+        if (state !== undefined) return state;
 
-      const state = await requireDraft(c, deps, access.project.id);
+        const version = await publishDatasetVersion(
+          deps,
+          access.project.id,
+          c.req.param("datasetId"),
+          c.req.param("versionId"),
+        );
 
-      if (state !== undefined) return state;
+        if (version === "empty") {
+          return apiError(c, 409, "empty_dataset", "A version must contain at least one case");
+        }
 
-      const version = await publishDatasetVersion(
-        deps,
-        access.project.id,
-        c.req.param("datasetId"),
-        c.req.param("versionId"),
-      );
+        return version === undefined
+          ? apiError(c, 404, "not_found", "Managed dataset version not found")
+          : c.json(version);
+      },
+    );
 
-      if (version === "empty") {
-        return apiError(c, 409, "empty_dataset", "A version must contain at least one case");
-      }
-
-      return version === undefined
-        ? apiError(c, 404, "not_found", "Managed dataset version not found")
-        : c.json(version);
-    });
-
-async function accessFor(c: Parameters<typeof requiredSession>[0], deps: ApiDependencies) {
-  return requireProjectAccess(
-    deps.postgres.db,
-    c.req.param("projectId") ?? "",
-    requiredSession(c).user.id,
-  );
-}
-
-async function versionFor(
-  c: Parameters<typeof requiredSession>[0],
-  deps: ApiDependencies,
-  projectId: string,
-) {
+async function versionFor(c: Context, deps: ApiDependencies, projectId: string) {
   const datasetId = c.req.param("datasetId");
   const versionId = c.req.param("versionId");
 
@@ -379,11 +340,7 @@ async function versionFor(
   return fetchManagedDatasetVersion(deps, projectId, datasetId, versionId);
 }
 
-async function requireDraft(
-  c: Parameters<typeof requiredSession>[0],
-  deps: ApiDependencies,
-  projectId: string,
-) {
+async function requireDraft(c: Context, deps: ApiDependencies, projectId: string) {
   const version = await versionFor(c, deps, projectId);
 
   if (version === undefined) {
@@ -395,10 +352,6 @@ async function requireDraft(
   }
 
   return undefined;
-}
-
-function adminRequired(c: Parameters<typeof apiError>[0]) {
-  return apiError(c, 403, "forbidden", "Admin access is required");
 }
 
 function observedCaseInput(observed: EvaluationDatasetCase): ManagedDatasetCaseInput | undefined {

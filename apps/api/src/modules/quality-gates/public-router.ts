@@ -1,8 +1,7 @@
 import { qualityGateCheckInputSchema } from "@lens/contracts";
 import { Hono } from "hono";
+import { projectKey } from "../../middleware/access.js";
 import { apiError, jsonInput } from "../../middleware/http.js";
-import { enforcePublicApiRateLimit } from "../../middleware/rate-limit.js";
-import { parseBasicAuthorization } from "../../utils/security.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import { recordQualityGateAlert } from "../alerts/events.js";
 import { authenticateIngestionKey, recordProjectKeyUsage } from "../ingestion/services.js";
@@ -24,30 +23,10 @@ export const createPublicQualityGatesRouter = (
   const recordAlert = overrides?.recordQualityGateAlert ?? recordQualityGateAlert;
   return new Hono<AppEnv>().post(
     "/:gateId/evaluate",
+    projectKey(deps, "Lens quality gates", authenticateKey),
     jsonInput(qualityGateCheckInputSchema, "invalid_check", "Invalid quality gate check"),
     async (c) => {
-      const credentials = parseBasicAuthorization(c.req.header("authorization"));
-
-      if (credentials === undefined) {
-        c.header("WWW-Authenticate", 'Basic realm="Lens quality gates"');
-        return apiError(c, 401, "unauthorized", "Lens public and secret keys are required");
-      }
-
-      const key = await authenticateKey(
-        deps.postgres.db,
-        credentials.publicKey,
-        credentials.secretKey,
-        deps.config.INGESTION_KEY_PEPPER,
-      );
-
-      if (key === undefined || key.project.state !== "active") {
-        return apiError(c, 401, "unauthorized", "Invalid or revoked project key");
-      }
-
-      const rateLimited = await enforcePublicApiRateLimit(c, deps, key.project.id);
-
-      if (rateLimited !== undefined) return rateLimited;
-
+      const key = c.get("projectKey");
       const input = c.req.valid("json");
       const checked = await checkEvaluationRuns(
         deps.clickhouse,

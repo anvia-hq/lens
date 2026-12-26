@@ -1,7 +1,8 @@
 import { createMcpTokenSchema } from "@lens/contracts";
 import { Hono } from "hono";
+import { workspaceAdmin } from "../../middleware/access.js";
 import { apiError, jsonInput, requiredSession } from "../../middleware/http.js";
-import { appMembership, canManage, isUuid } from "../../utils/access.js";
+import { appMembership, isUuid } from "../../utils/access.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import {
   createOrganizationMcpToken,
@@ -19,12 +20,8 @@ export const createMcpTokensRouter = (
 ) => {
   const loadMembership = overrides?.appMembership ?? appMembership;
   return new Hono<AppEnv>()
-    .get("/", async (c) => {
-      const app = await loadMembership(deps.postgres.db, requiredSession(c).user.id);
-
-      if (app === undefined) return forbidden(c);
-
-      if (!canManage(app.membership.role)) return adminRequired(c);
+    .get("/", workspaceAdmin(deps, loadMembership), async (c) => {
+      const app = c.get("workspace");
 
       return c.json({
         items: await listOrganizationMcpTokens(deps.postgres.db, app.organization.id),
@@ -32,14 +29,11 @@ export const createMcpTokensRouter = (
     })
     .post(
       "/",
+      workspaceAdmin(deps, loadMembership),
       jsonInput(createMcpTokenSchema, "invalid_token", "Invalid MCP token data"),
       async (c) => {
         const session = requiredSession(c);
-        const app = await loadMembership(deps.postgres.db, session.user.id);
-
-        if (app === undefined) return forbidden(c);
-
-        if (!canManage(app.membership.role)) return adminRequired(c);
+        const app = c.get("workspace");
 
         const parsed = c.req.valid("json");
         const expiresAt = parsed.expiresAt === null ? null : new Date(parsed.expiresAt);
@@ -67,12 +61,8 @@ export const createMcpTokensRouter = (
         return c.json(created, 201);
       },
     )
-    .delete("/:tokenId", async (c) => {
-      const app = await loadMembership(deps.postgres.db, requiredSession(c).user.id);
-
-      if (app === undefined) return forbidden(c);
-
-      if (!canManage(app.membership.role)) return adminRequired(c);
+    .delete("/:tokenId", workspaceAdmin(deps, loadMembership), async (c) => {
+      const app = c.get("workspace");
 
       const tokenId = c.req.param("tokenId");
 
@@ -84,11 +74,3 @@ export const createMcpTokensRouter = (
       return c.body(null, 204);
     });
 };
-
-function forbidden(c: Parameters<typeof requiredSession>[0]) {
-  return apiError(c, 403, "forbidden", "Membership is required");
-}
-
-function adminRequired(c: Parameters<typeof requiredSession>[0]) {
-  return apiError(c, 403, "forbidden", "Admin access is required");
-}

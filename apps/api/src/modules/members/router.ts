@@ -1,6 +1,6 @@
 import { Hono } from "hono";
+import { workspaceAdmin, workspaceMember } from "../../middleware/access.js";
 import { apiError, jsonInput, requiredSession } from "../../middleware/http.js";
-import { appMembership, canManage } from "../../utils/access.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import { memberRoleSchema } from "./schema.js";
 import {
@@ -12,11 +12,9 @@ import {
 
 export const createMembersRouter = (deps: ApiDependencies) =>
   new Hono<AppEnv>()
-    .get("/", async (c) => {
+    .get("/", workspaceMember(deps), async (c) => {
       const session = requiredSession(c);
-      const app = await appMembership(deps.postgres.db, session.user.id);
-
-      if (app === undefined) return apiError(c, 403, "forbidden", "Membership is required");
+      const app = c.get("workspace");
 
       return c.json(
         await getMembersDirectory(
@@ -29,16 +27,10 @@ export const createMembersRouter = (deps: ApiDependencies) =>
     })
     .patch(
       "/:memberId",
+      workspaceAdmin(deps),
       jsonInput(memberRoleSchema, "invalid_role", "Role must be admin or member"),
       async (c) => {
-        const session = requiredSession(c);
-        const app = await appMembership(deps.postgres.db, session.user.id);
-
-        if (app === undefined) return apiError(c, 403, "forbidden", "Membership is required");
-
-        if (!canManage(app.membership.role)) {
-          return apiError(c, 403, "forbidden", "Admin access is required");
-        }
+        const app = c.get("workspace");
 
         const { role } = c.req.valid("json");
         const target = await getOrganizationMember(
@@ -57,15 +49,9 @@ export const createMembersRouter = (deps: ApiDependencies) =>
         return c.json({ id: updated?.id, role: updated?.role });
       },
     )
-    .delete("/:memberId", async (c) => {
+    .delete("/:memberId", workspaceAdmin(deps), async (c) => {
       const session = requiredSession(c);
-      const app = await appMembership(deps.postgres.db, session.user.id);
-
-      if (app === undefined) return apiError(c, 403, "forbidden", "Membership is required");
-
-      if (!canManage(app.membership.role)) {
-        return apiError(c, 403, "forbidden", "Admin access is required");
-      }
+      const app = c.get("workspace");
 
       const target = await getOrganizationMember(
         deps.postgres.db,

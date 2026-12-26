@@ -21,7 +21,9 @@ export async function safeJson(c: Context): Promise<Record<string, unknown> | un
   }
 }
 
-export function requiredSession(c: Context<AppEnv>): NonNullable<SessionValue> {
+export function requiredSession(c: {
+  get: (key: "session") => SessionValue;
+}): NonNullable<SessionValue> {
   const session = c.get("session");
 
   if (session === null) throw new Error("Session middleware invariant failed");

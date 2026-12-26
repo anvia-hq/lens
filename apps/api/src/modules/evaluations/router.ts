@@ -1,41 +1,36 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
-import { apiError, queryInput, requiredSession } from "../../middleware/http.js";
-import { requireProjectAccess } from "../../utils/access.js";
+import { projectMember } from "../../middleware/access.js";
+import { apiError, queryInput } from "../../middleware/http.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import { evaluationOverviewQuerySchema, evaluationQuerySchema } from "./schema.js";
 import { fetchEvaluationFacets, fetchEvaluationOverview, fetchEvaluations } from "./service.js";
 
 export const createEvaluationsRouter = (deps: ApiDependencies) =>
   new Hono<AppEnv>()
-    .get("/:projectId/evaluations", queryInput(evaluationQuerySchema), async (c) => {
-      const projectId = c.req.param("projectId");
-      const access = await requireProjectAccess(
-        deps.postgres.db,
-        projectId,
-        requiredSession(c).user.id,
-      );
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-      const parsed = c.req.valid("query");
-      return c.json(await fetchEvaluations(deps, projectId, parsed));
-    })
-    .get("/:projectId/evaluations/facets", queryInput(evaluationQuerySchema), async (c) => {
-      const projectId = c.req.param("projectId");
-      const access = await requireProjectAccess(
-        deps.postgres.db,
-        projectId,
-        requiredSession(c).user.id,
-      );
-
-      if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
-      const parsed = c.req.valid("query");
-      return c.json(await fetchEvaluationFacets(deps, projectId, parsed));
-    })
+    .get(
+      "/:projectId/evaluations",
+      projectMember(deps),
+      queryInput(evaluationQuerySchema),
+      async (c) => {
+        const projectId = c.req.param("projectId");
+        const parsed = c.req.valid("query");
+        return c.json(await fetchEvaluations(deps, projectId, parsed));
+      },
+    )
+    .get(
+      "/:projectId/evaluations/facets",
+      projectMember(deps),
+      queryInput(evaluationQuerySchema),
+      async (c) => {
+        const projectId = c.req.param("projectId");
+        const parsed = c.req.valid("query");
+        return c.json(await fetchEvaluationFacets(deps, projectId, parsed));
+      },
+    )
     .get(
       "/:projectId/evaluations/overview",
+      projectMember(deps),
       zValidator("query", evaluationOverviewQuerySchema, (result, c) => {
         if (result.success) return;
 
@@ -49,14 +44,6 @@ export const createEvaluationsRouter = (deps: ApiDependencies) =>
       }),
       async (c) => {
         const projectId = c.req.param("projectId");
-        const access = await requireProjectAccess(
-          deps.postgres.db,
-          projectId,
-          requiredSession(c).user.id,
-        );
-
-        if (access === undefined) return apiError(c, 404, "not_found", "Project not found");
-
         const parsed = c.req.valid("query");
         return c.json(await fetchEvaluationOverview(deps, projectId, parsed));
       },

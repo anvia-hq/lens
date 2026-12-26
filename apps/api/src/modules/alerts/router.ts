@@ -1,6 +1,7 @@
 import { alertChannelInputSchema, alertRuleInputSchema, alertRuleKinds } from "@lens/contracts";
 import { AlertDeliveryError, deliverAlert, renderAlertMessage } from "@lens/notifications";
 import { Hono } from "hono";
+import { projectAdmin, projectMember } from "../../middleware/access.js";
 import {
   apiError,
   conflictOrThrow,
@@ -8,7 +9,7 @@ import {
   jsonInput,
   requiredSession,
 } from "../../middleware/http.js";
-import { canManage, requireProjectAccess } from "../../utils/access.js";
+import { requireProjectAccess } from "../../utils/access.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import {
   type AlertServiceOverrides,
@@ -42,22 +43,17 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
   const sendAlert = overrides?.deliverAlert ?? deliverAlert;
   const channelOverrides = overrides?.channels;
   return new Hono<AppEnv>()
-    .get("/:projectId/alert-rules", async (c) => {
-      const access = await accessFor(c, deps, checkAccess);
-
-      if (!access) return apiError(c, 404, "not_found", "Project not found");
+    .get("/:projectId/alert-rules", projectMember(deps, checkAccess), async (c) => {
+      const access = c.get("access");
 
       return c.json({ items: await fetchAlertRules(deps, access.project.id) });
     })
     .post(
       "/:projectId/alert-rules",
+      projectAdmin(deps, checkAccess),
       jsonInput(alertRuleInputSchema, "invalid_rule", "Invalid alert rule"),
       async (c) => {
-        const access = await accessFor(c, deps, checkAccess);
-
-        if (!access) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         const parsed = c.req.valid("json");
 
@@ -90,13 +86,10 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
     )
     .patch(
       "/:projectId/alert-rules/:ruleId",
+      projectAdmin(deps, checkAccess),
       jsonInput(alertRuleInputSchema, "invalid_rule", "Invalid alert rule"),
       async (c) => {
-        const access = await accessFor(c, deps, checkAccess);
-
-        if (!access) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         const ruleId = c.req.param("ruleId");
 
@@ -125,12 +118,8 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
         }
       },
     )
-    .delete("/:projectId/alert-rules/:ruleId", async (c) => {
-      const access = await accessFor(c, deps, checkAccess);
-
-      if (!access) return apiError(c, 404, "not_found", "Project not found");
-
-      if (!canManage(access.role)) return adminRequired(c);
+    .delete("/:projectId/alert-rules/:ruleId", projectAdmin(deps, checkAccess), async (c) => {
+      const access = c.get("access");
 
       const ruleId = c.req.param("ruleId");
 
@@ -139,22 +128,17 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
       const deleted = await removeAlertRule(deps, access.project.id, ruleId);
       return deleted ? c.body(null, 204) : apiError(c, 404, "not_found", "Alert rule not found");
     })
-    .get("/:projectId/alert-channels", async (c) => {
-      const access = await accessFor(c, deps, checkAccess);
-
-      if (!access) return apiError(c, 404, "not_found", "Project not found");
+    .get("/:projectId/alert-channels", projectMember(deps, checkAccess), async (c) => {
+      const access = c.get("access");
 
       return c.json({ items: await fetchAlertChannels(deps, access.project.id, channelOverrides) });
     })
     .post(
       "/:projectId/alert-channels",
+      projectAdmin(deps, checkAccess),
       jsonInput(alertChannelInputSchema, "invalid_channel", "Invalid alert channel"),
       async (c) => {
-        const access = await accessFor(c, deps, checkAccess);
-
-        if (!access) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         const parsed = c.req.valid("json");
 
@@ -183,13 +167,10 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
     )
     .patch(
       "/:projectId/alert-channels/:channelId",
+      projectAdmin(deps, checkAccess),
       jsonInput(alertChannelInputSchema, "invalid_channel", "Invalid alert channel"),
       async (c) => {
-        const access = await accessFor(c, deps, checkAccess);
-
-        if (!access) return apiError(c, 404, "not_found", "Project not found");
-
-        if (!canManage(access.role)) return adminRequired(c);
+        const access = c.get("access");
 
         const channelId = c.req.param("channelId");
 
@@ -220,12 +201,8 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
         }
       },
     )
-    .delete("/:projectId/alert-channels/:channelId", async (c) => {
-      const access = await accessFor(c, deps, checkAccess);
-
-      if (!access) return apiError(c, 404, "not_found", "Project not found");
-
-      if (!canManage(access.role)) return adminRequired(c);
+    .delete("/:projectId/alert-channels/:channelId", projectAdmin(deps, checkAccess), async (c) => {
+      const access = c.get("access");
 
       const channelId = c.req.param("channelId");
 
@@ -241,64 +218,63 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
       );
       return deleted ? c.body(null, 204) : apiError(c, 404, "not_found", "Alert channel not found");
     })
-    .post("/:projectId/alert-channels/:channelId/test", async (c) => {
-      const access = await accessFor(c, deps, checkAccess);
+    .post(
+      "/:projectId/alert-channels/:channelId/test",
+      projectAdmin(deps, checkAccess),
+      async (c) => {
+        const access = c.get("access");
 
-      if (!access) return apiError(c, 404, "not_found", "Project not found");
+        const channelId = c.req.param("channelId");
 
-      if (!canManage(access.role)) return adminRequired(c);
-
-      const channelId = c.req.param("channelId");
-
-      if (!isUuidParam(channelId)) {
-        return apiError(c, 404, "not_found", "Alert channel not found");
-      }
-
-      const channel = await fetchAlertChannelWithConfig(
-        deps,
-        access.project.id,
-        channelId,
-        channelOverrides,
-      );
-
-      if (!channel) return apiError(c, 404, "not_found", "Alert channel not found");
-
-      const message = renderAlertMessage({
-        ruleName: "Test alert",
-        kind: "trace_error_rate",
-        summary: "This is a test alert from Anvia Lens",
-        projectName: access.project.name,
-        observedValue: null,
-        threshold: null,
-        incidentUrl: new URL(`/${access.project.id}/alerts`, deps.config.PUBLIC_APP_URL).toString(),
-      });
-      try {
-        await sendAlert(channel, message, { event: "alert.test", projectId: access.project.id });
-        return c.json({ ok: true });
-      } catch (error) {
-        if (!(error instanceof AlertDeliveryError)) {
-          deps.logger.warn({ err: error, channelId }, "unexpected alert channel test failure");
+        if (!isUuidParam(channelId)) {
+          return apiError(c, 404, "not_found", "Alert channel not found");
         }
 
-        return apiError(
-          c,
-          502,
-          "delivery_failed",
-          error instanceof AlertDeliveryError ? error.message : "Delivery failed",
+        const channel = await fetchAlertChannelWithConfig(
+          deps,
+          access.project.id,
+          channelId,
+          channelOverrides,
         );
-      }
-    })
-    .get("/:projectId/alerts/active-count", async (c) => {
-      const access = await accessFor(c, deps, checkAccess);
 
-      if (!access) return apiError(c, 404, "not_found", "Project not found");
+        if (!channel) return apiError(c, 404, "not_found", "Alert channel not found");
+
+        const message = renderAlertMessage({
+          ruleName: "Test alert",
+          kind: "trace_error_rate",
+          summary: "This is a test alert from Anvia Lens",
+          projectName: access.project.name,
+          observedValue: null,
+          threshold: null,
+          incidentUrl: new URL(
+            `/${access.project.id}/alerts`,
+            deps.config.PUBLIC_APP_URL,
+          ).toString(),
+        });
+        try {
+          await sendAlert(channel, message, { event: "alert.test", projectId: access.project.id });
+          return c.json({ ok: true });
+        } catch (error) {
+          if (!(error instanceof AlertDeliveryError)) {
+            deps.logger.warn({ err: error, channelId }, "unexpected alert channel test failure");
+          }
+
+          return apiError(
+            c,
+            502,
+            "delivery_failed",
+            error instanceof AlertDeliveryError ? error.message : "Delivery failed",
+          );
+        }
+      },
+    )
+    .get("/:projectId/alerts/active-count", projectMember(deps, checkAccess), async (c) => {
+      const access = c.get("access");
 
       return c.json(await countActiveAlerts(deps, access.project.id));
     })
-    .get("/:projectId/alerts", async (c) => {
-      const access = await accessFor(c, deps, checkAccess);
-
-      if (!access) return apiError(c, 404, "not_found", "Project not found");
+    .get("/:projectId/alerts", projectMember(deps, checkAccess), async (c) => {
+      const access = c.get("access");
 
       const status = c.req.query("status");
       const kind = c.req.query("kind");
@@ -322,10 +298,8 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
         }),
       );
     })
-    .get("/:projectId/alerts/:incidentId", async (c) => {
-      const access = await accessFor(c, deps, checkAccess);
-
-      if (!access) return apiError(c, 404, "not_found", "Project not found");
+    .get("/:projectId/alerts/:incidentId", projectMember(deps, checkAccess), async (c) => {
+      const access = c.get("access");
 
       const incidentId = c.req.param("incidentId");
 
@@ -338,31 +312,31 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
         ? apiError(c, 404, "not_found", "Alert incident not found")
         : c.json(detail);
     })
-    .post("/:projectId/alerts/:incidentId/acknowledge", async (c) => {
-      const access = await accessFor(c, deps, checkAccess);
+    .post(
+      "/:projectId/alerts/:incidentId/acknowledge",
+      projectMember(deps, checkAccess),
+      async (c) => {
+        const access = c.get("access");
 
-      if (!access) return apiError(c, 404, "not_found", "Project not found");
+        const incidentId = c.req.param("incidentId");
 
-      const incidentId = c.req.param("incidentId");
+        if (!isUuidParam(incidentId)) {
+          return apiError(c, 404, "not_found", "Alert incident not found");
+        }
 
-      if (!isUuidParam(incidentId)) {
-        return apiError(c, 404, "not_found", "Alert incident not found");
-      }
-
-      const incident = await markAlertIncidentAcknowledged(
-        deps,
-        access.project.id,
-        incidentId,
-        requiredSession(c).user.id,
-      );
-      return incident
-        ? c.json(incident)
-        : apiError(c, 409, "not_open", "Only open alerts can be acknowledged");
-    })
-    .post("/:projectId/alerts/:incidentId/resolve", async (c) => {
-      const access = await accessFor(c, deps, checkAccess);
-
-      if (!access) return apiError(c, 404, "not_found", "Project not found");
+        const incident = await markAlertIncidentAcknowledged(
+          deps,
+          access.project.id,
+          incidentId,
+          requiredSession(c).user.id,
+        );
+        return incident
+          ? c.json(incident)
+          : apiError(c, 409, "not_open", "Only open alerts can be acknowledged");
+      },
+    )
+    .post("/:projectId/alerts/:incidentId/resolve", projectMember(deps, checkAccess), async (c) => {
+      const access = c.get("access");
 
       const incidentId = c.req.param("incidentId");
 
@@ -382,24 +356,12 @@ export const createAlertsRouter = (deps: ApiDependencies, overrides?: AlertsRout
     });
 };
 
-async function accessFor(
-  c: Parameters<typeof requiredSession>[0],
-  deps: ApiDependencies,
-  checkAccess: typeof requireProjectAccess,
-) {
-  return checkAccess(deps.postgres.db, c.req.param("projectId") ?? "", requiredSession(c).user.id);
-}
-
 function queueEvaluation(deps: ApiDependencies, projectId: string) {
   void deps.queues.alerts
     .add("evaluate-alert-rules", { projectId })
     .catch((error: unknown) =>
       deps.logger.warn({ err: error, projectId }, "failed to queue alert evaluation"),
     );
-}
-
-function adminRequired(c: Parameters<typeof requiredSession>[0]) {
-  return apiError(c, 403, "forbidden", "Admin access is required");
 }
 
 function positiveInteger(value: string | undefined, fallback: number) {
