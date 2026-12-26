@@ -72,6 +72,7 @@ import { RangeSelector } from "./range-selector";
 import { TableTimestamp } from "./table-timestamp";
 import { SortHeaderButton } from "./sort-header-button";
 import { formatDuration, formatNumber, shortId } from "../../../utils/format";
+import { hasManageAccess } from "../../../utils/access";
 
 const columnLabels: Record<EvaluationRunColumnId, string> = {
   startedAt: "Started",
@@ -150,7 +151,7 @@ export function EvaluationRunsView({ state }: { state: EvaluationRunsState }) {
       onSearchChange={state.setSearchDraft}
       onSelectionChange={state.toggleRunSelection}
       onVisibleSelectionChange={state.toggleVisibleRunSelection}
-      canManage={state.project.role === "owner" || state.project.role === "admin"}
+      canManage={hasManageAccess(state.project.role)}
       onDelete={setDeleting}
       actions={
         <>

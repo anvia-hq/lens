@@ -6,10 +6,11 @@ import { LiveBadge } from "./live-badge";
 import { RangeSelector } from "./range-selector";
 import { SessionExplorerTable } from "./session-explorer-table";
 import { SessionFilterPanel } from "./session-filter-panel";
+import { hasManageAccess } from "../../../utils/access";
 
 export function SessionsView({ state }: { state: SessionsState }) {
   const [deleting, setDeleting] = useState<string[]>([]);
-  const canManage = state.project.role === "owner" || state.project.role === "admin";
+  const canManage = hasManageAccess(state.project.role);
   const {
     activeFilterCount,
     autoExpandedFrom,

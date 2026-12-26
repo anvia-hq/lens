@@ -59,11 +59,12 @@ import type {
 } from "../hooks/use-evaluation-datasets";
 import { DatasetTabs } from "./dataset-tabs";
 import { formatTimestamp, shortId } from "../../../utils/format";
+import { hasManageAccess } from "../../../utils/access";
 
 export function ManagedDatasetsView({ state }: { state: EvaluationDatasetsState }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [searchDraft, setSearchDraft] = useState("");
-  const canManage = state.project.role === "owner" || state.project.role === "admin";
+  const canManage = hasManageAccess(state.project.role);
 
   if (state.managed.isLoading)
     return <FullPageMessage icon={<Database />} text="Loading managed datasets" contained />;
@@ -184,7 +185,7 @@ export function ManagedDatasetDetailView({ state }: { state: ManagedDatasetDetai
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [caseItem, setCaseItem] = useState<ManagedDatasetCaseInput | "new" | null>(null);
   const [importOpen, setImportOpen] = useState(false);
-  const canManage = state.project.role === "owner" || state.project.role === "admin";
+  const canManage = hasManageAccess(state.project.role);
 
   if (state.detail.isLoading)
     return <FullPageMessage icon={<Database />} text="Loading dataset" contained />;

@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { FullPageMessage } from "../../../components/full-page-message";
 import { SessionConversation } from "../../../modules/observability/components/session-conversation";
 import { useSessionDetail } from "../../../modules/observability/hooks/use-session-detail";
+import { hasManageAccess } from "../../../utils/access";
 
 export const Route = createFileRoute("/$projectId/threads/$sessionId")({
   component: ThreadDetailPage,
@@ -24,7 +25,7 @@ function ThreadDetailPage() {
       hasMore={session.hasNextPage}
       isLoadingMore={session.isFetchingNextPage}
       onLoadMore={() => void session.fetchNextPage()}
-      onDelete={project.role === "owner" || project.role === "admin" ? deleteSession : undefined}
+      onDelete={hasManageAccess(project.role) ? deleteSession : undefined}
       deletionPending={deletionPending}
     />
   );

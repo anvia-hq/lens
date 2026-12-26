@@ -7,7 +7,7 @@ import type {
 } from "@lens/contracts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { api, queryString } from "../../../lib/api";
 import type { EvaluationRunsSearch, ResolvedEvaluationRunsSearch } from "../types";
 import { evaluationRunActiveFilterCount, refreshMilliseconds, timeRangeForPreset } from "../utils";
@@ -15,6 +15,7 @@ import { savedFiltersSearch } from "../utils/saved-filters";
 import { useDataDeletions } from "./use-data-deletions";
 import { useObservabilityProject } from "./use-observability-project";
 import { useProjectRangeFallback } from "./use-project-range-fallback";
+import { useSearchDraft } from "./use-search-draft";
 import { isBoolean, useRefreshInterval, useStoredState } from "./use-stored-state";
 
 export function useEvaluationRuns() {
@@ -29,7 +30,6 @@ export function useEvaluationRuns() {
   );
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
-  const [searchDraft, setSearchDraft] = useState(filters.search ?? "");
   const [selectedRuns, setSelectedRuns] = useState<EvaluationRunSummary[]>([]);
   const deletions = useDataDeletions(project.id, "evaluation_run");
   const navigateFilters = useCallback(
@@ -110,16 +110,7 @@ export function useEvaluationRuns() {
     },
     [markManualRangeChange, navigateFilters],
   );
-  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
-  useEffect(() => {
-    if (searchDraft === (filters.search ?? "")) return;
-
-    const timeout = window.setTimeout(
-      () => setFilters({ search: searchDraft.trim() || undefined }),
-      300,
-    );
-    return () => window.clearTimeout(timeout);
-  }, [filters.search, searchDraft, setFilters]);
+  const [searchDraft, setSearchDraft] = useSearchDraft(filters.search, setFilters);
   const overview = useQuery({
     queryKey: [
       "evaluation-overview",

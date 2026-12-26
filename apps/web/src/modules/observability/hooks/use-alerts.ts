@@ -16,6 +16,7 @@ import { api, queryString } from "../../../lib/api";
 import { notify } from "../../projects/utils";
 import type { AlertsSearch } from "../types";
 import { useObservabilityProject } from "./use-observability-project";
+import { hasManageAccess } from "../../../utils/access";
 
 export function useActiveAlertCount(projectId: string) {
   return useQuery({
@@ -50,7 +51,7 @@ export function useAlerts() {
   const refreshChannels = () => {
     void queryClient.invalidateQueries({ queryKey: ["alert-channels", project.id] });
   };
-  const canManage = project.role === "owner" || project.role === "admin";
+  const canManage = hasManageAccess(project.role);
   const rules = useQuery({
     queryKey: ["alert-rules", project.id],
     queryFn: ({ signal }) =>

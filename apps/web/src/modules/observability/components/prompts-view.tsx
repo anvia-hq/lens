@@ -60,6 +60,7 @@ import { ErrorAlert } from "../../../components/error-alert";
 import { FullPageMessage } from "../../../components/full-page-message";
 import type { PromptDetailState, PromptsState } from "../hooks/use-prompts";
 import { formatTimestamp } from "../../../utils/format";
+import { hasManageAccess } from "../../../utils/access";
 
 export function PromptsView({ state }: { state: PromptsState }) {
   const [createOpen, setCreateOpen] = useState(false);
@@ -75,7 +76,7 @@ export function PromptsView({ state }: { state: PromptsState }) {
     );
     return () => window.clearTimeout(timeout);
   }, [searchDraft, state]);
-  const canManage = state.project.role === "owner" || state.project.role === "admin";
+  const canManage = hasManageAccess(state.project.role);
 
   if (state.prompts.isLoading)
     return <FullPageMessage icon={<ChatText />} text="Loading prompts" contained />;
@@ -210,7 +211,7 @@ export function PromptDetailView({ state }: { state: PromptDetailState }) {
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [moveLabel, setMoveLabel] = useState<string | null>(null);
-  const canManage = state.project.role === "owner" || state.project.role === "admin";
+  const canManage = hasManageAccess(state.project.role);
 
   if (state.detail.isLoading)
     return <FullPageMessage icon={<ChatText />} text="Loading prompt" contained />;

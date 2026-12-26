@@ -45,11 +45,12 @@ import { ErrorAlert } from "../../../components/error-alert";
 import { Page } from "../../../components/page";
 import type { QualityGatesState } from "../hooks/use-evaluation-workspace";
 import { LoadingRows } from "./loading-rows";
+import { hasManageAccess } from "../../../utils/access";
 
 export function QualityGatesView({ state }: { state: QualityGatesState }) {
   const [editing, setEditing] = useState<QualityGate | "new" | null>(null);
   const [deleting, setDeleting] = useState<QualityGate | null>(null);
-  const canManage = state.project.role === "owner" || state.project.role === "admin";
+  const canManage = hasManageAccess(state.project.role);
   const gates = state.gates.data?.items ?? [];
   const saving = state.createGate.isPending || state.updateGate.isPending;
 

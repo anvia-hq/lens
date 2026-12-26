@@ -1,4 +1,4 @@
-import type { SpanDetail, TraceDetail } from "@lens/contracts";
+import type { TraceDetail } from "@lens/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
@@ -13,6 +13,7 @@ import {
 import { nextTracePollingState, type TracePollingState } from "../utils/trace-polling";
 import { useDataDeletions } from "./use-data-deletions";
 import { useObservabilityProject } from "./use-observability-project";
+import { useSpanDetail } from "./use-span-detail";
 
 export function useTraceDetail() {
   const { project } = useObservabilityProject();
@@ -48,16 +49,7 @@ export function useTraceDetail() {
   });
   const detail = trace.data;
   const selectedSummary = detail ? resolveSelectedSpan(detail.spans, search.span) : undefined;
-  const selectedSpan = useQuery({
-    queryKey: ["trace-span", project.id, traceId, selectedSummary?.spanId],
-    queryFn: ({ signal }) =>
-      api<SpanDetail>(
-        `/api/v1/projects/${project.id}/traces/${traceId}/spans/${selectedSummary?.spanId}`,
-        { signal },
-      ),
-    enabled: selectedSummary !== undefined,
-    staleTime: 5 * 60 * 1_000,
-  });
+  const selectedSpan = useSpanDetail(project.id, traceId, selectedSummary?.spanId);
   const selectedSpanExists =
     search.span === undefined || detail?.spans.some((span) => span.spanId === search.span) === true;
   useEffect(() => {

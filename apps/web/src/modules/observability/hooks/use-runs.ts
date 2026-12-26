@@ -1,40 +1,26 @@
-import type { Page as PaginatedPage, RunFacets, RunListItem } from "@lens/contracts";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type { RunFacets, RunListItem } from "@lens/contracts";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
-import { api, queryString } from "../../../lib/api";
-import type { ResolvedRunsSearch, RunsSearch } from "../types";
-import { refreshMilliseconds, runActiveFilterCount, timeRangeForPreset } from "../utils";
+import { useCallback, useState } from "react";
+import type { ResolvedRunsSearch } from "../types";
+import { runActiveFilterCount } from "../utils";
+import { useExplorer } from "./use-explorer";
 import { useObservabilityProject } from "./use-observability-project";
-import { useProjectRangeFallback } from "./use-project-range-fallback";
-import { isBoolean, useRefreshInterval, useStoredState } from "./use-stored-state";
 
 export function useRuns() {
   const { project } = useObservabilityProject();
   const navigate = useNavigate();
   const filters = useSearch({ strict: false }) as ResolvedRunsSearch;
-  const [refreshInterval, setRefreshInterval] = useRefreshInterval("runs", "5s");
-  const [filterPanelCollapsed, setFilterPanelCollapsed] = useStoredState(
-    "filter-panel-collapsed:runs",
-    false,
-    isBoolean,
-  );
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [searchDraft, setSearchDraft] = useState(filters.search ?? "");
   const [peekedRun, setPeekedRun] = useState<{ traceId: string; spanId: string } | null>(null);
-
-  const navigateFilters = useCallback(
-    (changes: Partial<RunsSearch>, resetPage = true) => {
+  const navigateToRuns = useCallback(
+    (search: ResolvedRunsSearch) =>
       void navigate({
         to: "/$projectId/runs",
         params: { projectId: project.id },
-        search: { ...filters, ...changes, page: resetPage ? 1 : (changes.page ?? filters.page) },
+        search,
         replace: true,
-      });
-    },
-    [filters, navigate, project.id],
+      }),
+    [navigate, project.id],
   );
-
   const requestFilters = {
     observationKind: filters.observationKinds,
     status: filters.statuses,
@@ -57,82 +43,18 @@ export function useRuns() {
     minTotalCost: filters.minTotalCost,
     maxTotalCost: filters.maxTotalCost,
   };
-
-  const runs = useQuery({
-    queryKey: [
-      "runs",
-      project.id,
-      filters.range,
-      requestFilters,
-      filters.page,
-      filters.pageSize,
-      filters.sort,
-      filters.order,
-    ],
-    queryFn: ({ signal }) =>
-      api<PaginatedPage<RunListItem>>(
-        `/api/v1/projects/${project.id}/runs?${queryString({
-          ...requestFilters,
-          ...timeRangeForPreset(filters.range),
-          page: filters.page,
-          pageSize: filters.pageSize,
-          sort: filters.sort,
-          order: filters.order,
-        })}`,
-        { signal },
-      ),
-    placeholderData: keepPreviousData,
-    refetchInterval: refreshMilliseconds(refreshInterval),
-  });
-
-  const facets = useQuery({
-    queryKey: ["run-facets", project.id, filters.range, requestFilters],
-    queryFn: ({ signal }) =>
-      api<RunFacets>(
-        `/api/v1/projects/${project.id}/runs/facets?${queryString({
-          ...requestFilters,
-          ...timeRangeForPreset(filters.range),
-        })}`,
-        { signal },
-      ),
-    placeholderData: keepPreviousData,
-    refetchInterval: refreshMilliseconds(refreshInterval),
-  });
-
-  const activeFilterCount = runActiveFilterCount(filters);
-  const { autoExpandedFrom, lastEventAt, markManualRangeChange } = useProjectRangeFallback({
-    scope: "runs",
+  const { list, state } = useExplorer<RunListItem, RunFacets, ResolvedRunsSearch>({
     projectId: project.id,
-    range: filters.range,
-    isLoading: runs.isLoading || runs.isPlaceholderData,
-    isEmpty: runs.data !== undefined && runs.data.total === 0,
-    hasActiveFilters: activeFilterCount > 0,
-    onAutoExpand: (range) => navigateFilters({ range }),
+    resource: "runs",
+    facetsKey: "run-facets",
+    preferenceKey: "runs",
+    filters,
+    requestFilters,
+    activeFilterCount: runActiveFilterCount(filters),
+    navigate: navigateToRuns,
   });
-  const setFilters = useCallback(
-    (changes: Partial<RunsSearch>, resetPage = true) => {
-      if (changes.range !== undefined) {
-        markManualRangeChange();
-      }
-
-      navigateFilters(changes, resetPage);
-    },
-    [markManualRangeChange, navigateFilters],
-  );
-
-  useEffect(() => setSearchDraft(filters.search ?? ""), [filters.search]);
-  useEffect(() => {
-    if (searchDraft === (filters.search ?? "")) return;
-
-    const timeout = window.setTimeout(
-      () => setFilters({ search: searchDraft.trim() || undefined }),
-      300,
-    );
-    return () => window.clearTimeout(timeout);
-  }, [filters.search, searchDraft, setFilters]);
-
   const clearFilters = () =>
-    setFilters({
+    state.setFilters({
       observationKinds: [],
       statuses: [],
       services: [],
@@ -156,25 +78,12 @@ export function useRuns() {
     });
 
   return {
-    activeFilterCount,
-    autoExpandedFrom,
+    ...state,
     clearFilters,
-    facets,
-    filterPanelCollapsed,
-    filters,
-    lastEventAt,
-    mobileFiltersOpen,
-    peekedRun,
     project,
-    refreshInterval,
-    runs,
-    searchDraft,
-    setFilterPanelCollapsed,
-    setFilters,
-    setMobileFiltersOpen,
+    runs: list,
+    peekedRun,
     setPeekedRun,
-    setRefreshInterval,
-    setSearchDraft,
   };
 }
 

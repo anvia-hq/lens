@@ -5,6 +5,7 @@ import { TraceDetailExplorer } from "../../../modules/observability/components/t
 import { useTraceDetail } from "../../../modules/observability/hooks/use-trace-detail";
 import type { TraceDetailSearch } from "../../../modules/observability/types";
 import { validateTraceDetailSearch as normalizeTraceDetailSearch } from "../../../modules/observability/utils";
+import { hasManageAccess } from "../../../utils/access";
 
 export function validateTraceDetailSearch(search: Record<string, unknown>): TraceDetailSearch {
   return normalizeTraceDetailSearch(search);
@@ -40,7 +41,7 @@ function TraceDetailPage() {
     <TraceDetailExplorer
       key={detail.summary.traceId}
       detail={detail}
-      canManage={project.role === "owner" || project.role === "admin"}
+      canManage={hasManageAccess(project.role)}
       projectId={project.id}
       selectedSpan={selectedSpan.data}
       selectedSpanError={selectedSpan.error}
@@ -50,7 +51,7 @@ function TraceDetailPage() {
       onSelectSpan={selectSpan}
       onRetrySelectedSpan={() => void selectedSpan.refetch()}
       onViewChange={changeView}
-      onDelete={project.role === "owner" || project.role === "admin" ? deleteTrace : undefined}
+      onDelete={hasManageAccess(project.role) ? deleteTrace : undefined}
       deletionPending={deletionPending}
     />
   );

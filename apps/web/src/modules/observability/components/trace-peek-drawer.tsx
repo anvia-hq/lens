@@ -1,4 +1,4 @@
-import type { SpanDetail, TraceDetail, TraceSummary } from "@lens/contracts";
+import type { TraceDetail, TraceSummary } from "@lens/contracts";
 import { Button, buttonVariants } from "@lens/ui/components/button";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import {
@@ -28,6 +28,7 @@ import { SpanInspectorState } from "./span-inspector-state";
 import { StatusPill } from "./status-pill";
 import { TraceNavigator } from "./trace-navigator";
 import { formatCost, formatDuration, formatNumber } from "../../../utils/format";
+import { useSpanDetail } from "../hooks/use-span-detail";
 
 export function TracePeekDrawer(props: {
   projectId: string;
@@ -77,16 +78,11 @@ export function TracePeekDrawer(props: {
   const forest = useMemo(() => (detail ? buildTraceSpanForest(detail) : []), [detail]);
   const resolvedSpan = detail ? resolveSelectedSpan(detail.spans, selectedSpanId) : undefined;
 
-  const span = useQuery({
-    queryKey: ["trace-span", props.projectId, props.selectedTraceId, resolvedSpan?.spanId],
-    queryFn: ({ signal }) =>
-      api<SpanDetail>(
-        `/api/v1/projects/${props.projectId}/traces/${props.selectedTraceId}/spans/${resolvedSpan?.spanId}`,
-        { signal },
-      ),
-    enabled: props.selectedTraceId !== null && resolvedSpan !== undefined,
-    staleTime: 5 * 60 * 1_000,
-  });
+  const span = useSpanDetail(
+    props.projectId,
+    props.selectedTraceId ?? undefined,
+    resolvedSpan?.spanId,
+  );
 
   useEffect(() => {
     if (!open) return;

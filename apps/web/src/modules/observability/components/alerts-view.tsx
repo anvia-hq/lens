@@ -52,6 +52,7 @@ import { Page } from "../../../components/page";
 import type { AlertsState } from "../hooks/use-alerts";
 import { AlertChannelsView, ChannelDialog } from "./alert-channels-view";
 import { LoadingRows } from "./loading-rows";
+import { hasManageAccess } from "../../../utils/access";
 
 const kindLabels: Record<AlertRuleKind, string> = {
   trace_error_rate: "Trace error rate",
@@ -66,7 +67,7 @@ export function AlertsView({ state }: { state: AlertsState }) {
   const [deleting, setDeleting] = useState<AlertRule | null>(null);
   const [channelEditing, setChannelEditing] = useState<AlertChannel | "new" | null>(null);
   const [channelDeleting, setChannelDeleting] = useState<AlertChannel | null>(null);
-  const canManage = state.project.role === "owner" || state.project.role === "admin";
+  const canManage = hasManageAccess(state.project.role);
 
   function renderAction() {
     if (canManage && state.filters.tab === "rules") {
