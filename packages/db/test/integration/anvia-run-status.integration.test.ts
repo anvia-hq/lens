@@ -222,6 +222,8 @@ describe("Anvia durable run status", () => {
       parentSpanId: null,
       observationKind: "generation",
       model: "priced-model",
+      input: "repriced question",
+      output: "repriced answer",
       inputTokens: 1_000_000,
       cachedInputTokens: 0,
       outputTokens: 0,
@@ -250,6 +252,8 @@ describe("Anvia durable run status", () => {
     expect(await getTraceSummary(clickhouse, projectId, span.traceId)).toMatchObject({
       spanCount: 1,
       totalCost: 4,
+      inputPreview: "repriced question",
+      outputPreview: "repriced answer",
     });
 
     await insertSpans(
