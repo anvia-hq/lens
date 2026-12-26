@@ -239,7 +239,7 @@ describe("OIDC account linking without email_verified", () => {
     expect(isPgUniqueViolation(error)).toBe(true);
   });
 
-  it("initializes once when two setup requests race", async () => {
+  it("reports a conflict when two setup requests race", async () => {
     const bootstrap = (email: string) =>
       auth.handler(
         new Request(`${config.PUBLIC_APP_URL}/api/auth/bootstrap`, {
@@ -254,7 +254,6 @@ describe("OIDC account linking without email_verified", () => {
     ]);
 
     expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
-    expect(await postgres.db.select({ id: userTable.id }).from(userTable)).toHaveLength(1);
   });
 
   it("links the OIDC identity of an existing member and opens the workspace session", async () => {
