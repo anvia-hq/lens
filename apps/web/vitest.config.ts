@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "happy-dom",
+    css: { include: [/globals\.css/] },
     coverage: {
       provider: "v8",
 

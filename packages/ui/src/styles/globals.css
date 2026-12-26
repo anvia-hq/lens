@@ -69,6 +69,7 @@
   --color-bubble-tinted-hover: var(--bubble-tinted-hover);
   --color-bubble-tinted: var(--bubble-tinted);
   --color-control-thumb: var(--control-thumb);
+  --color-control-outline: var(--control-outline);
   --color-overlay: var(--overlay);
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -162,6 +163,7 @@
 
   --overlay: color-mix(in srgb, var(--black) 10%, transparent);
   --control-thumb: var(--white);
+  --control-outline: var(--zinc-500);
   --control-hover: var(--zinc-200);
   --control-active: var(--zinc-200);
   --row-hover: color-mix(in srgb, var(--zinc-200) 55%, transparent);
@@ -263,6 +265,7 @@
   --scrollbar-thumb: var(--zinc-700);
   --scrollbar-thumb-hover: var(--zinc-600);
 
+  --control-outline: #6e6e6e;
   --control-hover: #1a1a1a;
   --control-active: #1e1e1e;
   --row-hover: color-mix(in srgb, #1a1a1a 75%, transparent);
