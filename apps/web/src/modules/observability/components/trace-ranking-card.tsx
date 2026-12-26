@@ -2,7 +2,7 @@ import type { TraceSummary } from "@lens/contracts";
 import { cn } from "@lens/ui/lib/utils";
 import { ChevronRight } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
-import { formatNumber, relativeTime } from "../utils/observability-view";
+import { formatNumber, relativeTime } from "../../../utils/format";
 
 export function TraceRankingCard(props: {
   title: string;

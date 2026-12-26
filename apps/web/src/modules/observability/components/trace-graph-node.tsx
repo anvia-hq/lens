@@ -1,9 +1,9 @@
 import { ButtonPrimitive } from "@lens/ui/components/button";
 import { cn } from "@lens/ui/lib/utils";
 import type { CSSProperties } from "react";
-import { formatCost, formatDuration, formatNumber } from "../utils/trace-detail";
 import type { TraceGraphNode as TraceGraphNodeModel } from "../utils/trace-graph";
 import { ObservationGlyph } from "./observation-glyph";
+import { formatCost, formatDuration, formatNumber } from "../../../utils/format";
 
 export function TraceGraphNode(props: {
   node: TraceGraphNodeModel;

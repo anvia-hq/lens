@@ -10,13 +10,6 @@ import type { FlatSpanNode, SpanTreeNode, TraceSpanView } from "../types";
 
 export type { FlatSpanNode, SpanTreeNode, TraceSpanView } from "../types";
 
-type FormattedRow = {
-  key: string;
-  label: string;
-  text: string;
-  role?: string;
-};
-
 export const TRACE_LAYOUT_STORAGE_KEY = "trace-detail-layout";
 
 const LEGACY_TRACE_LAYOUT_STORAGE_KEY = "lens-trace-detail-layout-v1";
@@ -310,101 +303,6 @@ function classifyJsonToken(
   return "number";
 }
 
-export function formattedPayloadRows(title: string, value: unknown): FormattedRow[] {
-  if (value === null || value === undefined) return [];
-
-  if (typeof value !== "object") {
-    return [{ key: `scalar:${title}`, label: title, text: String(value) }];
-  }
-
-  if (Array.isArray(value)) return formattedArrayRows(value, title);
-
-  const record = value as Record<string, unknown>;
-  const rows: FormattedRow[] = [];
-
-  if (typeof record.instructions === "string" && record.instructions.trim().length > 0) {
-    rows.push({
-      key: "instructions",
-      label: "System",
-      role: "system",
-      text: record.instructions,
-    });
-  }
-
-  for (const key of ["messages", "chatHistory", "history", "prompt", "choice"] as const) {
-    const nested = record[key];
-
-    if (Array.isArray(nested)) rows.push(...formattedArrayRows(nested, labelText(key)));
-  }
-
-  if (rows.length > 0) return rows;
-
-  return Object.entries(record).map(([key, item]) => ({
-    key: `property:${key}`,
-    label: labelText(key),
-    role: messageRole(item),
-    text: payloadText(item),
-  }));
-}
-
-function formattedArrayRows(values: unknown[], parentLabel: string): FormattedRow[] {
-  return values.map((item, index) => {
-    const role = messageRole(item);
-    const type = isRecord(item) && typeof item.type === "string" ? item.type : undefined;
-    const label = role ?? (type === undefined ? `${parentLabel} ${index + 1}` : labelText(type));
-    return {
-      key: `${parentLabel}:${index}`,
-      label: labelText(label),
-      role,
-      text: payloadText(item),
-    };
-  });
-}
-
-function messageRole(value: unknown): string | undefined {
-  if (!isRecord(value)) return undefined;
-
-  if (typeof value.role === "string") return value.role.toLowerCase();
-
-  if (value.type === "reasoning") return "reasoning";
-
-  if (value.type === "tool_call" || value.type === "tool_result") return "tool";
-
-  return undefined;
-}
-
-function payloadText(value: unknown): string {
-  if (value === null) return "null";
-
-  if (value === undefined) return "undefined";
-
-  if (typeof value === "string") return value;
-
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-
-  if (Array.isArray(value)) {
-    const parts: string[] = [];
-    for (const item of value) {
-      const text = payloadText(item);
-
-      if (text) parts.push(text);
-    }
-    return parts.join("\n");
-  }
-
-  if (isRecord(value)) {
-    for (const key of ["text", "content", "message", "value", "result"] as const) {
-      if (key in value) {
-        const text = payloadText(value[key]);
-
-        if (text.length > 0 && text !== "undefined") return text;
-      }
-    }
-  }
-
-  return rawTraceJson(value);
-}
-
 export function labelText(value: string): string {
   return value
     .replace(/[_-]+/g, " ")
@@ -532,51 +430,7 @@ export function toggleCollapsed(
   onChange(next);
 }
 
-const standardNumberFormat = new Intl.NumberFormat("en", { notation: "standard" });
-const compactNumberFormat = new Intl.NumberFormat("en", { notation: "compact" });
-const smallUsdFormat = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 4,
-  maximumFractionDigits: 6,
-});
-const standardUsdFormat = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 4,
-});
-
-export function formatNumber(value: number): string {
-  return (value > 99_999 ? compactNumberFormat : standardNumberFormat).format(value);
-}
-
-export function formatDuration(value: number): string {
-  if (value < 1) return `${Math.round(value * 1_000)}µs`;
-
-  if (value < 1_000) return `${Math.round(value)}ms`;
-
-  return `${(value / 1_000).toFixed(2)}s`;
-}
-
-export function formatCost(value: number | null): string {
-  if (value === null) return "—";
-
-  if (value > 0 && value < 0.0001) return "<$0.0001";
-
-  return (value < 0.01 ? smallUsdFormat : standardUsdFormat).format(value);
-}
-
-export function formatTimestamp(value: string): string {
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleString() : value;
-}
-
 export function formatNanoTimestamp(value: string): string {
   const date = new Date(nanoToMs(value));
   return Number.isFinite(date.getTime()) ? date.toLocaleString() : value;
-}
-
-export function shortId(value: string): string {
-  return value.length > 12 ? `${value.slice(0, 6)}…${value.slice(-4)}` : value;
 }

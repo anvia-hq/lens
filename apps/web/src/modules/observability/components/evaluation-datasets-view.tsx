@@ -40,10 +40,10 @@ import {
   type ObservedDatasetDetailState,
   UNVERSIONED_DATASET,
 } from "../hooks/use-evaluation-datasets";
-import { formatNumber, formatTimestamp, shortId } from "../utils/trace-detail";
 import { DatasetTabs } from "./dataset-tabs";
 import { ManagedDatasetsView } from "./managed-datasets-view";
 import { PayloadSection } from "./payload-section";
+import { formatNumber, formatTimestamp, shortId } from "../../../utils/format";
 
 const datasetVersionStatusDescriptions: Record<"complete" | "incomplete" | "conflict", string> = {
   complete: "All cases have consistent captured payloads and can be saved as a managed dataset.",

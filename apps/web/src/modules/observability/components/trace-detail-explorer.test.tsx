@@ -9,7 +9,6 @@ import {
   buildSpanForest,
   buildTraceSpanForest,
   flattenSpanForest,
-  formattedPayloadRows,
   jsonSyntaxTokens,
   rawTraceJson,
   searchTraceSpans,
@@ -154,11 +153,6 @@ describe("trace detail model", () => {
         { role: "assistant", content: [{ type: "text", text: "Hi" }] },
       ],
     };
-    expect(formattedPayloadRows("Input", value)).toEqual([
-      { key: "instructions", label: "System", role: "system", text: "Answer clearly." },
-      { key: "Messages:0", label: "User", role: "user", text: "Hello" },
-      { key: "Messages:1", label: "Assistant", role: "assistant", text: "Hi" },
-    ]);
     expect(rawTraceJson(value)).toContain('"messages"');
     expect(jsonSyntaxTokens('{"ok":true,"count":2}').map((token) => token.type)).toContain("key");
     expect(jsonSyntaxTokens('{"ok":true,"count":2}').map((token) => token.type)).toContain(

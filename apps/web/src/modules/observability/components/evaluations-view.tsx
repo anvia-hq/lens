@@ -52,7 +52,6 @@ import {
   evaluationResultColumnIds,
   type ResolvedEvaluationResultsSearch,
 } from "../types";
-import { formatNumber, shortId } from "../utils/trace-detail";
 import { EvaluationExplorerLayout } from "./evaluation-explorer-layout";
 import { EvaluationResultFilterPanel } from "./evaluation-filter-panel";
 import { EvaluationResultDrawer, formatEvaluationResultValue } from "./evaluation-result-drawer";
@@ -64,6 +63,7 @@ import { ExplorerRangeEmptyState, RangeExpandedBar } from "./range-fallback-ui";
 import { RangeSelector } from "./range-selector";
 import { TableTimestamp } from "./table-timestamp";
 import { SortHeaderButton } from "./sort-header-button";
+import { formatNumber, shortId } from "../../../utils/format";
 
 const columnLabels: Record<EvaluationResultColumnId, string> = {
   timestamp: "Time",

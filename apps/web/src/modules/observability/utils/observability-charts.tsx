@@ -1,7 +1,7 @@
 import type { MetricsRangePreset } from "@lens/contracts";
 import { type ChartConfig, ChartTooltip, ChartTooltipContent } from "@lens/ui/components/chart";
 import { XAxis } from "recharts";
-import { formatDuration, formatMetricTimestamp, formatNumber } from "./observability-view";
+import { formatDuration, formatMetricTimestamp, formatNumber } from "../../../utils/format";
 
 export const throughputChartConfig = {
   traces: { label: "Traces", color: "var(--viz-indigo)" },

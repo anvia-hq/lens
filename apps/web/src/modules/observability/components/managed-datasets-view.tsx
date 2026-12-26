@@ -57,8 +57,8 @@ import type {
   EvaluationDatasetsState,
   ManagedDatasetDetailState,
 } from "../hooks/use-evaluation-datasets";
-import { formatTimestamp, shortId } from "../utils/trace-detail";
 import { DatasetTabs } from "./dataset-tabs";
+import { formatTimestamp, shortId } from "../../../utils/format";
 
 export function ManagedDatasetsView({ state }: { state: EvaluationDatasetsState }) {
   const [createOpen, setCreateOpen] = useState(false);

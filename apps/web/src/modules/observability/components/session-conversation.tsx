@@ -15,7 +15,6 @@ import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { api } from "../../../lib/api";
 import { usePanelLayout } from "../hooks/use-panel-layout";
-import { formatNumber } from "../utils/session";
 import { buildSpanForest, flattenSpanForest, toggleCollapsed } from "../utils/trace-detail";
 import { buildTrajectoryTurn } from "../utils/trajectory";
 import { DataDeletionDialog } from "./data-deletion-dialog";
@@ -23,6 +22,7 @@ import { SessionMetadata } from "./session-metadata";
 import { SpanInspectorState } from "./span-inspector-state";
 import { SpanTreeRow } from "./span-tree-row";
 import { TrajectoryView, TurnHeader } from "./trajectory-view";
+import { formatNumber } from "../../../utils/format";
 
 type ThreadViewMode = "trajectory" | "traces";
 type RightPanelTab = "details" | "step";

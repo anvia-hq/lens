@@ -2,7 +2,7 @@ import { TableHead } from "@lens/ui/components/table";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
-import { formatPercent } from "../utils/observability-view";
+import { formatPercent } from "../../../utils/format";
 
 export function BreakdownCard(props: { className?: string; children: ReactNode }) {
   return (

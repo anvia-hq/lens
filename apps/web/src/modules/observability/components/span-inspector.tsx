@@ -8,18 +8,12 @@ import {
   Sparkles,
 } from "@mynaui/icons-react";
 import { useMemo } from "react";
-import {
-  formatCost,
-  formatDuration,
-  formatNanoTimestamp,
-  formatNumber,
-  shortId,
-  spanDurationMs,
-} from "../utils/trace-detail";
+import { formatNanoTimestamp, spanDurationMs } from "../utils/trace-detail";
 import { MetricPill } from "./metric-pill";
 import { ObservationGlyph } from "./observation-glyph";
 import { SpanPayloadSection } from "./span-payload-section";
 import { StatusPill } from "./status-pill";
+import { formatCost, formatDuration, formatNumber, shortId } from "../../../utils/format";
 
 export function SpanInspector(props: { span: SpanDetail }) {
   const span = props.span;

@@ -15,16 +15,12 @@ import { EmptyState } from "../../../components/empty-state";
 import { ErrorAlert } from "../../../components/error-alert";
 import type { UserDetailState } from "../hooks/use-user-detail";
 import { defaultSessionColumns, defaultTraceColumns } from "../types";
-import {
-  formatCost,
-  formatNumber,
-  formatPercent,
-  formatTimestamp,
-} from "../utils/observability-view";
 import { LoadingRows } from "./loading-rows";
 import { SessionDataTable } from "./session-data-table";
 import { TraceDataTable } from "./trace-data-table";
 import { UserRangeSelector } from "./user-range-selector";
+import { formatCost, formatNumber, formatPercent } from "../../../utils/format";
+import { formatTableTimestamp } from "./table-timestamp";
 
 export function UserDetailView({ state }: { state: UserDetailState }) {
   const { filters, sessions, setFilters, traces, user, userId } = state;
@@ -37,8 +33,8 @@ export function UserDetailView({ state }: { state: UserDetailState }) {
             <h1 className="break-all font-mono text-xl font-medium">{userId}</h1>
             {summary ? (
               <p className="mt-1 text-base text-muted-foreground">
-                First seen {formatTimestamp(summary.firstSeenAt)} · Last seen{" "}
-                {formatTimestamp(summary.lastSeenAt)}
+                First seen {formatTableTimestamp(summary.firstSeenAt)} · Last seen{" "}
+                {formatTableTimestamp(summary.lastSeenAt)}
               </p>
             ) : null}
           </div>

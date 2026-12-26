@@ -43,10 +43,11 @@ import {
   type TracesSearch,
   traceColumnIds,
 } from "../types";
-import { formatNumber, traceColumnLabels } from "../utils/observability-view";
+import { traceColumnLabels } from "../utils/observability-view";
 import { LoadingRows } from "./loading-rows";
 import { ExplorerRangeEmptyState, RangeExpandedBar } from "./range-fallback-ui";
 import { TraceDataTable } from "./trace-data-table";
+import { formatNumber } from "../../../utils/format";
 
 export function TraceExplorerTable(props: {
   filters: ResolvedTracesSearch;

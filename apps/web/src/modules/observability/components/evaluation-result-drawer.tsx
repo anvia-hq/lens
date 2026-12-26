@@ -11,11 +11,11 @@ import {
 import { ExternalLink as ArrowSquareOut } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { formatTimestamp } from "../utils/trace-detail";
 import { formatEvaluationSource } from "./evaluation-source";
 import { EvaluationStatusBadge } from "./evaluation-status-badge";
 import { PayloadSection } from "./payload-section";
 import { RawJsonBlock } from "./raw-json-block";
+import { formatTimestamp } from "../../../utils/format";
 
 export function EvaluationResultDrawer(props: {
   projectId: string;

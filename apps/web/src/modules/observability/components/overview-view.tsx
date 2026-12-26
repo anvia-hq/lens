@@ -27,14 +27,6 @@ import {
   tokenChartConfig,
 } from "../utils/observability-charts";
 import {
-  formatCompactAxis,
-  formatCost,
-  formatDecimal,
-  formatDuration,
-  formatNumber,
-  formatPercent,
-} from "../utils/observability-view";
-import {
   formatRelativeAge,
   formatShortEventDate,
   isOlderThanOverviewWindow,
@@ -50,6 +42,14 @@ import { ServiceBreakdownCard } from "./service-breakdown-card";
 import { TokensByModelCard } from "./tokens-by-model-card";
 import { ToolHealthCard } from "./tool-health-card";
 import { TraceRankingCard } from "./trace-ranking-card";
+import {
+  formatCompactAxis,
+  formatCost,
+  formatDecimal,
+  formatDuration,
+  formatNumber,
+  formatPercent,
+} from "../../../utils/format";
 
 export function OverviewView({ state }: { state: OverviewState }) {
   const {

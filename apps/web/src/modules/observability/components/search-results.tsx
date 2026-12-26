@@ -3,9 +3,10 @@ import { Button, ButtonPrimitive } from "@lens/ui/components/button";
 import { cn } from "@lens/ui/lib/utils";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef } from "react";
-import { formatDuration, spanDurationMs } from "../utils/trace-detail";
+import { spanDurationMs } from "../utils/trace-detail";
 import { observeVirtualElementRect } from "../utils/virtualization";
 import { ObservationGlyph } from "./observation-glyph";
+import { formatDuration } from "../../../utils/format";
 
 export function SearchResults(props: {
   results: TraceSpanSummary[];

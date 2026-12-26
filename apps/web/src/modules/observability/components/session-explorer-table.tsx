@@ -41,10 +41,11 @@ import {
   type SessionsSearch,
   sessionColumnIds,
 } from "../types";
-import { formatNumber, sessionColumnLabels } from "../utils/observability-view";
+import { sessionColumnLabels } from "../utils/observability-view";
 import { LoadingRows } from "./loading-rows";
 import { ExplorerRangeEmptyState, RangeExpandedBar } from "./range-fallback-ui";
 import { SessionDataTable } from "./session-data-table";
+import { formatNumber } from "../../../utils/format";
 
 export function SessionExplorerTable(props: {
   filters: ResolvedSessionsSearch;

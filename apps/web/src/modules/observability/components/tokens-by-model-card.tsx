@@ -1,7 +1,7 @@
 import type { ModelMetrics } from "@lens/contracts";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
-import { formatCompactAxis, formatNumber, formatPercent } from "../utils/observability-view";
 import { OverviewChartCard } from "./overview-chart-card";
+import { formatCompactAxis, formatNumber, formatPercent } from "../../../utils/format";
 
 const MODEL_COLORS = [
   "var(--viz-indigo)",

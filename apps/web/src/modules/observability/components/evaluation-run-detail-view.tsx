@@ -45,12 +45,12 @@ import { FullPageMessage } from "../../../components/full-page-message";
 import type { EvaluationRunDetailState } from "../hooks/use-evaluation-runs";
 import { usePanelLayout } from "../hooks/use-panel-layout";
 import { savedFiltersSearch } from "../utils/saved-filters";
-import { formatDuration, formatNumber, formatTimestamp, shortId } from "../utils/trace-detail";
 import { DataDeletionDialog } from "./data-deletion-dialog";
 import { EvaluationRunStatusBadge } from "./evaluation-run-status-badge";
 import { EvaluationStatusBadge } from "./evaluation-status-badge";
 import { HeaderMetric } from "./header-metric";
 import { PayloadSection } from "./payload-section";
+import { formatDuration, formatNumber, formatTimestamp, shortId } from "../../../utils/format";
 
 const unspecifiedCaseSearchValue = "__unspecified_case__";
 const runTabs = ["cases", "metrics"] as const;
