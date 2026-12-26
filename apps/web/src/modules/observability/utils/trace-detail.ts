@@ -346,6 +346,28 @@ export function spanDurationMs(span: TraceSpanSummary): number {
   return Math.max(0, nanoToMs(span.durationNano));
 }
 
+export function spanTimeToFirstTokenMs(span: SpanDetail): number | undefined {
+  const attributes = span.spanAttributes;
+  const milliseconds = nonNegativeNumber(attributes["anvia.generation.first_delta_ms"]);
+
+  if (milliseconds !== undefined) return milliseconds;
+
+  const seconds = nonNegativeNumber(attributes["gen_ai.response.time_to_first_chunk"]);
+
+  if (seconds !== undefined) return seconds * 1_000;
+
+  const firstTokenAt = attributes["langfuse.observation.completion_start_time"];
+
+  if (typeof firstTokenAt !== "string") return undefined;
+
+  return nonNegativeNumber(Date.parse(firstTokenAt.replaceAll('"', "")) - spanStartMs(span));
+}
+
+function nonNegativeNumber(value: unknown): number | undefined {
+  const parsed = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+  return typeof parsed === "number" && Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+}
+
 function spanEndMs(span: TraceSpanSummary): number {
   const end = nanoToMs(span.endTimeUnixNano);
   return end > 0 ? end : spanStartMs(span) + spanDurationMs(span);

@@ -5,10 +5,11 @@ import {
   Code as Braces,
   Clock12 as Clock3,
   Database,
+  Lightning,
   Sparkles,
 } from "@mynaui/icons-react";
 import { useMemo } from "react";
-import { formatNanoTimestamp, spanDurationMs } from "../utils/trace-detail";
+import { formatNanoTimestamp, spanDurationMs, spanTimeToFirstTokenMs } from "../utils/trace-detail";
 import { MetricPill } from "./metric-pill";
 import { ObservationGlyph } from "./observation-glyph";
 import { SpanPayloadSection } from "./span-payload-section";
@@ -17,6 +18,7 @@ import { formatCost, formatDuration, formatNumber, shortId } from "../../../util
 
 export function SpanInspector(props: { span: SpanDetail }) {
   const span = props.span;
+  const timeToFirstTokenMs = spanTimeToFirstTokenMs(span);
   const metadata = useMemo(
     () => ({
       trace: {
@@ -70,6 +72,14 @@ export function SpanInspector(props: { span: SpanDetail }) {
             label="Duration"
             value={formatDuration(spanDurationMs(span))}
           />
+          {timeToFirstTokenMs === undefined ? null : (
+            <MetricPill
+              hint="Time from the start of the model call to its first streamed output"
+              icon={<Lightning />}
+              label="First token"
+              value={formatDuration(timeToFirstTokenMs)}
+            />
+          )}
           <MetricPill
             hint={`Input ${formatNumber(span.inputTokens)}, output ${formatNumber(span.outputTokens)} tokens`}
             icon={<Braces />}
