@@ -2,8 +2,7 @@ import { Hono } from "hono";
 import { apiError, queryInput, requiredSession } from "../../middleware/http.js";
 import { requireProjectAccess } from "../../utils/access.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
-import { recordQualityGateAlert } from "../alerts/events.js";
-import { checkEvaluationRuns } from "../quality-gates/check.js";
+import { type CheckEvaluationRunsOverrides, checkEvaluationRuns } from "../quality-gates/check.js";
 import { runDetailQuerySchema, runQuerySchema } from "./schema.js";
 import {
   type EvaluationRunDetailOverrides,
@@ -15,6 +14,7 @@ import {
 export type EvaluationRunsRouterOverrides = {
   requireProjectAccess?: typeof requireProjectAccess;
   detail?: EvaluationRunDetailOverrides;
+  check?: CheckEvaluationRunsOverrides;
 };
 
 export const createEvaluationRunsRouter = (
@@ -43,20 +43,11 @@ export const createEvaluationRunsRouter = (
         { candidateRunId, baselineRunId },
         c.req.query("gateId")?.trim() || undefined,
         { signal: c.req.raw.signal },
+        overrides?.check,
       );
 
       if (!checked.ok) {
         return apiError(c, checked.error.status, checked.error.code, checked.error.message);
-      }
-
-      if (checked.comparison.gate !== null) {
-        await recordQualityGateAlert(deps.postgres, deps.queues, deps.logger, projectId, {
-          ...checked.comparison.gate,
-          candidateRunId,
-          baselineRunId,
-        }).catch((error: unknown) =>
-          deps.logger.warn({ err: error, projectId }, "failed to record gate alert"),
-        );
       }
 
       return c.json(checked.comparison);
