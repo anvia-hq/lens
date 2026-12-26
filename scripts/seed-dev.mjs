@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { pnpmCommand } from "./pnpm-command.mjs";
 
 const ROOT_DIR = resolve(import.meta.dirname, "..");
 const ENV_PATH = resolve(ROOT_DIR, ".env");
@@ -379,7 +380,7 @@ async function loadDotEnv(filePath) {
 
 function runPnpm(args, env) {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn("pnpm", args, {
+    const child = spawn(...pnpmCommand(args), {
       cwd: ROOT_DIR,
       env,
       stdio: "inherit",

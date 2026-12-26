@@ -1,5 +1,4 @@
 import { readdir, readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const webDist = new URL("../apps/web/dist/", import.meta.url);
@@ -50,7 +49,7 @@ const oversizedGraphWorkers = [];
 for (const file of await readdir(assetDirectory)) {
   if (!file.endsWith(".js")) continue;
 
-  const size = (await stat(join(assetDirectory.pathname, file))).size;
+  const size = (await stat(new URL(file, assetDirectory))).size;
 
   if (graphLayoutWorkerPrefixes.some((prefix) => file.startsWith(prefix))) {
     if (size > graphLayoutWorkerBudget) oversizedGraphWorkers.push({ file, size });
