@@ -584,6 +584,10 @@ function RuleDialog(props: {
                   ...props.gates.map((gate) => ({ value: gate.id, label: gate.name })),
                 ]}
               />
+              <FieldDescription>
+                Incidents open when a gate check runs through the public API, for example from CI.
+                Comparing runs in Lens does not open incidents.
+              </FieldDescription>
             </Field>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">

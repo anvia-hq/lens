@@ -73,5 +73,9 @@ the gate passed. The response includes the saved evidence limits in `gate.rules`
 Gate checks use database aggregates without loading case payloads; adding evidence limits does not
 add per-case queries. Runs must be completed and match the gate's suite and environment.
 
+This endpoint also drives failed quality gate alerts: a verdict other than `pass` opens an incident
+for each matching alert rule, and a later `pass` for the same runs resolves it. Comparing runs in the
+Lens UI evaluates the gate without opening or resolving incidents.
+
 External documentation impact: mirror this policy in the Lens evaluations/results and quality-gate
 pages in the documentation repository when publishing the v1.0 docs.
