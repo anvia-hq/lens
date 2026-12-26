@@ -32,9 +32,9 @@ import { EmptyState } from "../../../components/empty-state";
 import { ErrorAlert } from "../../../components/error-alert";
 import { Page } from "../../../components/page";
 import type { EvaluationCompareState } from "../hooks/use-evaluation-workspace";
-import { formatDuration, formatNumber, formatTimestamp, shortId } from "../utils/trace-detail";
 import { EvaluationStatusBadge } from "./evaluation-status-badge";
 import { SemanticStatusBadge } from "./status-badge";
+import { formatDuration, formatNumber, formatTimestamp, shortId } from "../../../utils/format";
 
 const changeTabs = ["regressions", "improvements", "removed", "all"] as const;
 const isChangeTab = isOneOf(changeTabs);

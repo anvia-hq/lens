@@ -33,7 +33,7 @@ import {
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { ErrorAlert } from "../../../components/error-alert";
-import { formatNumber } from "../utils/trace-detail";
+import { formatNumber } from "../../../utils/format";
 
 const chartConfig = {
   passed: { label: "Passed", color: "var(--viz-success)" },

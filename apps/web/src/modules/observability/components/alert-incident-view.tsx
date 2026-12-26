@@ -51,6 +51,7 @@ import { Page } from "../../../components/page";
 import { ApiError, api } from "../../../lib/api";
 import { notify } from "../../projects/utils";
 import type { AlertIncidentState } from "../hooks/use-alerts";
+import { formatDuration, formatTimestamp } from "../../../utils/format";
 import { buildSpanForest } from "../utils/trace-detail";
 import { StatusBadge } from "./status-badge";
 
@@ -141,8 +142,11 @@ export function AlertIncidentView({ state }: { state: AlertIncidentState }) {
           value={incidentValue(detail.incident)}
         />
         <FactCard label="Samples" value={detail.incident.sampleCount?.toLocaleString() ?? "—"} />
-        <FactCard label="First triggered" value={formatTime(detail.incident.firstTriggeredAt)} />
-        <FactCard label="Last seen" value={formatTime(detail.incident.lastTriggeredAt)} />
+        <FactCard
+          label="First triggered"
+          value={formatTimestamp(detail.incident.firstTriggeredAt)}
+        />
+        <FactCard label="Last seen" value={formatTimestamp(detail.incident.lastTriggeredAt)} />
       </div>
 
       {detail.signal ? <SignalChart detail={detail} /> : null}
@@ -282,9 +286,10 @@ export function ContributorAnalysis({
       <CardHeader>
         <CardTitle>Likely contributors</CardTitle>
         <p className="text-base text-muted-foreground">
-          Baseline {formatTime(analysis.baselineFrom)}–{formatTime(analysis.baselineTo)} compared
-          with breach {formatTime(analysis.breachFrom)}–{formatTime(analysis.breachTo)}. These are
-          deterministic investigation hints, not proof of causation.
+          Baseline {formatTimestamp(analysis.baselineFrom)}–{formatTimestamp(analysis.baselineTo)}{" "}
+          compared with breach {formatTimestamp(analysis.breachFrom)}–
+          {formatTimestamp(analysis.breachTo)}. These are deterministic investigation hints, not
+          proof of causation.
         </p>
       </CardHeader>
       <CardContent>{renderContent(analysis)}</CardContent>
@@ -352,8 +357,8 @@ function SignalChart({ detail }: { detail: AlertIncidentDetail }) {
       <CardHeader>
         <CardTitle>Signal history</CardTitle>
         <p className="text-base text-muted-foreground">
-          {formatTime(signal.from)} to {formatTime(signal.to)} · {signal.bucketMinutes}-minute
-          buckets
+          {formatTimestamp(signal.from)} to {formatTimestamp(signal.to)} · {signal.bucketMinutes}
+          -minute buckets
         </p>
         {detail.incident.kind === "trace_p95_latency_ms" ? (
           <p className="text-base text-muted-foreground">
@@ -390,7 +395,7 @@ function SignalChart({ detail }: { detail: AlertIncidentDetail }) {
               />
               <ChartTooltip
                 content={
-                  <ChartTooltipContent labelFormatter={(value) => formatTime(String(value))} />
+                  <ChartTooltipContent labelFormatter={(value) => formatTimestamp(String(value))} />
                 }
               />
               {detail.incident.threshold !== null ? (
@@ -631,8 +636,8 @@ function DeliveriesCard({ deliveries }: { deliveries: AlertDelivery[] }) {
             </div>
             <span className="text-xs text-muted-foreground">
               {delivery.status === "delivered" && delivery.deliveredAt
-                ? `Delivered ${formatTime(delivery.deliveredAt)}`
-                : `Created ${formatTime(delivery.createdAt)}`}{" "}
+                ? `Delivered ${formatTimestamp(delivery.deliveredAt)}`
+                : `Created ${formatTimestamp(delivery.createdAt)}`}{" "}
               · {delivery.attempts} {delivery.attempts === 1 ? "attempt" : "attempts"}
             </span>
             {delivery.error ? (
@@ -689,7 +694,7 @@ function LifecycleCard({ incident }: { incident: AlertIncident }) {
             >
               <span className="font-medium">{event.label}</span>
               <span className="text-xs text-muted-foreground">
-                {formatTime(event.time)} · {event.detail}
+                {formatTimestamp(event.time)} · {event.detail}
               </span>
             </li>
           ))}
@@ -1033,18 +1038,11 @@ function resolutionLabel(value: string | null) {
     )[value ?? ""] ?? "Resolved automatically"
   );
 }
-function formatTime(value: string) {
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleString() : value;
-}
 function shortChartTime(value: string) {
   const date = new Date(value);
   return Number.isFinite(date.getTime())
     ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     : value;
-}
-function formatDuration(value: number) {
-  return value < 1_000 ? `${Math.round(value)} ms` : `${(value / 1_000).toFixed(2)} s`;
 }
 function formatContributorValue(hint: AlertContributorHint, value: number) {
   return hint.metric === "errorRate" ? `${(value * 100).toFixed(1)}%` : formatDuration(value);

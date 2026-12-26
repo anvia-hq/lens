@@ -17,7 +17,7 @@ import { ArrowLeft } from "@mynaui/icons-react";
 import { type ReactNode, useRef } from "react";
 import { ErrorAlert } from "../../../components/error-alert";
 import { isStringArray, useStoredState } from "../hooks/use-stored-state";
-import { formatNumber } from "../utils/observability-view";
+import { formatNumber } from "../../../utils/format";
 
 export type FacetSection = {
   id: string;

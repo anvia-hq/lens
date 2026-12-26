@@ -1,18 +1,14 @@
 import type {
-  MetricsRangePreset,
   RunFacets,
   RunListItem,
   RunSortField,
   SessionFacets,
   SessionSortField,
-  SessionStatus,
   SessionSummary,
   TraceFacets,
   TraceSortField,
-  TraceStatus,
   TraceSummary,
 } from "@lens/contracts";
-import { metricsRangePresets, sessionSortFields, traceSortFields } from "@lens/contracts";
 import { Badge } from "@lens/ui/components/badge";
 import { Link } from "@tanstack/react-router";
 import {
@@ -27,105 +23,18 @@ import { SessionNameCell } from "../components/session-name-cell";
 import { SessionOpenCell } from "../components/session-open-cell";
 import { SessionStatusBadge } from "../components/session-status-badge";
 import { StatusBadge } from "../components/status-badge";
-import { formatTableTimestamp, TableTimestamp } from "../components/table-timestamp";
+import { TableTimestamp } from "../components/table-timestamp";
 import { TraceNameCell } from "../components/trace-name-cell";
 import { TraceOpenCell } from "../components/trace-open-cell";
-import {
-  defaultSessionColumns,
-  defaultTraceColumns,
-  type OverviewSearch,
-  type RefreshInterval,
-  type ResolvedSessionsSearch,
-  type ResolvedTracesSearch,
-  type RunColumnId,
-  type SessionColumnId,
-  type SessionsSearch,
-  sessionColumnIds,
-  type TraceColumnId,
-  type TraceDetailSearch,
-  type TracesSearch,
-  traceColumnIds,
-} from "../types";
+import type { RunColumnId, SessionColumnId, TraceColumnId } from "../types";
 import { SortHeaderButton } from "../components/sort-header-button";
-
-export function validateOverviewSearch(search: Record<string, unknown>): OverviewSearch {
-  return { range: parseMetricsRange(search.range) };
-}
-
-export function validateTraceDetailSearch(search: Record<string, unknown>): TraceDetailSearch {
-  return {
-    view:
-      search.view === "trajectory" ||
-      search.view === "tree" ||
-      search.view === "timeline" ||
-      search.view === "graph"
-        ? search.view
-        : undefined,
-    span: optionalSearchValue(search.span),
-  };
-}
-
-export function validateSessionsSearch(search: Record<string, unknown>): SessionsSearch {
-  return {
-    range: parseMetricsRange(search.range),
-    statuses: searchValues(search.statuses ?? search.status).filter(
-      (value): value is SessionStatus =>
-        value === "running" || value === "success" || value === "error",
-    ),
-    users: searchValues(search.users ?? search.user),
-    services: searchValues(search.services ?? search.service),
-    models: searchValues(search.models ?? search.model),
-    environments: searchValues(search.environments ?? search.environment),
-    tags: searchValues(search.tags ?? search.tag),
-    search: optionalSearchValue(search.search),
-    minDurationMs: optionalNonNegativeNumber(search.minDurationMs),
-    maxDurationMs: optionalNonNegativeNumber(search.maxDurationMs),
-    minTotalTokens: optionalNonNegativeNumber(search.minTotalTokens),
-    maxTotalTokens: optionalNonNegativeNumber(search.maxTotalTokens),
-    minTotalCost: optionalNonNegativeNumber(search.minTotalCost),
-    maxTotalCost: optionalNonNegativeNumber(search.maxTotalCost),
-    sort: sessionSortFields.includes(search.sort as SessionSortField)
-      ? (search.sort as SessionSortField)
-      : "startedAt",
-    order: search.order === "asc" ? "asc" : "desc",
-    page: positiveInteger(search.page, 1),
-    pageSize: search.pageSize === 25 || search.pageSize === 100 ? search.pageSize : 50,
-    columns: validSessionColumns(search.columns),
-  };
-}
-
-export function validateTracesSearch(search: Record<string, unknown>): TracesSearch {
-  return {
-    range: parseMetricsRange(search.range),
-    statuses: searchValues(search.statuses ?? search.status).filter(
-      (value): value is TraceStatus =>
-        value === "running" || value === "ok" || value === "error" || value === "unset",
-    ),
-    services: searchValues(search.services ?? search.service),
-    names: searchValues(search.names),
-    models: searchValues(search.models ?? search.model),
-    environments: searchValues(search.environments),
-    releases: searchValues(search.releases),
-    versions: searchValues(search.versions),
-    serviceVersions: searchValues(search.serviceVersions),
-    tags: searchValues(search.tags),
-    userId: optionalSearchValue(search.userId),
-    sessionId: optionalSearchValue(search.sessionId),
-    traceId: optionalSearchValue(search.traceId),
-    search: optionalSearchValue(search.search),
-    minDurationMs: optionalNonNegativeNumber(search.minDurationMs),
-    maxDurationMs: optionalNonNegativeNumber(search.maxDurationMs),
-    minTotalTokens: optionalNonNegativeNumber(search.minTotalTokens),
-    maxTotalTokens: optionalNonNegativeNumber(search.maxTotalTokens),
-    minTotalCost: optionalNonNegativeNumber(search.minTotalCost),
-    maxTotalCost: optionalNonNegativeNumber(search.maxTotalCost),
-    sort: isTraceSortField(search.sort) ? search.sort : "startedAt",
-    order: search.order === "asc" ? "asc" : "desc",
-    page: positiveInteger(search.page, 1),
-    pageSize: search.pageSize === 25 || search.pageSize === 100 ? search.pageSize : 50,
-    columns: validTraceColumns(search.columns),
-  };
-}
+import {
+  formatCost,
+  formatListDuration,
+  formatNumber,
+  relativeTime,
+  shortId,
+} from "../../../utils/format";
 
 export const dataTableFeatures = tableFeatures({
   rowSortingFeature,
@@ -704,35 +613,6 @@ export const traceFacetSections: Array<{
   { id: "tag", field: "tags", label: "Tags" },
 ];
 
-export function _traceActiveFilterCount(filters: ResolvedTracesSearch): number {
-  const facets = [
-    filters.statuses,
-    filters.services,
-    filters.names,
-    filters.models,
-    filters.environments,
-    filters.releases,
-    filters.versions,
-    filters.serviceVersions,
-    filters.tags,
-  ];
-  return (
-    facets.filter((values) => (values?.length ?? 0) > 0).length +
-    [
-      filters.userId,
-      filters.sessionId,
-      filters.traceId,
-      filters.search,
-      filters.minDurationMs,
-      filters.maxDurationMs,
-      filters.minTotalTokens,
-      filters.maxTotalTokens,
-      filters.minTotalCost,
-      filters.maxTotalCost,
-    ].filter((value) => value !== undefined).length
-  );
-}
-
 export const sessionColumnLabels: Record<SessionColumnId, string> = {
   startedAt: "Started",
   session: "Thread",
@@ -768,202 +648,3 @@ export const sessionFacetSections: Array<{
   { id: "model", field: "models", label: "Model" },
   { id: "tag", field: "tags", label: "Tags" },
 ];
-
-export function _sessionActiveFilterCount(filters: ResolvedSessionsSearch): number {
-  return (
-    [
-      filters.statuses,
-      filters.users,
-      filters.services,
-      filters.models,
-      filters.environments,
-      filters.tags,
-    ].filter((values) => (values?.length ?? 0) > 0).length +
-    [
-      filters.search,
-      filters.minDurationMs,
-      filters.maxDurationMs,
-      filters.minTotalTokens,
-      filters.maxTotalTokens,
-      filters.minTotalCost,
-      filters.maxTotalCost,
-    ].filter((value) => value !== undefined).length
-  );
-}
-
-export function timeRange(hours: number) {
-  return {
-    from: new Date(Date.now() - hours * 3_600_000).toISOString(),
-    to: new Date().toISOString(),
-  };
-}
-export function _timeRangeForPreset(range: MetricsRangePreset) {
-  if (range === "24h") return timeRange(24);
-
-  if (range === "7d") return timeRange(24 * 7);
-
-  return timeRange(24 * 30);
-}
-export function parseMetricsRange(value: unknown): MetricsRangePreset {
-  return metricsRangePresets.includes(value as MetricsRangePreset)
-    ? (value as MetricsRangePreset)
-    : "24h";
-}
-export function optionalSearchValue(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
-}
-export function searchValues(value: unknown): string[] {
-  let values: unknown[] = [];
-
-  if (Array.isArray(value)) values = value;
-  else if (typeof value === "string") values = [value];
-
-  const result = new Set<string>();
-  for (const item of values) {
-    if (typeof item !== "string") continue;
-
-    const trimmed = item.trim();
-
-    if (trimmed) result.add(trimmed);
-  }
-  return Array.from(result).slice(0, 50);
-}
-function parseNumberInput(value: unknown): number {
-  if (typeof value === "number") return value;
-
-  if (typeof value === "string") return Number(value);
-
-  return Number.NaN;
-}
-export function optionalNonNegativeNumber(value: unknown): number | undefined {
-  const parsed = parseNumberInput(value);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
-}
-export function positiveInteger(value: unknown, fallback: number): number {
-  const parsed = parseNumberInput(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
-}
-export function isTraceSortField(value: unknown): value is TraceSortField {
-  return traceSortFields.includes(value as TraceSortField);
-}
-export function validTraceColumns(value: unknown): TraceColumnId[] {
-  const selected = new Set(searchValues(value));
-
-  if (selected.size === 0) return defaultTraceColumns;
-
-  selected.add("trace");
-  return traceColumnIds.filter((column) => selected.has(column));
-}
-export function validSessionColumns(value: unknown): SessionColumnId[] {
-  const selected = new Set(searchValues(value));
-
-  if (selected.size === 0) return defaultSessionColumns;
-
-  selected.add("session");
-  return sessionColumnIds.filter((column) => selected.has(column));
-}
-export function adaptiveRefreshInterval(range: MetricsRangePreset): RefreshInterval {
-  return range === "24h" ? "5s" : "30s";
-}
-export function refreshMilliseconds(interval: RefreshInterval): number | false {
-  return interval === "Off" ? false : Number.parseInt(interval, 10) * 1_000;
-}
-const standardNumberFormat = new Intl.NumberFormat("en", { notation: "standard" });
-const compactNumberFormat = new Intl.NumberFormat("en", { notation: "compact" });
-const decimalOneFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
-const decimalZeroFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
-const compactAxisFormat = new Intl.NumberFormat("en", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
-const smallUsdFormat = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 4,
-  maximumFractionDigits: 6,
-});
-const standardUsdFormat = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 4,
-});
-
-export function formatNumber(value?: number) {
-  return value === undefined
-    ? "—"
-    : (value > 99_999 ? compactNumberFormat : standardNumberFormat).format(value);
-}
-export function formatDecimal(value?: number) {
-  return value === undefined
-    ? "—"
-    : (value < 10 ? decimalOneFormat : decimalZeroFormat).format(value);
-}
-export function formatCompactAxis(value: number | string) {
-  return compactAxisFormat.format(Number(value));
-}
-export function formatMetricTimestamp(value: string, range: MetricsRangePreset, detailed: boolean) {
-  const date = new Date(value);
-
-  if (!Number.isFinite(date.getTime())) return value;
-
-  if (detailed) {
-    return date.toLocaleString([], {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  }
-
-  return range === "24h"
-    ? date.toLocaleTimeString([], { hour: "2-digit" })
-    : date.toLocaleDateString([], { month: "short", day: "numeric" });
-}
-export function formatPercent(value?: number) {
-  return value === undefined ? "—" : `${(value * 100).toFixed(1)}%`;
-}
-export function formatDuration(value?: number) {
-  if (value === undefined) return "—";
-
-  if (value < 1) return `${Math.round(value * 1_000)}µs`;
-
-  if (value < 1_000) return `${Math.round(value)}ms`;
-
-  return `${(value / 1_000).toFixed(2)}s`;
-}
-export function formatListDuration(value?: number) {
-  if (value === undefined || value < 60_000) return formatDuration(value);
-
-  const totalSeconds = Math.floor(value / 1_000);
-
-  if (totalSeconds < 3_600) {
-    return `${Math.floor(totalSeconds / 60)}m ${totalSeconds % 60}s`;
-  }
-
-  return `${Math.floor(totalSeconds / 3_600)}h ${Math.floor((totalSeconds % 3_600) / 60)}m`;
-}
-export function formatCost(value: number | null | undefined) {
-  if (value === null || value === undefined) return "—";
-
-  if (value > 0 && value < 0.0001) return "<$0.0001";
-
-  return (value < 0.01 ? smallUsdFormat : standardUsdFormat).format(value);
-}
-export function formatTimestamp(value: string) {
-  return formatTableTimestamp(value);
-}
-export function shortId(value: string) {
-  return `${value.slice(0, 6)}…${value.slice(-4)}`;
-}
-export function relativeTime(value: string) {
-  const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(value)) / 1_000));
-
-  if (seconds < 60) return `${seconds}s ago`;
-
-  if (seconds < 3_600) return `${Math.floor(seconds / 60)}m ago`;
-
-  if (seconds < 86_400) return `${Math.floor(seconds / 3_600)}h ago`;
-
-  return `${Math.floor(seconds / 86_400)}d ago`;
-}

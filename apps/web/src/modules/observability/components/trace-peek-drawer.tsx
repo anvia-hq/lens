@@ -20,9 +20,6 @@ import { usePanelLayout } from "../hooks/use-panel-layout";
 import type { TraceSpanView } from "../types";
 import {
   buildTraceSpanForest,
-  formatCost,
-  formatDuration,
-  formatNumber,
   isTraceSpanView,
   resolveSelectedSpan,
   TRACE_VIEW_STORAGE_KEY,
@@ -30,6 +27,7 @@ import {
 import { SpanInspectorState } from "./span-inspector-state";
 import { StatusPill } from "./status-pill";
 import { TraceNavigator } from "./trace-navigator";
+import { formatCost, formatDuration, formatNumber } from "../../../utils/format";
 
 export function TracePeekDrawer(props: {
   projectId: string;

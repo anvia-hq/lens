@@ -1,8 +1,8 @@
 import type { Metrics } from "@lens/contracts";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@lens/ui/components/table";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
-import { formatDuration, formatNumber } from "../utils/observability-view";
 import { BreakdownCard, cellClass, ErrorRate, Th, TitleTh } from "./breakdown-table";
+import { formatDuration, formatNumber } from "../../../utils/format";
 
 export function ToolHealthCard({ metrics }: { metrics: Metrics }) {
   const maxCalls = Math.max(1, ...metrics.tools.map((tool) => tool.calls));

@@ -8,7 +8,6 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMemo, useRef } from "react";
 import type { FlatSpanNode } from "../types";
 import {
-  formatDuration,
   nanoToMs,
   spanDurationMs,
   spanTimelinePosition,
@@ -18,6 +17,7 @@ import {
 } from "../utils/trace-detail";
 import { observeVirtualElementRect } from "../utils/virtualization";
 import { TreeIndent } from "./tree-indent";
+import { formatDuration } from "../../../utils/format";
 
 function renderTimelineStatusBadge(provisional: boolean, status: string) {
   if (provisional) {

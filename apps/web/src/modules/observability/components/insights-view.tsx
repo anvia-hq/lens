@@ -30,7 +30,6 @@ import { ErrorAlert } from "../../../components/error-alert";
 import { Page } from "../../../components/page";
 import { notify } from "../../projects/utils";
 import type { InsightSeverityFilter, InsightsState } from "../hooks/use-insights";
-import { formatDuration, formatNumber, formatPercent } from "../utils/observability-view";
 import {
   formatRelativeAge,
   formatShortEventDate,
@@ -39,6 +38,7 @@ import {
 } from "../utils/overview-range";
 import { LiveBadge } from "./live-badge";
 import { RangeSelector } from "./range-selector";
+import { formatDuration, formatNumber, formatPercent } from "../../../utils/format";
 
 const CATEGORY_META: Record<InsightCategory, { label: string; icon: typeof Refresh }> = {
   tool_loop: { label: "Tool loop", icon: Refresh },

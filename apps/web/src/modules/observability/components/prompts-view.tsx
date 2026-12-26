@@ -59,7 +59,7 @@ import { EmptyState } from "../../../components/empty-state";
 import { ErrorAlert } from "../../../components/error-alert";
 import { FullPageMessage } from "../../../components/full-page-message";
 import type { PromptDetailState, PromptsState } from "../hooks/use-prompts";
-import { formatTimestamp } from "../utils/trace-detail";
+import { formatTimestamp } from "../../../utils/format";
 
 export function PromptsView({ state }: { state: PromptsState }) {
   const [createOpen, setCreateOpen] = useState(false);

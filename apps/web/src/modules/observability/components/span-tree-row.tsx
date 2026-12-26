@@ -4,8 +4,9 @@ import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { cn } from "@lens/ui/lib/utils";
 import { ChevronRight } from "@mynaui/icons-react";
 import type { FlatSpanNode } from "../types";
-import { formatCost, formatDuration, formatNumber, spanDurationMs } from "../utils/trace-detail";
+import { spanDurationMs } from "../utils/trace-detail";
 import { TreeIndent } from "./tree-indent";
+import { formatCost, formatDuration, formatNumber } from "../../../utils/format";
 
 function renderTreeStatusBadge(provisional: boolean, status: string) {
   if (provisional) {

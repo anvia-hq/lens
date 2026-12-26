@@ -13,7 +13,6 @@ import { Link } from "@tanstack/react-router";
 import { isBoolean, useStoredState, type Validator } from "@lens/ui/hooks/use-stored-state";
 import { Fragment, type ReactNode, useState } from "react";
 import { extractStructuredPreviewFields } from "../utils/preview-format";
-import { formatCost, formatDuration, formatNumber, formatTimestamp } from "../utils/session";
 import {
   filterTrajectorySteps,
   type TrajectoryMessage,
@@ -23,6 +22,7 @@ import { looksLikeJsonPreview, MarkdownContent } from "./markdown-content";
 import { StatusPill } from "./status-pill";
 import { RailDot, RailIcon, RailRow } from "./trajectory-rail";
 import { TrajectoryStepRow } from "./trajectory-step-row";
+import { formatCost, formatDuration, formatNumber, formatTimestamp } from "../../../utils/format";
 
 type ActiveAnchor = {
   traceId: string;

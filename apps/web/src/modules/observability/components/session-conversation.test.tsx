@@ -9,15 +9,15 @@ import {
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
+import { extractSessionMessageText } from "../utils/session";
+import { SessionConversation } from "./session-conversation";
 import {
-  extractSessionMessageText,
   formatCost,
   formatDuration,
   formatNumber,
   formatTimestamp,
   shortId,
-} from "../utils/session";
-import { SessionConversation } from "./session-conversation";
+} from "../../../utils/format";
 
 afterEach(cleanup);
 

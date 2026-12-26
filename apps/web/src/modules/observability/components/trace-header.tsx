@@ -5,15 +5,15 @@ import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { ExternalLink, Trash } from "@mynaui/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { ObservationGlyph } from "./observation-glyph";
+import { StatusPill } from "./status-pill";
 import {
   formatCost,
   formatDuration,
   formatNumber,
   formatTimestamp,
   shortId,
-} from "../utils/trace-detail";
-import { ObservationGlyph } from "./observation-glyph";
-import { StatusPill } from "./status-pill";
+} from "../../../utils/format";
 
 export function TraceHeader({
   actions,

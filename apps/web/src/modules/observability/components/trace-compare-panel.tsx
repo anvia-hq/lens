@@ -12,12 +12,7 @@ import { api } from "../../../lib/api";
 import type { TraceSpanView } from "../types";
 import {
   buildTraceSpanForest,
-  formatCost,
-  formatDuration,
-  formatNumber,
-  formatTimestamp,
   isTraceSpanView,
-  shortId,
   TRACE_VIEW_STORAGE_KEY,
 } from "../utils/trace-detail";
 import { HeaderMetric } from "./header-metric";
@@ -25,6 +20,13 @@ import { ObservationGlyph } from "./observation-glyph";
 import { SpanInspectorState } from "./span-inspector-state";
 import { StatusPill } from "./status-pill";
 import { TraceNavigator } from "./trace-navigator";
+import {
+  formatCost,
+  formatDuration,
+  formatNumber,
+  formatTimestamp,
+  shortId,
+} from "../../../utils/format";
 
 export function TraceComparePanel(props: { detail: TraceDetail; projectId: string }) {
   const summary = props.detail.summary;

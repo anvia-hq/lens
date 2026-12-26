@@ -2,8 +2,8 @@ import type { Metrics, MetricsRangePreset } from "@lens/contracts";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@lens/ui/components/table";
 import { WithTooltip } from "@lens/ui/components/with-tooltip";
 import { Link } from "@tanstack/react-router";
-import { formatDecimal, formatDuration, formatNumber } from "../utils/observability-view";
 import { BreakdownCard, cellClass, ErrorRate, ShareBar, Th, TitleTh } from "./breakdown-table";
+import { formatDecimal, formatDuration, formatNumber } from "../../../utils/format";
 
 export function ModelBreakdownCard(props: {
   metrics: Metrics;

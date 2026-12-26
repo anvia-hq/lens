@@ -35,17 +35,12 @@ import { EmptyState } from "../../../components/empty-state";
 import { ErrorAlert } from "../../../components/error-alert";
 import type { UsersState } from "../hooks/use-users";
 import { defaultUserColumns, type UserColumnId, userColumnIds } from "../types";
-import {
-  formatCost,
-  formatNumber,
-  formatPercent,
-  formatTimestamp,
-  relativeTime,
-} from "../utils/observability-view";
 import { LiveBadge } from "./live-badge";
 import { LoadingRows } from "./loading-rows";
 import { UserRangeSelector } from "./user-range-selector";
 import { SortHeaderButton } from "./sort-header-button";
+import { formatCost, formatNumber, formatPercent, relativeTime } from "../../../utils/format";
+import { formatTableTimestamp } from "./table-timestamp";
 
 const labels: Record<UserColumnId, string> = {
   userId: "User",
@@ -274,15 +269,15 @@ function UserCell({ user, column }: { user: UserSummary; column: UserColumnId })
 
   if (column === "firstSeenAt") {
     return (
-      <WithTooltip label={formatTimestamp(user.firstSeenAt)} description={user.firstSeenAt}>
-        <span className="text-xs">{formatTimestamp(user.firstSeenAt)}</span>
+      <WithTooltip label={formatTableTimestamp(user.firstSeenAt)} description={user.firstSeenAt}>
+        <span className="text-xs">{formatTableTimestamp(user.firstSeenAt)}</span>
       </WithTooltip>
     );
   }
 
   if (column === "lastSeenAt") {
     return (
-      <WithTooltip label={formatTimestamp(user.lastSeenAt)} description={user.lastSeenAt}>
+      <WithTooltip label={formatTableTimestamp(user.lastSeenAt)} description={user.lastSeenAt}>
         <span>{relativeTime(user.lastSeenAt)}</span>
       </WithTooltip>
     );

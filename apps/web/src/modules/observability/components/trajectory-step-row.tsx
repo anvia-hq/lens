@@ -4,11 +4,11 @@ import { cn } from "@lens/ui/lib/utils";
 import { ChevronRight } from "@mynaui/icons-react";
 import { useState } from "react";
 import { extractStructuredPreviewFields, formatStepOneLine } from "../utils/preview-format";
-import { formatDuration, formatNumber } from "../utils/trace-detail";
 import type { TrajectoryStep } from "../utils/trajectory";
 import { looksLikeJsonPreview, MarkdownContent } from "./markdown-content";
 import { ObservationGlyph } from "./observation-glyph";
 import { RailRow } from "./trajectory-rail";
+import { formatDuration, formatNumber } from "../../../utils/format";
 
 export function TrajectoryStepRow(props: {
   step: TrajectoryStep;

@@ -1,10 +1,10 @@
 import type { SessionDetail } from "@lens/contracts";
 import { ChatMessages as MessagesSquare } from "@mynaui/icons-react";
-import { formatCost, formatDuration, formatNumber, formatTimestamp } from "../utils/session";
 import { MetadataRow } from "./metadata-row";
 import { MetadataSection } from "./metadata-section";
 import { MetadataValues } from "./metadata-values";
 import { SessionStatusBadge } from "./session-status-badge";
+import { formatCost, formatDuration, formatNumber, formatTimestamp } from "../../../utils/format";
 export function SessionMetadata({
   detail,
   embedded = false,
