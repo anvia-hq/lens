@@ -5,6 +5,7 @@ import type { ResolvedTracesSearch, TracesSearch } from "../types";
 import { traceFacetSections } from "./explorer-columns";
 import { CommittedFilterInput } from "./committed-filter-input";
 import { FacetFilterPanel, toggleValue } from "./facet-filter-panel";
+import { timeRangeKey } from "../utils/custom-range";
 
 export function TraceFilterPanel(props: {
   filters: ResolvedTracesSearch;
@@ -29,7 +30,7 @@ export function TraceFilterPanel(props: {
   });
   return (
     <FacetFilterPanel
-      resetKey={props.filters.range}
+      resetKey={timeRangeKey(props.filters)}
       storageKey="traces"
       sections={sections}
       defaultOpen={["status", "environment"]}

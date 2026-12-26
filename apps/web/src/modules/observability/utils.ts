@@ -14,6 +14,7 @@ import type {
   TraceStatus,
   UserSortField,
 } from "@lens/contracts";
+import { customRange, parseCustomRange } from "./utils/custom-range";
 
 function unionValues<T extends string>(values: Record<T, true>): readonly T[] {
   return Object.keys(values) as T[];
@@ -190,6 +191,7 @@ import {
   type SessionColumnId,
   type SessionsSearch,
   sessionColumnIds,
+  type TimeRange,
   type TraceColumnId,
   type TraceCompareSearch,
   type TraceDetailSearch,
@@ -297,6 +299,7 @@ export function validateEvaluationRunsSearch(
 ): EvaluationRunsSearch {
   return {
     range: parseMetricsRange(search.range),
+    ...parseCustomRange(search),
     statuses: searchValues(search.statuses ?? search.status).filter(
       (value): value is "running" | "completed" | "failed" =>
         value === "running" || value === "completed" || value === "failed",
@@ -320,6 +323,7 @@ export function validateEvaluationResultsSearch(
 ): EvaluationResultsSearch {
   return {
     range: parseMetricsRange(search.range),
+    ...parseCustomRange(search),
     suites: searchValues(search.suites ?? search.suite),
     metrics: searchValues(search.metrics ?? search.metric),
     outcomes: searchValues(search.outcomes ?? search.outcome).filter((value) =>
@@ -371,6 +375,7 @@ export function validateTraceDetailSearch(search: Record<string, unknown>): Trac
 export function validateRunsSearch(search: Record<string, unknown>): RunsSearch {
   return {
     range: parseMetricsRange(search.range),
+    ...parseCustomRange(search),
     observationKinds: searchValues(search.observationKinds ?? search.observationKind).filter(
       (value): value is ObservationKind => observationKinds.includes(value as ObservationKind),
     ),
@@ -412,6 +417,7 @@ export function validateTraceCompareSearch(search: Record<string, unknown>): Tra
 export function validateSessionsSearch(search: Record<string, unknown>): SessionsSearch {
   return {
     range: parseMetricsRange(search.range),
+    ...parseCustomRange(search),
     statuses: searchValues(search.statuses ?? search.status).filter(
       (value): value is SessionStatus =>
         value === "running" || value === "success" || value === "error",
@@ -442,6 +448,7 @@ export function validateTracesSearch(search: Record<string, unknown>): TracesSea
   const review = optionalSearchValue(search.review);
   return {
     range: parseMetricsRange(search.range),
+    ...parseCustomRange(search),
     review: review === "unreviewed" || review === "pass" || review === "fail" ? review : undefined,
     statuses: searchValues(search.statuses ?? search.status).filter(
       (value): value is TraceStatus =>
@@ -488,6 +495,10 @@ export function timeRangeForPreset(range: MetricsRangePreset) {
     from: new Date(now - hours * 3_600_000).toISOString(),
     to: new Date(now).toISOString(),
   };
+}
+
+export function requestTimeRange(value: TimeRange) {
+  return customRange(value) ?? timeRangeForPreset(value.range);
 }
 
 export function timeRangeForUserRange(range: UserRange) {

@@ -1,14 +1,20 @@
-import type { MetricsRangePreset, Page as PaginatedPage } from "@lens/contracts";
+import type { Page as PaginatedPage } from "@lens/contracts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { api, queryString } from "../../../lib/api";
-import { refreshMilliseconds, timeRangeForPreset } from "../utils";
+import type { TimeRange } from "../types";
+import { refreshMilliseconds, requestTimeRange } from "../utils";
+import {
+  activePreset,
+  applyTimeRange,
+  changesTimeRange,
+  timeRangeKey,
+} from "../utils/custom-range";
 import { useProjectRangeFallback } from "./use-project-range-fallback";
 import { useSearchDraft } from "./use-search-draft";
 import { isBoolean, useRefreshInterval, useStoredState } from "./use-stored-state";
 
-type ExplorerFilters = {
-  range: MetricsRangePreset;
+type ExplorerFilters = TimeRange & {
   search?: string;
   page: number;
   pageSize: number;
@@ -16,10 +22,10 @@ type ExplorerFilters = {
   order: "asc" | "desc";
 };
 
-type ExplorerChanges<TFilters> = Partial<TFilters> & {
-  range?: MetricsRangePreset;
-  search?: string;
-};
+type ExplorerChanges<TFilters> = Partial<TFilters> &
+  Partial<TimeRange> & {
+    search?: string;
+  };
 
 export function useExplorer<TItem, TFacets, TFilters extends ExplorerFilters>(options: {
   projectId: string;
@@ -53,7 +59,7 @@ export function useExplorer<TItem, TFacets, TFilters extends ExplorerFilters>(op
     queryKey: [
       resource,
       projectId,
-      filters.range,
+      timeRangeKey(filters),
       requestFilters,
       filters.page,
       filters.pageSize,
@@ -64,7 +70,7 @@ export function useExplorer<TItem, TFacets, TFilters extends ExplorerFilters>(op
       api<PaginatedPage<TItem>>(
         `/api/v1/projects/${projectId}/${resource}?${queryString({
           ...requestFilters,
-          ...timeRangeForPreset(filters.range),
+          ...requestTimeRange(filters),
           page: filters.page,
           pageSize: filters.pageSize,
           sort: filters.sort,
@@ -76,12 +82,12 @@ export function useExplorer<TItem, TFacets, TFilters extends ExplorerFilters>(op
     refetchInterval: refreshMilliseconds(refreshInterval),
   });
   const facets = useQuery({
-    queryKey: [options.facetsKey, projectId, filters.range, requestFilters],
+    queryKey: [options.facetsKey, projectId, timeRangeKey(filters), requestFilters],
     queryFn: ({ signal }) =>
       api<TFacets>(
         `/api/v1/projects/${projectId}/${resource}/facets?${queryString({
           ...requestFilters,
-          ...timeRangeForPreset(filters.range),
+          ...requestTimeRange(filters),
         })}`,
         { signal },
       ),
@@ -92,7 +98,7 @@ export function useExplorer<TItem, TFacets, TFilters extends ExplorerFilters>(op
   const { autoExpandedFrom, lastEventAt, markManualRangeChange } = useProjectRangeFallback({
     scope: options.preferenceKey,
     projectId,
-    range: filters.range,
+    range: activePreset(filters),
     isLoading: list.isLoading || list.isPlaceholderData,
     isEmpty: list.data !== undefined && list.data.total === 0,
     hasActiveFilters: activeFilterCount > 0,
@@ -100,9 +106,9 @@ export function useExplorer<TItem, TFacets, TFilters extends ExplorerFilters>(op
   });
   const setFilters = useCallback(
     (changes: ExplorerChanges<TFilters>, resetPage = true) => {
-      if (changes.range !== undefined) markManualRangeChange();
+      if (changesTimeRange(changes)) markManualRangeChange();
 
-      navigateFilters(changes, resetPage);
+      navigateFilters(applyTimeRange(changes), resetPage);
     },
     [markManualRangeChange, navigateFilters],
   );

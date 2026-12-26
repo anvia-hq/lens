@@ -40,6 +40,8 @@ export type FlatSpanNode = {
   provisional: boolean;
 };
 
+export type TimeRange = { range: MetricsRangePreset; from?: string; to?: string };
+
 export type OverviewSearch = { range: MetricsRangePreset };
 
 export const evaluationRunColumnIds = [
@@ -121,8 +123,7 @@ export type LegacyEvaluationsSearch = {
   pageSize?: 25 | 50 | 100;
 };
 
-export type EvaluationRunsSearch = {
-  range: MetricsRangePreset;
+export type EvaluationRunsSearch = TimeRange & {
   statuses?: ("running" | "completed" | "failed")[];
   suites?: string[];
   environments?: string[];
@@ -143,8 +144,7 @@ export type ResolvedEvaluationRunsSearch = EvaluationRunsSearch & {
   columns: EvaluationRunColumnId[];
 };
 
-export type EvaluationResultsSearch = {
-  range: MetricsRangePreset;
+export type EvaluationResultsSearch = TimeRange & {
   suites?: string[];
   metrics?: string[];
   outcomes?: EvaluationOutcome[];
@@ -296,8 +296,7 @@ export const defaultRunColumns: RunColumnId[] = [
   "traceId",
 ];
 
-export type RunsSearch = {
-  range: MetricsRangePreset;
+export type RunsSearch = TimeRange & {
   observationKinds?: ObservationKind[];
   statuses?: SpanStatus[];
   services?: string[];
@@ -333,8 +332,7 @@ export type ResolvedRunsSearch = RunsSearch & {
   columns: RunColumnId[];
 };
 
-export type TracesSearch = {
-  range: MetricsRangePreset;
+export type TracesSearch = TimeRange & {
   review?: "unreviewed" | "pass" | "fail";
   statuses?: TraceStatus[];
   services?: string[];
@@ -390,8 +388,7 @@ export const defaultSessionColumns: SessionColumnId[] = [
   "totalCost",
 ];
 
-export type SessionsSearch = {
-  range: MetricsRangePreset;
+export type SessionsSearch = TimeRange & {
   statuses?: SessionStatus[];
   users?: string[];
   services?: string[];

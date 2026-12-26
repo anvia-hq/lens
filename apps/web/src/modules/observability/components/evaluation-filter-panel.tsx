@@ -7,6 +7,7 @@ import type {
 } from "../types";
 import { formatEvaluationSource } from "./evaluation-source";
 import { FacetFilterPanel, toggleValue } from "./facet-filter-panel";
+import { timeRangeKey } from "../utils/custom-range";
 
 export function EvaluationRunFilterPanel(props: {
   filters: ResolvedEvaluationRunsSearch;
@@ -34,7 +35,7 @@ export function EvaluationRunFilterPanel(props: {
   }));
   return (
     <FacetFilterPanel
-      resetKey={props.filters.range}
+      resetKey={timeRangeKey(props.filters)}
       storageKey="evaluation-runs"
       sections={sections}
       loading={props.loading}
@@ -78,7 +79,7 @@ export function EvaluationResultFilterPanel(props: {
   }));
   return (
     <FacetFilterPanel
-      resetKey={props.filters.range}
+      resetKey={timeRangeKey(props.filters)}
       storageKey="evaluation-results"
       sections={sections}
       loading={props.loading}

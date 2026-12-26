@@ -48,6 +48,7 @@ import { LoadingRows } from "./loading-rows";
 import { ExplorerRangeEmptyState, RangeExpandedBar } from "./range-fallback-ui";
 import { TraceDataTable } from "./trace-data-table";
 import { formatNumber } from "../../../utils/format";
+import { activePreset } from "../utils/custom-range";
 
 export function TraceExplorerTable(props: {
   filters: ResolvedTracesSearch;
@@ -87,7 +88,7 @@ export function TraceExplorerTable(props: {
   );
   return (
     <div className="flex h-full min-w-0 flex-col bg-background">
-      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2 md:h-12 md:flex-nowrap md:py-0">
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
         <Button
           variant="outline"
           size="sm"
@@ -171,7 +172,7 @@ export function TraceExplorerTable(props: {
       </div>
       <RangeExpandedBar
         fromRange={props.autoExpandedFrom ?? null}
-        activeRange={props.filters.range}
+        activeRange={activePreset(props.filters)}
         lastEventAt={props.lastEventAt ?? null}
         onSwitchRange={(range) => props.onChange({ range })}
       />
@@ -211,7 +212,7 @@ export function TraceExplorerTable(props: {
               noun="traces"
               defaultTitle="No traces found"
               defaultText="Try another filter or send telemetry to this project."
-              range={props.filters.range}
+              range={activePreset(props.filters)}
               hasActiveFilters={props.activeFilterCount > 0}
               lastEventAt={props.lastEventAt ?? null}
               onSelectRange={(range) => props.onChange({ range })}

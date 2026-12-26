@@ -1,10 +1,10 @@
 import type { RunsState } from "../hooks/use-runs";
 import { FilterPanelPanelGroup } from "./filter-panel-panel-group";
 import { LiveBadge } from "./live-badge";
-import { RangeSelector } from "./range-selector";
 import { RunExplorerTable } from "./run-explorer-table";
 import { RunFilterPanel } from "./run-filter-panel";
 import { RunPeekDrawer } from "./run-peek-drawer";
+import { TimeRangeSelector } from "./time-range-selector";
 
 export function RunsView({ state }: { state: RunsState }) {
   const {
@@ -47,7 +47,7 @@ export function RunsView({ state }: { state: RunsState }) {
       onSelectRun={(run) => setPeekedRun({ traceId: run.traceId, spanId: run.spanId })}
       actions={
         <>
-          <RangeSelector value={filters.range} onChange={(value) => setFilters({ range: value })} />
+          <TimeRangeSelector value={filters} onChange={(changes) => setFilters(changes)} />
           <LiveBadge interval={refreshInterval} onIntervalChange={setRefreshInterval} />
         </>
       }

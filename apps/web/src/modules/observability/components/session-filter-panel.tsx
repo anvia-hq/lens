@@ -2,6 +2,7 @@ import type { SessionFacets } from "@lens/contracts";
 import type { ResolvedSessionsSearch, SessionsSearch } from "../types";
 import { sessionFacetSections } from "./explorer-columns";
 import { FacetFilterPanel, toggleValue } from "./facet-filter-panel";
+import { timeRangeKey } from "../utils/custom-range";
 
 export function SessionFilterPanel(props: {
   filters: ResolvedSessionsSearch;
@@ -26,7 +27,7 @@ export function SessionFilterPanel(props: {
   });
   return (
     <FacetFilterPanel
-      resetKey={props.filters.range}
+      resetKey={timeRangeKey(props.filters)}
       storageKey="sessions"
       sections={sections}
       defaultOpen={["status", "user", "environment"]}

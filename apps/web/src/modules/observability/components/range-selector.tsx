@@ -4,7 +4,7 @@ import { Button } from "@lens/ui/components/button";
 import { FieldSetPrimitive } from "@lens/ui/components/field";
 
 export function RangeSelector(props: {
-  value: MetricsRangePreset;
+  value: MetricsRangePreset | null;
   onChange: (range: MetricsRangePreset) => void;
 }) {
   return (

@@ -13,7 +13,7 @@ export function resetRangeFallbackOverrides() {
 export function useProjectRangeFallback(options: {
   scope: string;
   projectId: string;
-  range: MetricsRangePreset;
+  range: MetricsRangePreset | null;
   isLoading: boolean;
   isEmpty: boolean;
   hasActiveFilters: boolean;
@@ -29,7 +29,8 @@ export function useProjectRangeFallback(options: {
   const onAutoExpandRef = useRef(onAutoExpand);
   onAutoExpandRef.current = onAutoExpand;
 
-  const shouldCheckActivity = !isLoading && isEmpty && !hasActiveFilters && range !== "30d";
+  const shouldCheckActivity =
+    !isLoading && isEmpty && !hasActiveFilters && range !== null && range !== "30d";
   const activityQuery = useQuery({
     queryKey: ["metrics", projectId, "24h"],
     queryFn: ({ signal }) =>

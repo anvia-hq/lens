@@ -41,6 +41,7 @@ import { LoadingRows } from "./loading-rows";
 import { ExplorerRangeEmptyState, RangeExpandedBar } from "./range-fallback-ui";
 import { RunDataTable } from "./run-data-table";
 import { formatNumber } from "../../../utils/format";
+import { activePreset } from "../utils/custom-range";
 
 type RunPreset = {
   id: string;
@@ -132,7 +133,7 @@ export function RunExplorerTable(props: {
           );
         })}
       </div>
-      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2 md:h-12 md:flex-nowrap md:py-0">
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
         <Button
           variant="outline"
           size="sm"
@@ -193,7 +194,7 @@ export function RunExplorerTable(props: {
       </div>
       <RangeExpandedBar
         fromRange={props.autoExpandedFrom ?? null}
-        activeRange={props.filters.range}
+        activeRange={activePreset(props.filters)}
         lastEventAt={props.lastEventAt ?? null}
         onSwitchRange={(range) => props.onChange({ range })}
       />
@@ -229,7 +230,7 @@ export function RunExplorerTable(props: {
               noun="runs"
               defaultTitle="No runs found"
               defaultText="Try another filter or send telemetry to this project."
-              range={props.filters.range}
+              range={activePreset(props.filters)}
               hasActiveFilters={props.activeFilterCount > 0}
               lastEventAt={props.lastEventAt ?? null}
               onSelectRange={(range) => props.onChange({ range })}

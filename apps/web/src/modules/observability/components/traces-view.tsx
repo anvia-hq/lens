@@ -3,11 +3,11 @@ import type { TracesState } from "../hooks/use-traces";
 import { DataDeletionDialog } from "./data-deletion-dialog";
 import { FilterPanelPanelGroup } from "./filter-panel-panel-group";
 import { LiveBadge } from "./live-badge";
-import { RangeSelector } from "./range-selector";
 import { TraceExplorerTable } from "./trace-explorer-table";
 import { TraceFilterPanel } from "./trace-filter-panel";
 import { TracePeekDrawer } from "./trace-peek-drawer";
 import { hasManageAccess } from "../../../utils/access";
+import { TimeRangeSelector } from "./time-range-selector";
 
 export function TracesView({ state }: { state: TracesState }) {
   const [deleting, setDeleting] = useState<string[]>([]);
@@ -67,7 +67,7 @@ export function TracesView({ state }: { state: TracesState }) {
       onPeekTrace={setPeekedTraceId}
       actions={
         <>
-          <RangeSelector value={filters.range} onChange={(value) => setFilters({ range: value })} />
+          <TimeRangeSelector value={filters} onChange={(changes) => setFilters(changes)} />
           <LiveBadge interval={refreshInterval} onIntervalChange={setRefreshInterval} />
         </>
       }

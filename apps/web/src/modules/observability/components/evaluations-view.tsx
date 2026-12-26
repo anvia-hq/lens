@@ -60,10 +60,11 @@ import { EvaluationStatusBadge } from "./evaluation-status-badge";
 import { LiveBadge } from "./live-badge";
 import { LoadingRows } from "./loading-rows";
 import { ExplorerRangeEmptyState, RangeExpandedBar } from "./range-fallback-ui";
-import { RangeSelector } from "./range-selector";
 import { TableTimestamp } from "./table-timestamp";
 import { SortHeaderButton } from "./sort-header-button";
 import { formatNumber, shortId } from "../../../utils/format";
+import { TimeRangeSelector } from "./time-range-selector";
+import { activePreset } from "../utils/custom-range";
 
 const columnLabels: Record<EvaluationResultColumnId, string> = {
   timestamp: "Time",
@@ -127,9 +128,9 @@ export function EvaluationsView({ state }: { state: EvaluationsState }) {
       onSelectResult={setSelectedResult}
       actions={
         <>
-          <RangeSelector
-            value={state.filters.range}
-            onChange={(range) => state.setFilters({ range })}
+          <TimeRangeSelector
+            value={state.filters}
+            onChange={(changes) => state.setFilters(changes)}
           />
           <LiveBadge interval={state.refreshInterval} onIntervalChange={state.setRefreshInterval} />
         </>
@@ -184,7 +185,7 @@ function EvaluationResultExplorerTable(props: {
     });
   return (
     <div className="flex h-full min-w-0 flex-col bg-background">
-      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2 md:h-12 md:flex-nowrap md:py-0">
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
         <Button
           variant="outline"
           size="sm"
@@ -211,7 +212,7 @@ function EvaluationResultExplorerTable(props: {
       </div>
       <RangeExpandedBar
         fromRange={props.autoExpandedFrom ?? null}
-        activeRange={props.filters.range}
+        activeRange={activePreset(props.filters)}
         lastEventAt={props.lastEventAt ?? null}
         onSwitchRange={(range) => props.onChange({ range })}
       />
@@ -298,7 +299,7 @@ function EvaluationResultExplorerTable(props: {
               noun="evaluation results"
               defaultTitle="No evaluation results"
               defaultText="Try another filter or report an evaluation from @anvia/lens."
-              range={props.filters.range}
+              range={activePreset(props.filters)}
               hasActiveFilters={props.activeFilterCount > 0}
               lastEventAt={props.lastEventAt ?? null}
               onSelectRange={(range) => props.onChange({ range })}

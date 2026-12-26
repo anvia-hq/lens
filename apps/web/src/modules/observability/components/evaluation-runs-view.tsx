@@ -68,11 +68,12 @@ import { EvaluationRunStatusBadge } from "./evaluation-run-status-badge";
 import { LiveBadge } from "./live-badge";
 import { LoadingRows } from "./loading-rows";
 import { ExplorerRangeEmptyState, RangeExpandedBar } from "./range-fallback-ui";
-import { RangeSelector } from "./range-selector";
 import { TableTimestamp } from "./table-timestamp";
 import { SortHeaderButton } from "./sort-header-button";
 import { formatDuration, formatNumber, shortId } from "../../../utils/format";
 import { hasManageAccess } from "../../../utils/access";
+import { TimeRangeSelector } from "./time-range-selector";
+import { activePreset } from "../utils/custom-range";
 
 const columnLabels: Record<EvaluationRunColumnId, string> = {
   startedAt: "Started",
@@ -155,9 +156,9 @@ export function EvaluationRunsView({ state }: { state: EvaluationRunsState }) {
       onDelete={setDeleting}
       actions={
         <>
-          <RangeSelector
-            value={state.filters.range}
-            onChange={(range) => state.setFilters({ range })}
+          <TimeRangeSelector
+            value={state.filters}
+            onChange={(changes) => state.setFilters(changes)}
           />
           <LiveBadge interval={state.refreshInterval} onIntervalChange={state.setRefreshInterval} />
         </>
@@ -227,6 +228,12 @@ function EvaluationRunExplorerTable(props: {
       sort: field,
       order: props.filters.sort === field && props.filters.order === "desc" ? "asc" : "desc",
     });
+  const overviewDisabled = activePreset(props.filters) === null;
+  const overviewButton = (
+    <Button variant="outline" size="sm" disabled={overviewDisabled} onClick={props.onOpenOverview}>
+      <ChartLine /> Overview
+    </Button>
+  );
   const compareDisabled = assignComparisonRuns(props.selectedRuns) === undefined;
   const compareButton = (
     <Button variant="outline" size="sm" disabled={compareDisabled} onClick={props.onCompare}>
@@ -235,7 +242,7 @@ function EvaluationRunExplorerTable(props: {
   );
   return (
     <div className="flex h-full min-w-0 flex-col bg-background">
-      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2 md:h-12 md:flex-nowrap md:py-0">
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
         <Button
           variant="outline"
           size="sm"
@@ -257,9 +264,13 @@ function EvaluationRunExplorerTable(props: {
             onChange={(event) => props.onSearchChange(event.target.value)}
           />
         </div>
-        <Button variant="outline" size="sm" onClick={props.onOpenOverview}>
-          <ChartLine /> Overview
-        </Button>
+        {overviewDisabled ? (
+          <WithTooltip label="Overview is available for 24h, 7d, and 30d" side="bottom">
+            <span className="inline-flex">{overviewButton}</span>
+          </WithTooltip>
+        ) : (
+          overviewButton
+        )}
         {compareDisabled ? (
           <WithTooltip label="Select 2 runs from the same suite and environment to compare">
             <span className="inline-flex">{compareButton}</span>
@@ -286,7 +297,7 @@ function EvaluationRunExplorerTable(props: {
       </div>
       <RangeExpandedBar
         fromRange={props.autoExpandedFrom ?? null}
-        activeRange={props.filters.range}
+        activeRange={activePreset(props.filters)}
         lastEventAt={props.lastEventAt ?? null}
         onSwitchRange={(range) => props.onChange({ range })}
       />
@@ -378,7 +389,7 @@ function EvaluationRunExplorerTable(props: {
               noun="evaluation runs"
               defaultTitle="No evaluation runs"
               defaultText="Try another filter or execute runEvalSuite()."
-              range={props.filters.range}
+              range={activePreset(props.filters)}
               hasActiveFilters={props.activeFilterCount > 0}
               lastEventAt={props.lastEventAt ?? null}
               onSelectRange={(range) => props.onChange({ range })}

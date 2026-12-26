@@ -3,10 +3,10 @@ import type { SessionsState } from "../hooks/use-sessions";
 import { DataDeletionDialog } from "./data-deletion-dialog";
 import { FilterPanelPanelGroup } from "./filter-panel-panel-group";
 import { LiveBadge } from "./live-badge";
-import { RangeSelector } from "./range-selector";
 import { SessionExplorerTable } from "./session-explorer-table";
 import { SessionFilterPanel } from "./session-filter-panel";
 import { hasManageAccess } from "../../../utils/access";
+import { TimeRangeSelector } from "./time-range-selector";
 
 export function SessionsView({ state }: { state: SessionsState }) {
   const [deleting, setDeleting] = useState<string[]>([]);
@@ -63,7 +63,7 @@ export function SessionsView({ state }: { state: SessionsState }) {
       canManage={canManage}
       actions={
         <>
-          <RangeSelector value={filters.range} onChange={(value) => setFilters({ range: value })} />
+          <TimeRangeSelector value={filters} onChange={(changes) => setFilters(changes)} />
           <LiveBadge interval={refreshInterval} onIntervalChange={setRefreshInterval} />
         </>
       }
