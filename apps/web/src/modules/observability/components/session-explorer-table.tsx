@@ -41,7 +41,7 @@ import {
   type SessionsSearch,
   sessionColumnIds,
 } from "../types";
-import { sessionColumnLabels } from "../utils/observability-view";
+import { sessionColumnLabels } from "./explorer-columns";
 import { LoadingRows } from "./loading-rows";
 import { ExplorerRangeEmptyState, RangeExpandedBar } from "./range-fallback-ui";
 import { SessionDataTable } from "./session-data-table";

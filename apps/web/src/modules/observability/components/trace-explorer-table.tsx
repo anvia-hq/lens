@@ -43,7 +43,7 @@ import {
   type TracesSearch,
   traceColumnIds,
 } from "../types";
-import { traceColumnLabels } from "../utils/observability-view";
+import { traceColumnLabels } from "./explorer-columns";
 import { LoadingRows } from "./loading-rows";
 import { ExplorerRangeEmptyState, RangeExpandedBar } from "./range-fallback-ui";
 import { TraceDataTable } from "./trace-data-table";

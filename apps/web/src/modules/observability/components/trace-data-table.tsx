@@ -16,7 +16,7 @@ import { useTable } from "@tanstack/react-table";
 import { useMemo } from "react";
 import { useObservabilityProject } from "../hooks/use-observability-project";
 import { defaultTraceColumns, type TraceColumnId } from "../types";
-import { dataTableFeatures, traceTableColumns } from "../utils/observability-view";
+import { dataTableFeatures, traceTableColumns } from "./explorer-columns";
 
 function ariaSortValue(active: boolean, order?: "asc" | "desc") {
   if (!active) return undefined;

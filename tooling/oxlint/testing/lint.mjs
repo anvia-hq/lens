@@ -1,8 +1,15 @@
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-const PLUGIN = resolve(import.meta.dir, "../plugin.mjs");
+const PLUGIN = resolve(import.meta.dirname, "../plugin.mjs");
+
+const OXLINT = join(
+  dirname(createRequire(import.meta.url).resolve("oxlint/package.json")),
+  "bin/oxlint",
+);
 
 const ruleEntry = (options) => {
   if (options === undefined) return "error";
@@ -28,12 +35,15 @@ const run = (ruleName, code, filename, fix, options) => {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, code);
 
-    const args = ["lint", "-c", ".oxlintrc.json", "--format", "json"];
+    const args = ["-c", ".oxlintrc.json", "--format", "json"];
 
     if (fix) args.push("--fix");
 
-    const result = Bun.spawnSync([process.execPath, ...args, filename], { cwd: dir });
-    const parsed = JSON.parse(result.stdout.toString());
+    const result = spawnSync(process.execPath, [OXLINT, ...args, filename], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    const parsed = JSON.parse(result.stdout);
 
     return {
       messages: parsed.diagnostics.map((diagnostic) => diagnostic.message),

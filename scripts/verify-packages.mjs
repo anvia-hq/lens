@@ -14,6 +14,7 @@ function run(script) {
 
 for (const script of [
   "check",
+  "test:lint-rules",
   "typecheck",
   "build",
   "test:coverage",

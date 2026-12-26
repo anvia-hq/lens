@@ -2,7 +2,7 @@ import type { TraceFacets } from "@lens/contracts";
 import { LabelPrimitive } from "@lens/ui/components/label";
 import { SelectField } from "@lens/ui/components/select";
 import type { ResolvedTracesSearch, TracesSearch } from "../types";
-import { traceFacetSections } from "../utils/observability-view";
+import { traceFacetSections } from "./explorer-columns";
 import { CommittedFilterInput } from "./committed-filter-input";
 import { FacetFilterPanel, toggleValue } from "./facet-filter-panel";
 

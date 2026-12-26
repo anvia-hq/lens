@@ -16,7 +16,7 @@ import { useTable } from "@tanstack/react-table";
 import { useMemo } from "react";
 import { useObservabilityProject } from "../hooks/use-observability-project";
 import type { SessionColumnId } from "../types";
-import { dataTableFeatures, sessionTableColumns } from "../utils/observability-view";
+import { dataTableFeatures, sessionTableColumns } from "./explorer-columns";
 
 function ariaSortDirection(direction: false | "asc" | "desc") {
   if (direction === "asc") return "ascending";

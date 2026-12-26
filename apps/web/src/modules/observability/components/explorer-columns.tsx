@@ -17,17 +17,17 @@ import {
   rowSortingFeature,
   tableFeatures,
 } from "@tanstack/react-table";
-import { CompactValues } from "../components/compact-values";
-import { ObservationGlyph } from "../components/observation-glyph";
-import { SessionNameCell } from "../components/session-name-cell";
-import { SessionOpenCell } from "../components/session-open-cell";
-import { SessionStatusBadge } from "../components/session-status-badge";
-import { StatusBadge } from "../components/status-badge";
-import { TableTimestamp } from "../components/table-timestamp";
-import { TraceNameCell } from "../components/trace-name-cell";
-import { TraceOpenCell } from "../components/trace-open-cell";
+import { CompactValues } from "./compact-values";
+import { ObservationGlyph } from "./observation-glyph";
+import { SessionNameCell } from "./session-name-cell";
+import { SessionOpenCell } from "./session-open-cell";
+import { SessionStatusBadge } from "./session-status-badge";
+import { StatusBadge } from "./status-badge";
+import { TableTimestamp } from "./table-timestamp";
+import { TraceNameCell } from "./trace-name-cell";
+import { TraceOpenCell } from "./trace-open-cell";
 import type { RunColumnId, SessionColumnId, TraceColumnId } from "../types";
-import { SortHeaderButton } from "../components/sort-header-button";
+import { SortHeaderButton } from "./sort-header-button";
 import {
   formatCost,
   formatListDuration,
