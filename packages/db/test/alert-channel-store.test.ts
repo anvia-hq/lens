@@ -10,7 +10,6 @@ import {
   encryptStoredConfig,
   getAlertChannelWithConfig,
   listAlertChannels,
-  listAlertChannelsByIds,
   listIncidentDeliveries,
   loadDeliveryForDispatch,
   markDeliveryAttempt,
@@ -274,11 +273,6 @@ describe("alert channel store", () => {
     db = mockDb([]);
     expect(await deleteAlertChannel(db as never, projectId, channelId)).toBe(false);
     expect(db.update).not.toHaveBeenCalled();
-  });
-
-  it("skips the query when listing channels by empty ids", async () => {
-    expect(await listAlertChannelsByIds(db as never, projectId, [])).toEqual([]);
-    expect(db.select).not.toHaveBeenCalled();
   });
 
   it("creates pending deliveries with snapshots, preserving input order", async () => {

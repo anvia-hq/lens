@@ -3,20 +3,14 @@ import {
   type EvaluateAlertsJob,
   evaluateAlertsJobSchema,
 } from "@lens/contracts";
-import type { LensPostgres } from "@lens/db";
 import {
   autoResolveAlertIncident,
-  createPendingDeliveries,
-  listAlertChannelsByIds,
   listEnabledAlertRules,
-  openAlertIncident,
   queryAlertMeasurement,
+  raiseAlertIncident,
   updateAlertRuleState,
 } from "@lens/db";
-import { alertDeliveryBackoffType } from "@lens/notifications";
-import type { LensQueues } from "@lens/queue";
 import type { Job } from "bullmq";
-import type { Logger } from "pino";
 import type { ProcessorDependencies } from "./processors.js";
 
 const thresholdKinds: AlertRuleKind[] = [
@@ -28,21 +22,17 @@ const minEvaluationIntervalMs = 45_000;
 
 export type AlertStore = {
   autoResolveAlertIncident: typeof autoResolveAlertIncident;
-  createPendingDeliveries: typeof createPendingDeliveries;
-  listAlertChannelsByIds: typeof listAlertChannelsByIds;
   listEnabledAlertRules: typeof listEnabledAlertRules;
-  openAlertIncident: typeof openAlertIncident;
   queryAlertMeasurement: typeof queryAlertMeasurement;
+  raiseAlertIncident: typeof raiseAlertIncident;
   updateAlertRuleState: typeof updateAlertRuleState;
 };
 
 const defaultAlertStore: AlertStore = {
   autoResolveAlertIncident,
-  createPendingDeliveries,
-  listAlertChannelsByIds,
   listEnabledAlertRules,
-  openAlertIncident,
   queryAlertMeasurement,
+  raiseAlertIncident,
   updateAlertRuleState,
 };
 
@@ -112,7 +102,7 @@ export function createAlertProcessor(deps: AlertProcessorDependencies) {
           consecutiveBreaches >= 2 &&
           (rule.cooldownUntil === null || Date.parse(rule.cooldownUntil) <= now.getTime())
         ) {
-          const opened = await store.openAlertIncident(
+          await store.raiseAlertIncident(
             deps.postgres.db,
             rule,
             {
@@ -124,18 +114,6 @@ export function createAlertProcessor(deps: AlertProcessorDependencies) {
             },
             now,
           );
-
-          if (opened.created && opened.incidentId) {
-            await scheduleDispatch(
-              deps.postgres.db,
-              deps.queues,
-              deps.logger,
-              rule.projectId,
-              opened.incidentId,
-              rule.channelIds,
-              store,
-            );
-          }
         }
       } catch (error) {
         deps.logger.error(
@@ -154,38 +132,4 @@ function alertSummary(kind: AlertRuleKind, value: number, threshold: number): st
 
   const label = kind === "tool_error_rate" ? "Tool error rate" : "Trace error rate";
   return `${label} is ${(value * 100).toFixed(1)}% (threshold ${(threshold * 100).toFixed(1)}%)`;
-}
-
-async function scheduleDispatch(
-  db: LensPostgres,
-  queues: LensQueues,
-  logger: Logger,
-  projectId: string,
-  incidentId: string,
-  channelIds: string[],
-  store: AlertStore,
-): Promise<void> {
-  if (channelIds.length === 0) return;
-
-  const channels = await store.listAlertChannelsByIds(db, projectId, channelIds);
-
-  if (channels.length === 0) return;
-
-  const deliveries = await store.createPendingDeliveries(db, projectId, incidentId, channels);
-  await Promise.all(
-    deliveries.map((delivery) =>
-      queues.dispatch
-        .add(
-          "dispatch-alert",
-          { deliveryId: delivery.id },
-          {
-            jobId: `alert-delivery-${delivery.id}`,
-            backoff: { type: alertDeliveryBackoffType, delay: 1_000 },
-          },
-        )
-        .catch((error: unknown) =>
-          logger.warn({ err: error, deliveryId: delivery.id }, "failed to queue alert delivery"),
-        ),
-    ),
-  );
 }

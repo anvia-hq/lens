@@ -23,7 +23,6 @@ import {
   createManagedDataset,
   createManagedDatasetVersion,
   createManagedDatasetWithCases,
-  createPendingDeliveries,
   createPostgres,
   createPrompt,
   createPromptVersion,
@@ -54,7 +53,7 @@ import {
   insertSpans,
   jobOutbox,
   jobOutboxValues,
-  listAlertChannelsByIds,
+  getAlertChannelWithConfig,
   listAlertChannels as listAlertChannelsPublic,
   listAlertRules,
   listEvaluationRuns,
@@ -71,6 +70,7 @@ import {
   managedDatasetVersion,
   materializeTrace,
   openAlertIncident,
+  raiseAlertIncident,
   organization,
   project,
   publishManagedDatasetVersion,
@@ -472,9 +472,8 @@ describe("database integration", () => {
 
     expect(stored.channelIds).toEqual([channel.id]);
 
-    const channels = await listAlertChannelsByIds(postgres.db, projectId, [channel.id]);
-    expect(channels).toHaveLength(1);
-    expect(channels[0]?.config).toEqual({
+    const withConfig = await getAlertChannelWithConfig(postgres.db, projectId, channel.id);
+    expect(withConfig?.config).toEqual({
       url: "https://example.com/hook",
       secret: "integration-secret-16",
     });
@@ -483,23 +482,37 @@ describe("database integration", () => {
     expect(publicChannels).toHaveLength(1);
     expect(publicChannels[0]).not.toHaveProperty("config");
 
-    const opened = await openAlertIncident(postgres.db, stored, {
+    const breach = {
       subjectKey: "threshold",
       summary: "Trace error rate breached",
       observedValue: 0.1,
       sampleCount: 25,
       evidence: { traceIds: [traceId] },
-    });
+    };
+    await postgres.sql`ALTER TABLE job_outbox ADD CONSTRAINT reject_dispatch CHECK (name <> 'dispatch-alert') NOT VALID`;
+    try {
+      await expect(raiseAlertIncident(postgres.db, stored, breach)).rejects.toThrow();
+    } finally {
+      await postgres.sql`ALTER TABLE job_outbox DROP CONSTRAINT reject_dispatch`;
+    }
+    const incidentsFor = () =>
+      postgres.sql<
+        Array<{ id: string }>
+      >`SELECT id FROM alert_incidents WHERE rule_id = ${rule.id}`;
+    expect(await incidentsFor()).toHaveLength(0);
+
+    const opened = await raiseAlertIncident(postgres.db, stored, breach);
     expect(opened.created).toBe(true);
 
     if (opened.incidentId === null) throw new Error("Expected opened incident id");
 
-    const deliveries = await createPendingDeliveries(
-      postgres.db,
-      projectId,
-      opened.incidentId,
-      channels,
-    );
+    expect(await raiseAlertIncident(postgres.db, stored, breach)).toEqual({
+      incidentId: opened.incidentId,
+      created: false,
+    });
+    expect(await incidentsFor()).toHaveLength(1);
+
+    const deliveries = await listIncidentDeliveries(postgres.db, projectId, opened.incidentId);
     expect(deliveries).toHaveLength(1);
     expect(deliveries[0]).toMatchObject({
       incidentId: opened.incidentId,
@@ -511,7 +524,11 @@ describe("database integration", () => {
       error: null,
       deliveredAt: null,
     });
-    expect(await listIncidentDeliveries(postgres.db, projectId, opened.incidentId)).toHaveLength(1);
+    const queued = await postgres.sql`
+      SELECT id FROM job_outbox
+      WHERE name = 'dispatch-alert' AND payload->>'deliveryId' = ${deliveries[0]?.id ?? ""}
+    `;
+    expect(queued).toHaveLength(1);
 
     const payload = await loadDeliveryForDispatch(postgres.db, deliveries[0]?.id ?? "");
     expect(payload?.projectName).toBe("Integration");
