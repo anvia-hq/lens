@@ -6,6 +6,7 @@ import type {
   LlmModelsResponse,
 } from "@lens/contracts";
 import { type LensPostgres, listObservedModels } from "@lens/db";
+import { isPgUniqueViolation } from "../../utils/pg-errors.js";
 import {
   deleteModelPriceRow,
   findActiveRecalculations,
@@ -119,7 +120,7 @@ export async function startOrganizationRecalculation(
       })),
     });
   } catch (error) {
-    if (isUniqueViolation(error)) return { status: "active" };
+    if (isPgUniqueViolation(error)) return { status: "active" };
 
     throw error;
   }
@@ -165,15 +166,6 @@ export function deleteOrganizationModelPrice(
   modelId: string,
 ) {
   return deleteModelPriceRow(db, organizationId, modelId);
-}
-
-export function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "23505"
-  );
 }
 
 function priceValues(input: {

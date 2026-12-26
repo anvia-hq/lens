@@ -1,5 +1,6 @@
 import type { AlertChannel, AlertChannelInput } from "@lens/contracts";
 import { AlertDeliveryError } from "@lens/notifications";
+import { DrizzleQueryError } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAlertsRouter } from "../src/modules/alerts/router.js";
@@ -19,6 +20,9 @@ const dbFunctions = {
 const queueFunctions = {
   deliverAlert: vi.fn(),
 };
+
+const uniqueViolation = () =>
+  Object.assign(new Error("duplicate key value violates unique constraint"), { code: "23505" });
 
 const projectId = "10000000-0000-4000-8000-000000000001";
 const channelId = "40000000-0000-4000-8000-000000000004";
@@ -104,7 +108,9 @@ describe("alert channels API", () => {
   });
 
   it("conflicts on duplicate channel names", async () => {
-    dbFunctions.createAlertChannel.mockRejectedValue({ code: "23505" });
+    dbFunctions.createAlertChannel.mockRejectedValue(
+      new DrizzleQueryError("insert into alert_channels", [], uniqueViolation()),
+    );
     const response = await app().request(`/projects/${projectId}/alert-channels`, {
       method: "POST",
       body: JSON.stringify(webhookInput),

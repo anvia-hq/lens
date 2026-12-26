@@ -3,6 +3,7 @@ import { APIError, createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { getOrgAdapter } from "better-auth/plugins/organization";
 import { z } from "zod";
+import { isPgUniqueViolation } from "../../utils/pg-errors.js";
 
 const credentialsSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -18,15 +19,6 @@ const claimInvitationSchema = credentialsSchema.extend({
 });
 
 const conflict = (message: string, code: string) => new APIError("CONFLICT", { message, code });
-
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "23505"
-  );
-}
 
 export function invitationOnboarding(options: { passwordLoginEnabled: boolean }) {
   return {
@@ -81,7 +73,7 @@ export function invitationOnboarding(options: { passwordLoginEnabled: boolean })
                 return { session, user: createdUser };
               });
             } catch (error) {
-              if (isUniqueViolation(error)) {
+              if (isPgUniqueViolation(error)) {
                 throw conflict("Anvia Lens has already been initialized", "already_initialized");
               }
 

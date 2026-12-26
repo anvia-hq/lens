@@ -14,6 +14,7 @@ import {
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, type LensAuth } from "../../src/modules/auth/services";
+import { isPgUniqueViolation } from "../../src/utils/pg-errors";
 
 type MockUserInfo = {
   sub: string;
@@ -223,6 +224,38 @@ describe("OIDC account linking without email_verified", () => {
 
     return userId;
   };
+
+  it("recognizes a unique violation raised by PostgreSQL", async () => {
+    const values = { name: "Acme", slug: "acme" };
+    await postgres.db.insert(organization).values({ id: randomUUID(), ...values });
+    const error: unknown = await postgres.db
+      .insert(organization)
+      .values({ id: randomUUID(), ...values })
+      .then(
+        () => undefined,
+        (reason: unknown) => reason,
+      );
+
+    expect(isPgUniqueViolation(error)).toBe(true);
+  });
+
+  it("initializes once when two setup requests race", async () => {
+    const bootstrap = (email: string) =>
+      auth.handler(
+        new Request(`${config.PUBLIC_APP_URL}/api/auth/bootstrap`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: config.PUBLIC_APP_URL },
+          body: JSON.stringify({ name: "Owner", email, password: "correct-horse-battery" }),
+        }),
+      );
+    const responses = await Promise.all([
+      bootstrap("first@example.com"),
+      bootstrap("second@example.com"),
+    ]);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    expect(await postgres.db.select({ id: userTable.id }).from(userTable)).toHaveLength(1);
+  });
 
   it("links the OIDC identity of an existing member and opens the workspace session", async () => {
     const organizationId = await seedOrganization();

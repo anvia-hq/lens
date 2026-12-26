@@ -1,11 +1,6 @@
 import { createProjectSchema, projectSettingsSchema } from "@lens/contracts";
 import { Hono } from "hono";
-import {
-  apiError,
-  isPgUniqueViolation,
-  jsonInput,
-  requiredSession,
-} from "../../middleware/http.js";
+import { apiError, conflictOrThrow, jsonInput, requiredSession } from "../../middleware/http.js";
 import { appMembership, canManage, requireProjectAccess } from "../../utils/access.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import {
@@ -53,11 +48,12 @@ export const createProjectsRouter = (deps: ApiDependencies) =>
             slug: parsed.slug,
           });
         } catch (error) {
-          if (isPgUniqueViolation(error)) {
-            return apiError(c, 409, "duplicate_project", "A project with this slug already exists");
-          }
-
-          throw error;
+          return conflictOrThrow(
+            c,
+            error,
+            "duplicate_project",
+            "A project with this slug already exists",
+          );
         }
 
         if (created === undefined) {

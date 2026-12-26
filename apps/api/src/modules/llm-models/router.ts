@@ -1,12 +1,17 @@
 import { Hono } from "hono";
-import { apiError, isUuidParam, jsonInput, requiredSession } from "../../middleware/http.js";
+import {
+  apiError,
+  conflictOrThrow,
+  isUuidParam,
+  jsonInput,
+  requiredSession,
+} from "../../middleware/http.js";
 import { appMembership, canManage } from "../../utils/access.js";
 import type { ApiDependencies, AppEnv } from "../../utils/types.js";
 import { modelPriceSchema, recalculationSchema, updateModelPriceSchema } from "./schema.js";
 import {
   createOrganizationModelPrice,
   deleteOrganizationModelPrice,
-  isUniqueViolation,
   listOrganizationModels,
   listOrganizationRecalculations,
   startOrganizationRecalculation,
@@ -97,11 +102,7 @@ export const createLlmModelsRouter = (
         );
         return c.json(created, 201);
       } catch (error) {
-        if (isUniqueViolation(error)) {
-          return apiError(c, 409, "model_exists", "This model is already configured");
-        }
-
-        throw error;
+        return conflictOrThrow(c, error, "model_exists", "This model is already configured");
       }
     })
     .patch(
