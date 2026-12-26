@@ -350,6 +350,35 @@ describe("trace detail controls", () => {
     expect(screen.getByRole("button", { name: "Copy Metadata JSON" })).toBeTruthy();
   });
 
+  it.each([
+    ["Anvia", { "anvia.generation.first_delta_ms": 420 }, "420ms"],
+    ["OpenTelemetry", { "gen_ai.response.time_to_first_chunk": 1.25 }, "1.25s"],
+    [
+      "Langfuse",
+      { "langfuse.observation.completion_start_time": '"2026-01-01T00:00:00.300Z"' },
+      "300ms",
+    ],
+  ])("shows the time to first token reported by %s", (_source, spanAttributes, expected) => {
+    render(
+      <SpanInspector
+        span={span({
+          startTimeUnixNano: String(BigInt(Date.parse("2026-01-01T00:00:00Z")) * 1_000_000n),
+          spanAttributes,
+        })}
+      />,
+    );
+    expect(screen.getByText("First token").nextElementSibling?.textContent).toBe(expected);
+  });
+
+  it.each<SpanDetail["spanAttributes"]>([
+    {},
+    { "anvia.generation.first_delta_ms": -1 },
+    { "anvia.generation.first_delta_ms": "" },
+  ])("hides the time to first token when it was not reported (%o)", (spanAttributes) => {
+    render(<SpanInspector span={span({ spanAttributes })} />);
+    expect(screen.queryByText("First token")).toBeNull();
+  });
+
   it.each([0, 1, 100, 101, 250])(
     "shows a truncation notice only for partial evaluation results (%i)",
     (total) => {
