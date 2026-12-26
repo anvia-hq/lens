@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { posix, relative } from "node:path";
+import { isAbsolute, posix, relative } from "node:path";
 
 const STRIPPABLE_EXT = /\.(?:[cm]?[jt]sx?)$/;
 const WORKSPACE_ROOT = /^((?:apps|packages)\/[^/]+)\//;
@@ -29,7 +29,7 @@ export const repoRelativePath = (context) => {
 
   const cwd = typeof context.cwd === "string" && context.cwd.length > 0 ? context.cwd : "";
 
-  if (!cwd || !filename.startsWith("/")) {
+  if (!cwd || !isAbsolute(filename)) {
     return normalizePath(filename);
   }
 

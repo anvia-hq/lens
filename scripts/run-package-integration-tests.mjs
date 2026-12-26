@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import process from "node:process";
+import { pnpmCommand } from "./pnpm-command.mjs";
 
 const composeFile = "docker-compose.test.yml";
 const project = `lens-package-tests-${process.pid}`;
@@ -15,7 +16,8 @@ function run(command, args, options = {}) {
   }
 
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
+    const [file, fileArgs] = command === "pnpm" ? pnpmCommand(args) : [command, args];
+    const child = spawn(file, fileArgs, {
       env: options.env ?? process.env,
       detached: process.platform !== "win32",
       // Own the output pipes so 'close' waits for pnpm's descendants as well as its parent.

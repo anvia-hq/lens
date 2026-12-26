@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
+import { pnpmCommand } from "./pnpm-command.mjs";
 
 function run(script) {
   return new Promise((resolve, reject) => {
-    const child = spawn("pnpm", [script], { stdio: "inherit" });
+    const child = spawn(...pnpmCommand([script]), { stdio: "inherit" });
     child.once("error", reject);
     child.once("exit", (code, signal) => {
       if (code === 0) resolve();

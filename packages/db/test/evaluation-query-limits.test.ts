@@ -12,7 +12,7 @@ describe("bounded evaluation queries", () => {
       const query = vi.fn(async ({ query: sql }: { query: string }) => {
         active += 1;
         peak = Math.max(peak, active);
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => setImmediate(resolve));
         active -= 1;
         return { json: async () => (sql.includes("count() AS total") ? [{ total }] : []) };
       });
